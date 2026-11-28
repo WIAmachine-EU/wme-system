@@ -18,6 +18,7 @@ from __future__ import annotations
 import datetime
 import io
 import json
+import logging
 import os
 import re
 from collections import Counter
@@ -38,6 +39,9 @@ from sqlalchemy.orm import Session
 
 import models
 from database import get_db
+from utils.pii_sanitizer import sanitize_tabular_data_with_stats, sanitize_unmapped_headers
+
+logger = logging.getLogger(__name__)
 
 # =============================================================================
 # 1. 상수, 별칭 사전 및 도메인 매핑 규칙
@@ -613,15 +617,34 @@ def _infer_missing_columns_gemini(
     }
     missing_desc = {f: field_hints.get(f, f) for f in missing_fields}
 
+    # [GDPR Art. 5 & Art. 28] 외부 Gemini API 호출 직전 PII 헤더 및 셀 내 이메일·전화번호 자동 제거
+    safe_headers, dropped_headers_count = sanitize_unmapped_headers(unmapped_headers)
+    safe_sample_rows, row_pii_stats = sanitize_tabular_data_with_stats(sample_rows[:3])
+    allowed_titles = set(safe_headers.values())
+    safe_sample_rows = [
+        {k: v for k, v in r.items() if k in allowed_titles}
+        for r in safe_sample_rows
+    ]
+    logger.info(
+        "[GDPR PII Sanitizer] erp_upload_router sanitized Excel sample before LLM call: "
+        "pii_headers_removed=%d, pii_columns_removed=%d, emails_redacted=%d, phones_redacted=%d",
+        dropped_headers_count,
+        row_pii_stats["pii_columns_removed"],
+        row_pii_stats["emails_redacted"],
+        row_pii_stats["phones_redacted"],
+    )
+    if not safe_headers:
+        return {}
+
     prompt = (
         "Map each missing ERP field name to the matching Excel source column index.\n"
         f"Missing fields: {json.dumps(missing_desc, ensure_ascii=False)}\n"
-        f"Unmapped headers (index -> title): {json.dumps(unmapped_headers, ensure_ascii=False)}\n"
-        f"Sample rows: {json.dumps(sample_rows[:3], ensure_ascii=False, default=str)}\n"
+        f"Unmapped headers (index -> title): {json.dumps(safe_headers, ensure_ascii=False)}\n"
+        f"Sample rows: {json.dumps(safe_sample_rows, ensure_ascii=False, default=str)}\n"
         "Return ONLY valid JSON mapping field_name -> integer column index. Omit uncertain fields."
     )
     model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-    valid_idx = set(unmapped_headers.keys())
+    valid_idx = set(safe_headers.keys())
 
     # 1) google-genai (신규 공식 SDK) 우선 시도
     try:

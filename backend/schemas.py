@@ -97,6 +97,8 @@ class CustomUserOut(CustomUserBase):
     id: int
     supabase_uid: Optional[str] = None
     has_password: Optional[bool] = False
+    is_anonymized: Optional[bool] = False
+    anonymized_at: Optional[datetime] = None
     onboarding_status: Optional[str] = None
     invite_status: Optional[str] = None
     message: Optional[str] = None

@@ -81,6 +81,16 @@ if SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
                     c.execute(f"ALTER TABLE shipments ADD COLUMN {col_name} {col_type}")
                 except sqlite3.OperationalError:
                     pass
+
+            # [GDPR Art. 17] 퇴사자 계정 익명화 타임스탬프 컬럼 신설
+            for col_name, col_type in [
+                ("anonymized_at", "DATETIME"),
+                ("last_login_at", "DATETIME"),
+            ]:
+                try:
+                    c.execute(f"ALTER TABLE custom_users ADD COLUMN {col_name} {col_type}")
+                except sqlite3.OperationalError:
+                    pass
                 
             # P/O 기준 도착항(destination_port) 보정
             c.execute("UPDATE orders SET destination_port = 'Hamburg' WHERE reference_no = 'C26-08-01' AND destination_port IS NULL")

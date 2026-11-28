@@ -36,6 +36,13 @@ export default function AdminUsers({ isMobileView }) {
   });
   const [updatingUser, setUpdatingUser] = useState(false);
   const [resendingUserId, setResendingUserId] = useState(null);
+  const [userSearch, setUserSearch] = useState('');
+  const [logSearch, setLogSearch] = useState('');
+
+  // GDPR 퇴사자 익명화 2차 확인 모달 상태
+  const [anonymizeTarget, setAnonymizeTarget] = useState(null);
+  const [anonymizeConfirmEmail, setAnonymizeConfirmEmail] = useState('');
+  const [anonymizing, setAnonymizing] = useState(false);
 
   const formatDateTimeStr = (rawDate) => {
     if (!rawDate) return null;
@@ -74,12 +81,15 @@ export default function AdminUsers({ isMobileView }) {
   };
 
   const mapUserToRow = (u, auditLogs = logs) => {
-    const isActive = u.is_active !== false;
+    const isAnonymized = Boolean(u.is_anonymized || u.anonymized_at || u.onboarding_status === 'ANONYMIZED');
+    const isActive = !isAnonymized && u.is_active !== false;
     const hasPassword = u.has_password !== undefined ? Boolean(u.has_password) : true;
     const hasPasskey = Boolean(u.supabase_uid);
-    const onboardingStatus = u.onboarding_status || (
-      !isActive ? 'INACTIVE' : (!hasPassword ? 'INVITE_PENDING' : (!hasPasskey ? 'PASSKEY_PENDING' : 'ACTIVE_AAL2'))
-    );
+    const onboardingStatus = isAnonymized
+      ? 'ANONYMIZED'
+      : (u.onboarding_status || (
+        !isActive ? 'INACTIVE' : (!hasPassword ? 'INVITE_PENDING' : (!hasPasskey ? 'PASSKEY_PENDING' : 'ACTIVE_AAL2'))
+      ));
     return {
       id: u.id,
       name: u.username || (isKo ? '(미설정)' : '(Not set)'),
@@ -87,12 +97,14 @@ export default function AdminUsers({ isMobileView }) {
       email: u.email,
       role: u.role,
       is_active: isActive,
+      is_anonymized: isAnonymized,
+      anonymized_at: u.anonymized_at || null,
       hasPassword,
       hasPasskey,
       onboardingStatus,
-      status: isActive ? 'Active' : 'Inactive',
+      status: isAnonymized ? 'Anonymized' : (isActive ? 'Active' : 'Inactive'),
       lastLogin: formatLastLogin(u, onboardingStatus, auditLogs),
-      company: u.dealer_company ? u.dealer_company.name : (u.department || 'WIA HQ')
+      company: u.dealer_company ? u.dealer_company.name : (u.department || (isAnonymized ? '-' : 'WIA HQ'))
     };
   };
 
@@ -257,6 +269,58 @@ export default function AdminUsers({ isMobileView }) {
     }
   };
 
+  const openAnonymizeModal = (user) => {
+    setAnonymizeTarget(user);
+    setAnonymizeConfirmEmail('');
+  };
+
+  const closeAnonymizeModal = () => {
+    if (anonymizing) return;
+    setAnonymizeTarget(null);
+    setAnonymizeConfirmEmail('');
+  };
+
+  const handleAnonymizeUser = async (e) => {
+    e.preventDefault();
+    if (!anonymizeTarget) return;
+    if (anonymizeConfirmEmail.trim().toLowerCase() !== String(anonymizeTarget.email || '').trim().toLowerCase()) {
+      alert(isKo ? '입력하신 이메일 주소가 대상 계정의 이메일과 일치하지 않습니다.' : 'Entered email does not match the target user email.');
+      return;
+    }
+
+    setAnonymizing(true);
+    try {
+      const token = localStorage.getItem('wme_access_token');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch(`/api/users/${anonymizeTarget.id}/anonymize`, {
+        method: 'POST',
+        headers
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setUsers(users.map(u => u.id === anonymizeTarget.id ? {
+          ...mapUserToRow(data),
+          lastLogin: u.lastLogin
+        } : u));
+        setAnonymizeTarget(null);
+        setAnonymizeConfirmEmail('');
+        alert(isKo
+          ? 'GDPR 계정 익명화가 완료되었습니다. (발주 및 상태 변경 이력의 외래키 무결성은 보존됩니다.)'
+          : 'GDPR account anonymization completed. (Commercial order & history records remain intact.)'
+        );
+      } else {
+        alert(isKo
+          ? `익명화 실패: ${data.detail || '알 수 없는 오류'}`
+          : `Anonymization failed: ${data.detail || 'Unknown error'}`
+        );
+      }
+    } catch (_err) {
+      alert(isKo ? '서버 통신 오류가 발생했습니다.' : 'A server communication error occurred.');
+    } finally {
+      setAnonymizing(false);
+    }
+  };
+
   // Compute KPI values
   const activeUsersCount = users.filter(u => u.is_active !== false).length;
   const pendingUsersCount = users.filter(u => u.onboardingStatus === 'INVITE_PENDING').length;
@@ -274,6 +338,25 @@ export default function AdminUsers({ isMobileView }) {
   }).length;
 
   const getStatusBadge = (user) => {
+    if (user.is_anonymized || user.onboardingStatus === 'ANONYMIZED') {
+      const anonDate = formatDateTimeStr(user.anonymized_at);
+      return (
+        <span
+          title={anonDate ? `Anonymized at ${anonDate} UTC` : 'GDPR Anonymized'}
+          style={{
+            padding: '4px 8px',
+            borderRadius: '4px',
+            background: 'rgba(100, 116, 139, 0.16)',
+            color: '#475569',
+            border: '1px solid rgba(100, 116, 139, 0.35)',
+            fontSize: '0.8rem',
+            fontWeight: 700
+          }}
+        >
+          {isKo ? '익명화 완료 (GDPR)' : 'Anonymized (GDPR)'}
+        </span>
+      );
+    }
     if (user.onboardingStatus === 'INACTIVE' || user.is_active === false) {
       return (
         <span style={{ padding: '4px 8px', borderRadius: '4px', background: 'rgba(128, 130, 133, 0.12)', color: '#808285', fontSize: '0.8rem', fontWeight: 600 }}>
@@ -428,6 +511,8 @@ export default function AdminUsers({ isMobileView }) {
                 <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                 <input 
                   type="text" 
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
                   placeholder={t('menu6.search_users')} 
                   style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none' }}
                 />
@@ -445,8 +530,19 @@ export default function AdminUsers({ isMobileView }) {
                 </tr>
               </thead>
               <tbody>
-                {users.map(user => (
-                  <tr key={user.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                {users
+                  .filter((user) => {
+                    const q = userSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      String(user.name || '').toLowerCase().includes(q) ||
+                      String(user.email || '').toLowerCase().includes(q) ||
+                      String(user.role || '').toLowerCase().includes(q) ||
+                      String(user.company || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map(user => (
+                  <tr key={user.id} style={{ borderBottom: '1px solid var(--border-color)', opacity: user.is_anonymized ? 0.72 : 1 }}>
                     <td style={{ padding: '16px' }}>
                       <div style={{ fontWeight: 600 }}>{user.name}</div>
                       <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{user.email}</div>
@@ -458,8 +554,35 @@ export default function AdminUsers({ isMobileView }) {
                     <td style={{ padding: '16px' }}>{getStatusBadge(user)}</td>
                     <td style={{ padding: '16px', fontSize: '0.9rem', color: 'var(--text-muted)' }}><Clock size={14} style={{display:'inline', marginRight:'4px'}}/>{user.lastLogin}</td>
                     <td style={{ padding: '16px', textAlign: 'center' }}>
-                      <button onClick={() => openEditModal(user)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', marginRight: '8px' }}><Edit2 size={16} /></button>
-                      <button onClick={() => handleDeleteUser(user.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--wia-red)' }}><Trash2 size={16} /></button>
+                      {user.is_anonymized ? (
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                          {isKo ? '변경 불가 (보존됨)' : 'Locked (Archived)'}
+                        </span>
+                      ) : (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                          {user.is_active === false && (
+                            <button
+                              type="button"
+                              onClick={() => openAnonymizeModal(user)}
+                              style={{
+                                padding: '4px 9px',
+                                borderRadius: '6px',
+                                border: '1px solid rgba(185, 28, 28, 0.45)',
+                                backgroundColor: 'rgba(220, 38, 38, 0.08)',
+                                color: '#b91c1c',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                whiteSpace: 'nowrap'
+                              }}
+                            >
+                              {isKo ? 'GDPR 익명화' : 'GDPR Anonymize'}
+                            </button>
+                          )}
+                          <button onClick={() => openEditModal(user)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }} title={isKo ? '계정 수정' : 'Edit User'}><Edit2 size={16} /></button>
+                          <button onClick={() => handleDeleteUser(user.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--wia-red)' }} title={isKo ? '계정 삭제' : 'Delete User'}><Trash2 size={16} /></button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -475,6 +598,8 @@ export default function AdminUsers({ isMobileView }) {
                 <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                 <input 
                   type="text" 
+                  value={logSearch}
+                  onChange={(e) => setLogSearch(e.target.value)}
                   placeholder={t('menu6.search_logs')} 
                   style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none' }}
                 />
@@ -491,7 +616,17 @@ export default function AdminUsers({ isMobileView }) {
                 </tr>
               </thead>
               <tbody>
-                {logs.map(log => (
+                {logs
+                  .filter((log) => {
+                    const q = logSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      String(log.action || '').toLowerCase().includes(q) ||
+                      String(log.user || '').toLowerCase().includes(q) ||
+                      String(log.status || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map(log => (
                   <tr key={log.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                     <td style={{ padding: '16px', fontSize: '0.9rem', color: 'var(--text-muted)' }}>{log.time}</td>
                     <td style={{ padding: '16px', fontWeight: 600 }}>{log.action}</td>
@@ -725,6 +860,112 @@ export default function AdminUsers({ isMobileView }) {
                 <button type="button" onClick={() => setShowEditModal(false)} className="btn btn-outline">{t('menu6.btn_cancel')}</button>
                 <button type="submit" disabled={updatingUser} className="btn btn-primary">
                   {updatingUser ? '...' : t('menu6.btn_save')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* GDPR Art. 17 계정 익명화 2차 이메일 확인 모달 */}
+      {anonymizeTarget && (
+        <div className="modal-overlay" onClick={closeAnonymizeModal}>
+          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '520px' }}>
+            <div className="modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ fontSize: '1.25rem', margin: 0, color: '#b91c1c', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <ShieldAlert size={22} />
+                {isKo ? 'GDPR 퇴사자 계정 영구 익명화 (Art. 17)' : 'GDPR Permanent Account Anonymization (Art. 17)'}
+              </h2>
+              <button
+                type="button"
+                onClick={closeAnonymizeModal}
+                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}
+              >
+                <XCircle size={24} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAnonymizeUser} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{
+                  padding: '14px 16px',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(220, 38, 38, 0.08)',
+                  border: '1px solid rgba(220, 38, 38, 0.3)',
+                  fontSize: '0.84rem',
+                  color: '#7f1d1d',
+                  lineHeight: 1.55
+                }}>
+                  {isKo ? (
+                    <>
+                      <strong>주의: 이 작업은 되돌릴 수 없습니다.</strong><br />
+                      대상 계정의 이메일, 성명, 암호 해시, 패스키 식별자, 부서/권역 정보가 비식별 플레이스홀더(<code>anonymized_{anonymizeTarget.id}@deleted.invalid</code>, <code>Deleted User #{anonymizeTarget.id}</code>)로 영구 덮어쓰기됩니다.<br />
+                      독일 상법(HGB § 257) 및 세법(AO § 147) 준수를 위해 발주(Order) 및 상태 이력(OrderStatusHistory) 레코드는 삭제되지 않고 안전하게 보존됩니다.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Warning: This action is irreversible.</strong><br />
+                      The target user&apos;s email, display name, password hash, passkey binding, department, and region will be permanently overwritten with non-identifiable placeholders (<code>anonymized_{anonymizeTarget.id}@deleted.invalid</code>, <code>Deleted User #{anonymizeTarget.id}</code>).<br />
+                      Commercial order and status history records remain intact in accordance with HGB § 257 and AO § 147.
+                    </>
+                  )}
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.88rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+                    {isKo
+                      ? <>실수 방지를 위해 대상 이메일 주소(<strong>{anonymizeTarget.email}</strong>)를 정확히 입력해 주세요:</>
+                      : <>Please type the exact email address (<strong>{anonymizeTarget.email}</strong>) to confirm:</>
+                    }
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={anonymizeConfirmEmail}
+                    onChange={(e) => setAnonymizeConfirmEmail(e.target.value)}
+                    placeholder={anonymizeTarget.email}
+                    autoComplete="off"
+                    style={{
+                      width: '100%',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      border: '1px solid var(--border-color)',
+                      background: 'var(--bg-input)',
+                      color: 'var(--text-primary)'
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="modal-footer" style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                <button type="button" onClick={closeAnonymizeModal} className="btn btn-outline">
+                  {t('menu6.btn_cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    anonymizing ||
+                    anonymizeConfirmEmail.trim().toLowerCase() !== String(anonymizeTarget.email || '').trim().toLowerCase()
+                  }
+                  style={{
+                    padding: '9px 18px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor:
+                      anonymizeConfirmEmail.trim().toLowerCase() === String(anonymizeTarget.email || '').trim().toLowerCase()
+                        ? '#b91c1c'
+                        : '#cbd5e1',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    cursor:
+                      anonymizeConfirmEmail.trim().toLowerCase() === String(anonymizeTarget.email || '').trim().toLowerCase()
+                        ? 'pointer'
+                        : 'not-allowed'
+                  }}
+                >
+                  {anonymizing
+                    ? (isKo ? '익명화 처리 중...' : 'Anonymizing...')
+                    : (isKo ? '영구 GDPR 익명화 실행' : 'Confirm GDPR Anonymize')}
                 </button>
               </div>
             </form>

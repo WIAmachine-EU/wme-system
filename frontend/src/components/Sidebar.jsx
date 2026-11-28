@@ -262,6 +262,33 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
                 </Trans>
               </p>
             </div>
+
+            {/* GDPR Art. 13 & German DDG § 5 Persistent Portal Footer Links */}
+            <div style={{
+              padding: '4px 8px 2px',
+              textAlign: 'center',
+              fontSize: '0.72rem',
+              color: 'var(--text-secondary)',
+              opacity: 0.85
+            }}>
+              <a
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontWeight: 600 }}
+              >
+                Privacy Policy
+              </a>
+              <span style={{ margin: '0 6px', opacity: 0.5 }}>|</span>
+              <a
+                href="/impressum"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontWeight: 600 }}
+              >
+                Imprint (Impressum)
+              </a>
+            </div>
           </div>
         </div>
       </aside>

@@ -31,13 +31,26 @@ import DealerPromotion from './pages/dealer/DealerPromotion';
 // RSM Pages (임시 비활성화: 추후 개선 후 재활성화 예정)
 // import RsmDashboard from './pages/rsm/RsmDashboard';
 
-// Common Pages
+// Common & Public Legal Pages (GDPR Art. 13 / German DDG § 5)
 import UserProfile from './pages/UserProfile';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import Impressum from './pages/Impressum';
 
 const INACTIVITY_TIME = 30 * 60 * 1000; // 30 minutes in milliseconds
 
+function resolvePublicLegalRoute(pathname) {
+  const normalized = String(pathname || '').replace(/\/+$/, '').toLowerCase();
+  if (normalized === '/privacy' || normalized === '/impressum') {
+    return normalized;
+  }
+  return null;
+}
+
 export default function App() {
   const { i18n } = useTranslation();
+  const [legalRoute, setLegalRoute] = useState(() =>
+    typeof window !== 'undefined' ? resolvePublicLegalRoute(window.location.pathname) : null
+  );
   const [authState] = useState(() => {
     try {
       const stored = localStorage.getItem('erp_auth');
@@ -190,6 +203,28 @@ export default function App() {
   }, [isAuthenticated]);
 
   useEffect(() => {
+    const handlePopState = () => {
+      setLegalRoute(resolvePublicLegalRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateLegal = (path) => {
+    const target = resolvePublicLegalRoute(path);
+    if (!target) return;
+    window.history.pushState({}, '', target);
+    setLegalRoute(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeLegalPage = () => {
+    window.history.pushState({}, '', '/');
+    setLegalRoute(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
     const handleResize = () => setWindowWidth(window.innerWidth);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -245,8 +280,16 @@ export default function App() {
     else setActiveTab('admin-dashboard');
   };
 
+  // [GDPR Art. 13 / DDG § 5] 로그인 인증 가드(Auth Guard) 바깥의 공개 법적 고지 라우트
+  if (legalRoute === '/privacy') {
+    return <PrivacyPolicy onBack={closeLegalPage} onNavigate={navigateLegal} />;
+  }
+  if (legalRoute === '/impressum') {
+    return <Impressum onBack={closeLegalPage} onNavigate={navigateLegal} />;
+  }
+
   if (!isAuthenticated) {
-    return <Login onLogin={handleLogin} />;
+    return <Login onLogin={handleLogin} onOpenLegal={navigateLegal} />;
   }
 
   return (
@@ -260,6 +303,7 @@ export default function App() {
         onClose={() => setIsMobileOpen(false)}
         onProfileClick={() => setActiveTab('profile')}
         onLogout={handleLogout}
+        onOpenLegal={navigateLegal}
       />
 
       <div className="main-content">

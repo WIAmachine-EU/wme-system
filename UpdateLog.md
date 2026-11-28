@@ -1,5 +1,37 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-11-28] EU 일반 개인정보보호법(GDPR / DSGVO) 및 독일 데이터보호법(BDSG · DDG § 5 · TDDDG § 25) 보안·컴플라이언스 체계 구축
+
+### 1. 공개 법적 고지 페이지(`Privacy Policy` / `Impressum`) 신설 및 상시 링크 노출 (`PrivacyPolicy.jsx`, `Impressum.jsx`, `App.jsx`, `Login.jsx`, `Sidebar.jsx`)
+* **영문 전용 법적 고지 컴포넌트 구축 (`GDPR Art. 12·13` / 독일 `DDG § 5` / `TDDDG § 25`)**:
+  * **`Impressum.jsx`**: 독일 `DDG § 5` 및 `MStV § 18 (2)` 기준에 맞춰 운영 법인(`WIA Machine Tools Europe GmbH`, `Alexander-Fleming-Ring 57, 65428 Rüsselsheim, Germany`), 대표이사(`H.J. Jung`), 대표 연락처(`+49 (0) 6142 92560` / `hopper77@wiamachine.com`), 상업등기(`Amtsgericht Darmstadt`, `HRB 98654`), 부가가치세 번호(`DE 812 527 957`) 및 B2B 전용 포털 소비자 분쟁조정 면책 문구 명시.
+  * **`PrivacyPolicy.jsx`**: 데이터 컨트롤러 및 DPO(`J.Y Park`, `jypark@wiamachine.com`), 직렬 2단계 패스키 인증(AAL2)·초대(48h)·재설정(15m) 처리 근거, 직원 근태·성과 감시 미사용(`Verhaltens- und Leistungskontrolle`, `BDSG § 26`), 기술적 필수 로컬 스토리지 동의 면제(`TDDDG § 25 (2) No. 2`), 외부 인프라 수탁사(`Render`·`Supabase` EU Frankfurt 리전, `Cloudflare`, `Mapbox` EU-U.S. DPF 역외 이전 고지, `Resend`, `Google Cloud Gemini API`, `TrackCargo`), 보관 주기 및 관할 감독기관(`HBDI`) 안내 반영.
+* **비로그인 공개 라우트 및 전 포털 푸터 링크 연결**:
+  * `App.jsx`에서 `/privacy` 및 `/impressum` 경로를 로그인 인증 가드(`!isAuthenticated`) 바깥에서 우선 렌더링하여 비로그인 방문자도 리다이렉트 없이 즉시 열람 가능하도록 구성.
+  * `Login.jsx` 하단 및 로그인 후 공통 `Sidebar.jsx`(관리자·RSM·딜러 포털 공통) 최하단에 `Privacy Policy | Imprint (Impressum)` 상시 링크 추가.
+
+### 2. 외부 AI API 전송 전 개인정보(PII) 자동 정제 모듈 구축 (`backend/utils/pii_sanitizer.py`, `ai_cargo_parser.py`, `erp_upload_router.py`)
+* **표·엑셀 및 비정형 텍스트 PII 필터링 엔진 (`GDPR Art. 5 · Art. 28` Privacy by Design)**:
+  * `sanitize_tabular_data()` / `sanitize_unmapped_headers()`: 개인정보 관련 헤더(`email`, `e-mail`, `mail`, `phone`, `tel`, `mobile`, `contact`, `person`, `담당자`, `연락처`, `전화`, `핸드폰`, `이메일` 등) 컬럼을 외부 AI 전송 payload에서 원천 제거하되, 비즈니스 필수 컬럼(`P/O`, `reference_no`, `so_no`, `S/N`, `serial_number`, `Model`, `NC`, `Dealer`, `Company`, `MBL`, `Vessel`, `POL`, `POD`, `ETD`, `ETA`, `Incoterms`, `Dimensions`, `Weight`, `CBM`, `DETAIL SPEC` 등)은 100% 보존.
+  * `sanitize_text_for_ai()`: 이메일(`[EMAIL_REDACTED]`) 및 국제·유럽·국내 전화번호(`[PHONE_REDACTED]`)를 정규식으로 치환하며, 공작기계 호기(`G1373-0047`), 발주번호(`A26-04-12`, `F25-05-63`), MBL(`HDMUSELE22174500`), S/O, 날짜, 치수·중량(`mm`, `CM`, `KG`, `CBM`)은 오탐 없이 보존.
+* **외부 LLM 호출 지점 전수 연동 및 로그 비식별화**:
+  * `ai_cargo_parser.py`의 PDF 화물 제원 LLM 파싱 및 `erp_upload_router.py`(`erp_sales_sync.py` 공통)의 주간 Sales List 미매칭 헤더 Gemini 추론 직전에 정제 필터를 연결하고, 서버 로그에는 원문·개인정보 대신 정제 건수만 기록.
+
+### 3. 퇴사자 계정 GDPR 익명화 API·UI 및 감사 로그 보관 주기 설정 (`models.py`, `schemas.py`, `database.py`, `main.py`, `AdminUsers.jsx`, `auditLogger.js`)
+* **상법·세법 거래 이력 보존형 계정 익명화 API (`GDPR Art. 17` / 독일 `HGB § 257` · `AO § 147`)**:
+  * `CustomUser` 테이블에 `anonymized_at` 컬럼 및 자동 마이그레이션을 추가하고, 익명화 계정의 `onboarding_status`를 `"ANONYMIZED"`로 반환하도록 확장(서버 시작 시 `password_hash IS NULL` 계정에 `'1234'`를 덮어쓰던 레거시 백필 구문 제거).
+  * `POST /api/users/{user_id}/anonymize` 신설: `SCM_ADMIN`(AAL2) 전용 인가 및 3중 안전 가드(본인 계정 차단·중복 실행 차단·마지막 활성 `SCM_ADMIN` 보호) 적용 후 레코드 삭제 없이 PII(`anonymized_{id}@deleted.invalid`, `Deleted User #{id}`, 암호 해시·패스키·부서·권역 초기화)만 비식별화하여 `Order` 및 `OrderStatusHistory` 외래키 무결성 100% 유지.
+  * 익명화된 계정의 로그인, 2FA, 비밀번호 찾기·재설정, 초대 수락·재발송, 계정 수정·재활성화 및 물리 삭제를 서버단에서 전면 차단.
+* **관리자 익명화 2차 확인 UI 및 보안 접속 로그 90일 자동 파기 (`BDSG § 26`)**:
+  * `AdminUsers.jsx`: 비활성(`is_active === false`) 상태이면서 미익명화된 계정에만 `[GDPR 익명화]` 버튼을 노출하고, 대상 이메일 주소를 정확히 직접 입력해야 실행되는 2차 확인 모달 및 `익명화 완료 (GDPR)` 배지·액션 잠금 처리 반영.
+  * `auditLogger.js`: 보안 접속 로그 90일 경과분 자동 삭제(`RETENTION_DAYS = 90`) 및 브라우저 `localStorage` 내 이메일 마스킹·가상 IP 제거 적용.
+
+### 4. 인증 엔드포인트 Rate Limiting 및 429 안내 처리 (`backend/utils/rate_limiter.py`, `main.py`, `nginx.conf`, `Login.jsx`)
+* **리버스 프록시 실제 클라이언트 IP 기반 슬라이딩 윈도우 속도 제한 (`GDPR Art. 32`)**:
+  * Render + Cloudflare 환경에 맞춰 `CF-Connecting-IP` → `X-Forwarded-For` 첫 번째 IP → `request.client.host` 순으로 클라이언트 IP를 식별하도록 구현하고 `nginx.conf`에 `CF-Connecting-IP` 헤더 전달 설정 추가.
+  * 인증 엔드포인트 요청 제한 적용: `POST /api/v1/auth/login`(분당 5회), `POST /api/v1/auth/verify-2fa`(분당 5회), `POST /api/v1/auth/forgot-password`(15분당 3회), `POST /api/v1/auth/reset-password`(분당 5회), `POST /api/v1/auth/accept-invite`(분당 5회) — 초과 시 HTTP `429 Too Many Requests` 및 `Retry-After` 헤더 반환.
+  * `Login.jsx`의 전 인증 핸들러에서 `429` 응답 수신 시 `"요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."` 안내 메시지 표시.
+
 ## [2026-11-27] [WIA 재고리스트] 관리자·딜러 포털 '옵션 상세(DETAIL SPEC)' 컬럼 폭 12% 조정 및 전체 컬럼 비율 정비
 
 ### 1. [WIA 재고리스트 - WIA 가용재고 목록] 컬럼 너비 비율 최적화 (`AdminInventory.jsx`, `DealerInventory.jsx`)

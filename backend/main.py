@@ -29,6 +29,7 @@ from email_service import (
     ADMIN_EMAILS
 )
 from storage import default_storage
+from utils.rate_limiter import rate_limit
 
 app = FastAPI(
     title="공작기계 글로벌 SCM 재고 관리 ERP API (V5)",
@@ -126,6 +127,8 @@ def get_current_aal2_user(
     user = db.query(models.CustomUser).filter(models.CustomUser.id == user_id).first()
     if not user:
         raise HTTPException(status_code=401, detail="존재하지 않는 사용자 계정입니다.")
+    if getattr(user, "anonymized_at", None) is not None:
+        raise HTTPException(status_code=403, detail="GDPR 익명화 처리된 계정입니다. 접근할 수 없습니다.")
     if hasattr(user, "is_active") and user.is_active is False:
         raise HTTPException(status_code=403, detail="비활성화된 계정입니다. 시스템 관리자에게 문의하세요.")
 
@@ -299,12 +302,6 @@ def on_startup():
             db.commit()
         except Exception:
             db.rollback()
-            
-        try:
-            db.execute(text("UPDATE custom_users SET password_hash = '1234' WHERE password_hash IS NULL"))
-            db.commit()
-        except Exception:
-            db.rollback()
 
         # Schema Migration for orders (add is_timeline_completed)
         try:
@@ -349,6 +346,7 @@ def on_startup():
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}pickup_date {timestamp_type}",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}dealer_order_no VARCHAR",
             f"ALTER TABLE custom_users ADD COLUMN {if_not_exists}last_login_at {timestamp_type}",
+            f"ALTER TABLE custom_users ADD COLUMN {if_not_exists}anonymized_at {timestamp_type}",
         ]:
             try:
                 db.execute(text(col_def))
@@ -573,6 +571,8 @@ def resend_user_invitation(
     user = db.query(models.CustomUser).filter(models.CustomUser.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="사용자를 찾을 수 없습니다.")
+    if getattr(user, "anonymized_at", None) is not None:
+        raise HTTPException(status_code=400, detail="GDPR 익명화가 완료된 계정에는 초대 링크를 발송할 수 없습니다.")
     if getattr(user, "is_active", True) is False:
         raise HTTPException(status_code=400, detail="비활성화된 계정에는 초대 링크를 재발송할 수 없습니다.")
     if user.password_hash is not None:
@@ -604,6 +604,8 @@ def update_user_admin(
     user = db.query(models.CustomUser).filter(models.CustomUser.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="사용자를 찾을 수 없습니다.")
+    if getattr(user, "anonymized_at", None) is not None:
+        raise HTTPException(status_code=400, detail="GDPR 익명화가 완료된 계정은 수정하거나 재활성화할 수 없습니다.")
     
     if payload.username is not None:
         user.username = payload.username.strip() if payload.username else None
@@ -637,6 +639,55 @@ def update_user_admin(
     db.refresh(user)
     return user
 
+@app.post("/api/users/{user_id}/anonymize", response_model=schemas.CustomUserOut)
+def anonymize_user_gdpr(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.CustomUser = Depends(_require_admin_user)
+):
+    """
+    [GDPR Art. 17 / HGB § 257 / AO § 147]
+    퇴사자 또는 삭제 요청 계정의 개인 식별 정보(PII)를 영구 비식별화합니다.
+    상법·세법 거래 이력 보존을 위해 DB 행은 삭제하지 않으며,
+    Order.rsm_user_id 및 OrderStatusHistory.changed_by_id 외래키 무결성을 100% 유지합니다.
+    """
+    user = db.query(models.CustomUser).filter(models.CustomUser.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="사용자를 찾을 수 없습니다.")
+
+    if user.id == current_user.id:
+        raise HTTPException(status_code=400, detail="관리자 본인 계정은 익명화할 수 없습니다.")
+
+    if getattr(user, "anonymized_at", None) is not None:
+        raise HTTPException(status_code=400, detail="이미 GDPR 익명화가 완료된 계정입니다.")
+
+    if _get_user_role_str(user) == "SCM_ADMIN":
+        other_active_admins = db.query(models.CustomUser).filter(
+            models.CustomUser.id != user.id,
+            models.CustomUser.role == models.UserRole.SCM_ADMIN,
+            models.CustomUser.is_active == True,
+            models.CustomUser.anonymized_at.is_(None)
+        ).count()
+        if other_active_admins == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="시스템 내 마지막 남은 활성 관리자(SCM_ADMIN) 계정은 익명화할 수 없습니다."
+            )
+
+    user.email = f"anonymized_{user.id}@deleted.invalid"
+    user.username = f"Deleted User #{user.id}"
+    user.password_hash = None
+    user.supabase_uid = None
+    user.department = None
+    user.region = None
+    user.is_active = False
+    user.anonymized_at = datetime.utcnow()
+
+    db.commit()
+    db.refresh(user)
+    logger.info("[GDPR Anonymize] User ID %d anonymized by admin ID %d", user.id, current_user.id)
+    return user
+
 @app.delete("/api/users/{user_id}")
 def delete_user_admin(
     user_id: int,
@@ -646,6 +697,8 @@ def delete_user_admin(
     user = db.query(models.CustomUser).filter(models.CustomUser.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="사용자를 찾을 수 없습니다.")
+    if getattr(user, "anonymized_at", None) is not None:
+        raise HTTPException(status_code=400, detail="상법 거래 이력 보존을 위해 GDPR 익명화된 계정 레코드는 물리 삭제할 수 없습니다.")
     
     db.delete(user)
     db.commit()
@@ -2574,7 +2627,7 @@ def _serialize_user_mfa_binding(user_id: int, mfa_data: dict) -> Optional[str]:
     return "wme_mfa:" + json.dumps(payload, separators=(",", ":"))
 
 
-@app.post("/api/v1/auth/accept-invite")
+@app.post("/api/v1/auth/accept-invite", dependencies=[Depends(rate_limit("auth_accept_invite", 5, 60))])
 def accept_invite_and_set_initial_password(
     payload: schemas.AcceptInviteRequest,
     db: Session = Depends(get_db)
@@ -2591,6 +2644,9 @@ def accept_invite_and_set_initial_password(
     user = db.query(models.CustomUser).filter(models.CustomUser.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="Account not found.")
+
+    if getattr(user, "anonymized_at", None) is not None:
+        raise HTTPException(status_code=403, detail="This account has been anonymized and permanently deactivated.")
 
     if hasattr(user, "is_active") and user.is_active is False:
         raise HTTPException(status_code=403, detail="Your account has been deactivated. Please contact the administrator.")
@@ -2640,7 +2696,7 @@ def accept_invite_and_set_initial_password(
     }
 
 
-@app.post("/api/v1/auth/login")
+@app.post("/api/v1/auth/login", dependencies=[Depends(rate_limit("auth_login", 5, 60))])
 def step1_email_password_login(payload: schemas.EmailLoginRequest, db: Session = Depends(get_db)):
     email_clean = payload.email.strip().lower()
 
@@ -2651,6 +2707,9 @@ def step1_email_password_login(payload: schemas.EmailLoginRequest, db: Session =
 
     if not user:
         raise HTTPException(status_code=401, detail="Invalid email address or password.")
+
+    if getattr(user, "anonymized_at", None) is not None:
+        raise HTTPException(status_code=403, detail="This account has been anonymized and permanently deactivated.")
 
     if hasattr(user, "is_active") and user.is_active is False:
         raise HTTPException(status_code=403, detail="Your account has been deactivated. Please contact the administrator.")
@@ -2696,7 +2755,7 @@ def step1_email_password_login(payload: schemas.EmailLoginRequest, db: Session =
     }
 
 
-@app.post("/api/v1/auth/verify-2fa")
+@app.post("/api/v1/auth/verify-2fa", dependencies=[Depends(rate_limit("auth_verify_2fa", 5, 60))])
 def step2_verify_passkey_and_issue_session(payload: schemas.Verify2FARequest, db: Session = Depends(get_db)):
     # 1. 1단계 Pre-Auth 토큰 검증
     try:
@@ -2715,6 +2774,9 @@ def step2_verify_passkey_and_issue_session(payload: schemas.Verify2FARequest, db
     user = db.query(models.CustomUser).filter(models.CustomUser.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found.")
+
+    if getattr(user, "anonymized_at", None) is not None:
+        raise HTTPException(status_code=403, detail="This account has been anonymized and permanently deactivated.")
 
     if hasattr(user, "is_active") and user.is_active is False:
         raise HTTPException(status_code=403, detail="Your account has been deactivated. Please contact the administrator.")
@@ -2838,13 +2900,18 @@ def step2_verify_passkey_and_issue_session(payload: schemas.Verify2FARequest, db
     }
 
 
-@app.post("/api/v1/auth/forgot-password")
+@app.post("/api/v1/auth/forgot-password", dependencies=[Depends(rate_limit("auth_forgot_password", 3, 900))])
 def forgot_password(payload: schemas.ForgotPasswordRequest, db: Session = Depends(get_db)):
     user = db.query(models.CustomUser).filter(
         func.lower(models.CustomUser.email) == payload.email.strip().lower()
     ).first()
 
-    if user and getattr(user, "is_active", True):
+    if (
+        user
+        and getattr(user, "is_active", True)
+        and getattr(user, "anonymized_at", None) is None
+        and user.password_hash
+    ):
         # 현재 password_hash를 서명 키에 결합 -> 비밀번호 변경 즉시 토큰 자동 무효화(1회용 보장)
         dynamic_secret = f"{JWT_SECRET}:{user.password_hash}"
         reset_token = jwt.encode(
@@ -2867,7 +2934,7 @@ def forgot_password(payload: schemas.ForgotPasswordRequest, db: Session = Depend
     return {"message": "If this email is registered, a password reset link has been sent. (Valid for 15 minutes)"}
 
 
-@app.post("/api/v1/auth/reset-password")
+@app.post("/api/v1/auth/reset-password", dependencies=[Depends(rate_limit("auth_reset_password", 5, 60))])
 def reset_password(payload: schemas.ResetPasswordRequest, db: Session = Depends(get_db)):
     if len(payload.new_password) < 8:
         raise HTTPException(status_code=400, detail="New password must be at least 8 characters long.")
@@ -2881,6 +2948,9 @@ def reset_password(payload: schemas.ResetPasswordRequest, db: Session = Depends(
     user = db.query(models.CustomUser).filter(models.CustomUser.id == user_id).first()
     if not user:
         raise HTTPException(status_code=400, detail="Account not found.")
+
+    if getattr(user, "anonymized_at", None) is not None or not user.password_hash:
+        raise HTTPException(status_code=403, detail="This account has been anonymized and permanently deactivated.")
 
     if hasattr(user, "is_active") and user.is_active is False:
         raise HTTPException(status_code=403, detail="Your account has been deactivated. Please contact the administrator.")

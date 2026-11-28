@@ -29,6 +29,8 @@ function translateError(msg) {
   if (!msg) return '';
   const s = String(msg);
   if (s.includes('이메일 또는 비밀번호가 올바르지 않습니다')) return 'Invalid email address or password.';
+  if (s.includes('익명화') || s.toLowerCase().includes('anonymized')) return 'This account has been anonymized and permanently deactivated.';
+  if (s.includes('요청이 너무 많습니다') || s.toLowerCase().includes('too many requests')) return '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요. (Too many requests. Please try again later.)';
   if (s.includes('비활성화된 계정')) return 'Your account has been deactivated. Please contact the administrator.';
   if (s.includes('초대 대기 중')) return 'Account invitation pending. Please set your password using the invitation link sent to your email.';
   if (s.includes('서버와 통신할 수 없습니다')) return 'Unable to connect to the server. Please check your network.';
@@ -66,7 +68,15 @@ function translateInfo(msg) {
   return s;
 }
 
-export default function Login({ onLogin }) {
+function formatRateLimitMessage(res) {
+  const retryAfter = res?.headers?.get ? res.headers.get('Retry-After') : null;
+  if (retryAfter && /^\d+$/.test(retryAfter)) {
+    return `요청이 너무 많습니다. 잠시 후 다시 시도해 주세요. (Too many requests. Please retry after ${retryAfter}s.)`;
+  }
+  return '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요. (Too many requests. Please try again later.)';
+}
+
+export default function Login({ onLogin, onOpenLegal }) {
   // 'STEP1_EMAIL_PW' | 'STEP2_PASSKEY' | 'ACCEPT_INVITE' | 'FORGOT_PW' | 'RESET_PW'
   const [authStep, setAuthStep] = useState('STEP1_EMAIL_PW');
 
@@ -155,7 +165,11 @@ export default function Login({ onLogin }) {
         })
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        setError(formatRateLimitMessage(res));
+        return;
+      }
       if (!res.ok) {
         addAuditLog('Step1 Login Failed', email || 'unknown', 'Failed');
         setError(translateError(data.detail) || 'Invalid email address or password.');
@@ -279,7 +293,10 @@ export default function Login({ onLogin }) {
         })
       });
 
-      const finalData = await res.json();
+      const finalData = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        throw new Error(formatRateLimitMessage(res));
+      }
       if (!res.ok) {
         throw new Error(translateError(finalData.detail) || 'Step 2 passkey verification failed.');
       }
@@ -354,7 +371,10 @@ export default function Login({ onLogin }) {
         })
       });
 
-      const finalData = await res.json();
+      const finalData = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        throw new Error(formatRateLimitMessage(res));
+      }
       if (!res.ok) {
         throw new Error(translateError(finalData.detail) || 'Invalid PIN passkey.');
       }
@@ -400,7 +420,8 @@ export default function Login({ onLogin }) {
           new_password: newPassword
         })
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) throw new Error(formatRateLimitMessage(res));
       if (!res.ok) throw new Error(translateError(data.detail) || 'Failed to set initial password.');
 
       window.history.replaceState({}, document.title, '/login');
@@ -428,7 +449,15 @@ export default function Login({ onLogin }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim().toLowerCase() })
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        setError(formatRateLimitMessage(res));
+        return;
+      }
+      if (!res.ok) {
+        setError(translateError(data.detail) || 'An error occurred while processing your request.');
+        return;
+      }
       setInfoMessage(translateInfo(data.message) || 'If this email is registered, a password reset link has been sent. (Valid for 15 minutes)');
     } catch (err) {
       setError('An error occurred while processing your request.');
@@ -459,7 +488,8 @@ export default function Login({ onLogin }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: resetToken, new_password: newPassword })
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) throw new Error(formatRateLimitMessage(res));
       if (!res.ok) throw new Error(translateError(data.detail) || 'Failed to reset password.');
 
       setInfoMessage(translateInfo(data.message) || 'Your password has been successfully reset. Please sign in with your email and new password.');
@@ -850,6 +880,42 @@ export default function Login({ onLogin }) {
               </div>
             </form>
           )}
+
+          {/* GDPR Art. 13 & German DDG § 5 Public Legal Notice Links */}
+          <div style={{
+            marginTop: '28px',
+            paddingTop: '14px',
+            borderTop: '1px solid rgba(148, 163, 184, 0.25)',
+            textAlign: 'center',
+            fontSize: '0.78rem',
+            color: 'var(--text-muted)'
+          }}>
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                if (onOpenLegal && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onOpenLegal('/privacy');
+                }
+              }}
+              style={{ color: 'var(--text-muted)', textDecoration: 'none', fontWeight: 600 }}
+            >
+              Privacy Policy
+            </a>
+            <span style={{ margin: '0 8px', opacity: 0.5 }}>|</span>
+            <a
+              href="/impressum"
+              onClick={(e) => {
+                if (onOpenLegal && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onOpenLegal('/impressum');
+                }
+              }}
+              style={{ color: 'var(--text-muted)', textDecoration: 'none', fontWeight: 600 }}
+            >
+              Imprint (Impressum)
+            </a>
+          </div>
         </div>
       </div>
 

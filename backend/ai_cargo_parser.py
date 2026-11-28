@@ -1,6 +1,7 @@
 import os
 import json
 import io
+import logging
 import re
 from typing import List
 from PyPDF2 import PdfReader
@@ -10,6 +11,9 @@ import pandas as pd
 from database import SessionLocal
 import models
 from storage import default_storage
+from utils.pii_sanitizer import sanitize_text_for_ai_with_stats
+
+logger = logging.getLogger(__name__)
 
 import asyncio
 from aiolimiter import AsyncLimiter
@@ -48,8 +52,17 @@ async def generate_with_gemini(prompt: str) -> str:
 async def parse_with_llm_async(text: str) -> List[dict]:
     """
     Extracts Cargo Details using LLM (Gemini API) asynchronously.
+    Applies GDPR PII sanitization before external transmission.
     Fallback to a mock if API key is not present.
     """
+    sanitized_text, pii_stats = sanitize_text_for_ai_with_stats(text)
+    logger.info(
+        "[GDPR PII Sanitizer] ai_cargo_parser sanitized payload before LLM call: "
+        "emails_redacted=%d, phones_redacted=%d",
+        pii_stats["emails_redacted"],
+        pii_stats["phones_redacted"],
+    )
+
     if has_gemini:
         prompt = f"""
         Extract the cargo details from the following document text.
@@ -65,7 +78,7 @@ async def parse_with_llm_async(text: str) -> List[dict]:
         - "gross_weight": The Gross Weight in KG (e.g. "11.000 KG")
         
         Text:
-        {text}
+        {sanitized_text}
         
         Output ONLY a valid JSON array. Do not include markdown code blocks.
         """
@@ -81,8 +94,8 @@ async def parse_with_llm_async(text: str) -> List[dict]:
         return json.loads(content)
     
     # --- FALLBACK MOCK FOR DEMO PURPOSES ---
-    print("WARNING: Using mock LLM parser since GEMINI_API_KEY is not configured.")
-    if "G1373-0046" in text or "L4000LMC" in text:
+    logger.warning("Using mock LLM parser since GEMINI_API_KEY is not configured.")
+    if "G1373-0046" in sanitized_text or "L4000LMC" in sanitized_text:
         return [
             {
                 "serial_number": "G1373-0046",

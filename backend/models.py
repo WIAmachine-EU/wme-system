@@ -56,7 +56,8 @@ class CustomUser(Base):
     department = Column(String, nullable=True)
     password_hash = Column(String, nullable=True)
     supabase_uid = Column(String, unique=True, index=True, nullable=True) # 매핑을 위한 컬럼 추가
-    is_active = Column(Boolean, default=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    anonymized_at = Column(DateTime, nullable=True)
     last_login_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -69,7 +70,13 @@ class CustomUser(Base):
         return bool(self.password_hash)
 
     @property
+    def is_anonymized(self) -> bool:
+        return self.anonymized_at is not None
+
+    @property
     def onboarding_status(self) -> str:
+        if self.anonymized_at is not None:
+            return "ANONYMIZED"
         if self.is_active is False:
             return "INACTIVE"
         if not self.password_hash:
