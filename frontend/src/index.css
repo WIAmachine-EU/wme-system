@@ -591,6 +591,30 @@ input[type="date"]::-webkit-datetime-edit-year-field {
   padding-bottom: 6px;
 }
 
+/* WIA 가용재고 목록: 공백 없는 긴 옵션상세 문자열로 인한 컬럼 폭 팽창 및 우측 잘림 방지 */
+.inventory-table {
+  width: 100%;
+  min-width: 900px;
+  table-layout: fixed;
+}
+
+.inventory-table th {
+  padding: 12px 4px;
+  letter-spacing: 0.01em;
+}
+
+.inventory-table td {
+  padding: 6px 5px;
+  overflow-wrap: break-word;
+}
+
+.detail-spec-cell {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  line-height: 1.45;
+}
+
 .data-table tr:hover td {
   background: var(--bg-secondary);
 }

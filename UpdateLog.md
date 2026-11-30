@@ -1,4 +1,21 @@
-# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+
+## [2026-12-01] [WIA 재고리스트] 가용재고 목록 고정 비율 테이블(`table-layout: fixed`) 전환 및 '옵션 상세' 줄바꿈·우측 컬럼 잘림 해결
+
+### 1. [WIA 재고리스트 - WIA 가용재고 목록] 테이블 레이아웃 고정 및 줄바꿈 보강 (`index.css`, `AdminInventory.jsx`, `DealerInventory.jsx`)
+* **원인 해소 (`table-layout: auto` 컬럼 폭 팽창 차단)**:
+  * 본사 Sales List AI 동기화 이후 공백 없이 쉼표·슬래시로 길게 이어진 `옵션 상세(detail_spec)` 문자열로 인해 `옵션 상세` 컬럼의 최소 폭이 과도하게 팽창하면서 우측 `도착지`·`상태`·`주문선택` 컬럼이 브라우저 창 밖으로 밀리던 현상을 근본적으로 수정.
+* **전용 테이블 스타일 신설 (`frontend/src/index.css`)**:
+  * `.inventory-table`: `width: 100%`, `min-width: 900px`, **`table-layout: fixed`**, 컴팩트 셀 패딩(`th: 12px 4px`, `td: 6px 5px`)을 적용해 브라우저 창 폭에 맞춰 전체 컬럼이 지정 비율대로 균형 있게 리사이즈되도록 개선.
+  * `.detail-spec-cell`: `overflow-wrap: anywhere`, `word-break: break-word` 적용으로 공백 없는 긴 옵션 문자열도 절대 컬럼 경계를 초과하지 않도록 보호.
+* **관리자 / RSM 포털 (`AdminInventory.jsx`)**:
+  * 11개 컬럼 비율 재정비(합계 `100%`): `* (3.5%)` · `모델 (10%)` · `NC (5%)` · `S/N (9.5%)` · `구매가(€) (9%)` · `발주번호 (8.5%)` · **`옵션 상세 (16.5%)`** · `도착일정 (8.5%)` · `도착지 (7%)` · `상태 (9.5%)` · `주문선택 (13%)`.
+  * `renderWrappableSpec()` 헬퍼로 공백 없는 쉼표(`,`) 뒤에 `<wbr />` 줄바꿈 지점을 삽입하고, `상태`·`주문선택` 드롭다운 및 버튼 영역에 유연 폭(`width: 100%; maxWidth: 90px`, `flexWrap: 'wrap'`)을 적용.
+* **딜러 포털 (`DealerInventory.jsx`)**:
+  * 동일한 `.inventory-table`(`table-layout: fixed`) 및 `renderWrappableSpec()`을 적용하고 10개 컬럼 비율 재정비(합계 `100%`): `* (3.5%)` · `모델 (11%)` · `NC (5.5%)` · `S/N (10%)` · `발주번호 (9.5%)` · **`옵션 상세 (17.5%)`** · `도착일정 (9%)` · `도착지 (8%)` · `상태 (10%)` · `요청 (16%)`.
+
+### 2. [WIA 프로모션] 옵션상세 긴 문자열 방어 줄바꿈 동시 보강 (`AdminPromotion.jsx`, `DealerPromotion.jsx`)
+* 향후 본사 동기화 장비가 프로모션에 등록되더라도 동일한 컬럼 밀림이 발생하지 않도록 관리자·딜러 프로모션 테이블의 `옵션 상세` 셀에 `.detail-spec-cell` 클래스를 공통 적용.
 
 ## [2026-11-28] EU 일반 개인정보보호법(GDPR / DSGVO) 및 독일 데이터보호법(BDSG · DDG § 5 · TDDDG § 25) 보안·컴플라이언스 체계 구축
 

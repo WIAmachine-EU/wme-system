@@ -744,7 +744,7 @@ export default function AdminPromotion({ isMobileView }) {
                           </div>
                         </td>
                         <td style={{ textAlign: 'left', verticalAlign: 'middle' }}>
-                          <div style={{ fontSize: '11px', textAlign: 'left' }}>
+                          <div className="detail-spec-cell" style={{ fontSize: '11px', textAlign: 'left' }}>
                             {(promo.order && promo.order.detail_spec) || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}
                           </div>
                         </td>

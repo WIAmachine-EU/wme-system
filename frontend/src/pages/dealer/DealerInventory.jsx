@@ -217,6 +217,19 @@ export default function DealerInventory({ isMobileView }) {
     );
   };
 
+  // 공백 없는 쉼표 구분 옵션상세 문자열도 쉼표 뒤에서 자연스럽게 줄바꿈되도록 <wbr /> 삽입
+  const renderWrappableSpec = (rawSpec) => {
+    const text = rawSpec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)';
+    const parts = String(text).split(/(,(?!\s))/);
+    if (parts.length <= 1) return text;
+    return parts.map((part, idx) => (
+      <React.Fragment key={idx}>
+        {part}
+        {part === ',' && <wbr />}
+      </React.Fragment>
+    ));
+  };
+
   const renderStatusBadge = (order, badgeWidth = '72px', align = 'center') => {
     const sType = normalizeStockType(order.stock_type);
 
@@ -459,25 +472,25 @@ export default function DealerInventory({ isMobileView }) {
           </div>
         ) : (
           <div className="data-table-container full-bleed">
-            <table className="data-table">
+            <table className="data-table inventory-table">
               <thead>
                 <tr>
                   <th
-                    style={{ width: '3%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
+                    style={{ width: '3.5%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
                     onClick={() => setSortConfig({ key: null, direction: 'asc' })}
                     title="기본 순서로 리셋"
                   >
                     {t('menu2.header_no')}
                   </th>
-                  {renderSortHeader('model', t('menu2.header_model'), '13%', 'center')}
-                  {renderSortHeader('nc', t('menu2.header_nc'), '6%', 'center')}
-                  {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '11%', 'center')}
-                  {renderSortHeader('po', t('menu2.header_po'), '12%', 'center')}
-                  {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '12%', 'left')}
+                  {renderSortHeader('model', t('menu2.header_model'), '11%', 'center')}
+                  {renderSortHeader('nc', t('menu2.header_nc'), '5.5%', 'center')}
+                  {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '10%', 'center')}
+                  {renderSortHeader('po', t('menu2.header_po'), '9.5%', 'center')}
+                  {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '17.5%', 'left')}
                   {renderSortHeader('eta', t('menu2.header_eta'), '9%', 'center')}
-                  {renderSortHeader('port', t('menu2.header_port'), '9%', 'center')}
-                  {renderSortHeader('stock_type', t('menu2.header_status', '상태'), '11%', 'center')}
-                  <th style={{ width: '14%', textAlign: 'center', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                  {renderSortHeader('port', t('menu2.header_port'), '8%', 'center')}
+                  {renderSortHeader('stock_type', t('menu2.header_status', '상태'), '10%', 'center')}
+                  <th style={{ width: '16%', textAlign: 'center', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                     {t('menu2.header_request', '요청')}
                   </th>
                 </tr>
@@ -515,7 +528,7 @@ export default function DealerInventory({ isMobileView }) {
                             <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '12px' }}>{order.reference_no}</div>
                           </td>
                           <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
-                            <div style={{ fontSize: '10px' }}>{order.detail_spec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}</div>
+                            <div className="detail-spec-cell" style={{ fontSize: '10px' }}>{renderWrappableSpec(order.detail_spec)}</div>
                           </td>
                           <td style={{ textAlign: 'center', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
                             <div style={{ fontSize: '10px' }}>{order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</div>
@@ -528,18 +541,18 @@ export default function DealerInventory({ isMobileView }) {
                           </td>
                           <td style={{ fontSize: '11px', textAlign: 'center', verticalAlign: 'middle', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
                             {canRequest ? (
-                              <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', alignItems: 'center' }}>
+                              <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' }}>
                                 <button
                                   onClick={(e) => handleEmailRequest(e, order, 'Reserve')}
                                   className="btn btn-outline"
-                                  style={{ padding: '5px 0', fontSize: '10.5px', width: '62px', borderColor: 'var(--accent-cyan)', color: 'var(--accent-cyan)', textAlign: 'center', justifyContent: 'center', borderRadius: '20px', whiteSpace: 'nowrap' }}
+                                  style={{ padding: '5px 0', fontSize: '10.5px', width: '58px', borderColor: 'var(--accent-cyan)', color: 'var(--accent-cyan)', textAlign: 'center', justifyContent: 'center', borderRadius: '20px', whiteSpace: 'nowrap' }}
                                 >
                                   Reserve
                                 </button>
                                 <button
                                   onClick={(e) => handleEmailRequest(e, order, 'Order')}
                                   className="btn btn-primary btn-request"
-                                  style={{ padding: '5px 0', fontSize: '10.5px', width: '62px', textAlign: 'center', justifyContent: 'center', borderRadius: '20px', background: 'rgb(10, 28, 143)', borderColor: 'rgb(10, 28, 143)', color: '#fff', whiteSpace: 'nowrap' }}
+                                  style={{ padding: '5px 0', fontSize: '10.5px', width: '58px', textAlign: 'center', justifyContent: 'center', borderRadius: '20px', background: 'rgb(10, 28, 143)', borderColor: 'rgb(10, 28, 143)', color: '#fff', whiteSpace: 'nowrap' }}
                                 >
                                   Order
                                 </button>

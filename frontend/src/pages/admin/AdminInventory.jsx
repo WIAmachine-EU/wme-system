@@ -700,6 +700,19 @@ export default function AdminInventory({ isMobileView }) {
     return sortConfig.direction === 'asc' ? cmp : -cmp;
   });
 
+  // 공백 없는 쉼표 구분 옵션상세 문자열도 쉼표 뒤에서 자연스럽게 줄바꿈되도록 <wbr /> 삽입
+  const renderWrappableSpec = (rawSpec) => {
+    const text = rawSpec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)';
+    const parts = String(text).split(/(,(?!\s))/);
+    if (parts.length <= 1) return text;
+    return parts.map((part, idx) => (
+      <React.Fragment key={idx}>
+        {part}
+        {part === ',' && <wbr />}
+      </React.Fragment>
+    ));
+  };
+
   const renderSortHeader = (key, label, width = '10%', align = 'center') => {
     const isSorted = sortConfig.key === key;
     return (
@@ -1073,26 +1086,26 @@ export default function AdminInventory({ isMobileView }) {
           </div>
         ) : (
           <div className="data-table-container full-bleed">
-            <table className="data-table">
+            <table className="data-table inventory-table">
               <thead>
                 <tr>
                   <th
-                    style={{ width: '3%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
+                    style={{ width: '3.5%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
                     onClick={() => setSortConfig({ key: null, direction: 'asc' })}
                     title="기본 순서로 리셋"
                   >
                     {t('menu2.header_no')}
                   </th>
-                  {renderSortHeader('model', t('menu2.header_model'), '12%')}
-                  {renderSortHeader('nc', t('menu2.header_nc'), '6%')}
-                  {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '10%')}
+                  {renderSortHeader('model', t('menu2.header_model'), '10%')}
+                  {renderSortHeader('nc', t('menu2.header_nc'), '5%')}
+                  {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '9.5%')}
                   {renderSortHeader('price', t('menu2.header_buying'), '9%', 'right')}
-                  {renderSortHeader('po', t('menu2.header_po'), '10%')}
-                  {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '12%', 'left')}
-                  {renderSortHeader('eta', t('menu2.header_eta'), '9%')}
+                  {renderSortHeader('po', t('menu2.header_po'), '8.5%')}
+                  {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '16.5%', 'left')}
+                  {renderSortHeader('eta', t('menu2.header_eta'), '8.5%')}
                   {renderSortHeader('port', t('menu2.header_port'), '7%')}
-                  {renderSortHeader('stock_type', t('menu2.header_status_change'), '8%')}
-                  {renderSortHeader('dealer', t('menu2.header_dealer_order'), '14%')}
+                  {renderSortHeader('stock_type', t('menu2.header_status_change'), '9.5%')}
+                  {renderSortHeader('dealer', t('menu2.header_dealer_order'), '13%')}
                 </tr>
               </thead>
               <tbody>
@@ -1127,14 +1140,14 @@ export default function AdminInventory({ isMobileView }) {
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'center' }}>
                             <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif" }}>{order.serial_number || '-'}</div>
                           </td>
-                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: order.price ? 'right' : 'center', paddingRight: order.price ? '16px' : '0' }}>
+                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: order.price ? 'right' : 'center', paddingRight: order.price ? '10px' : '5px' }}>
                             <div style={{ fontSize: '12px' }}>{order.price ? (!isNaN(order.price) ? Number(order.price).toLocaleString() : order.price) : '-'}</div>
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'center' }}>
                             <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '11px' }}>{order.reference_no}</div>
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left' }}>
-                            <div style={{ fontSize: '11px' }}>{order.detail_spec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}</div>
+                            <div className="detail-spec-cell" style={{ fontSize: '11px' }}>{renderWrappableSpec(order.detail_spec)}</div>
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'center' }}>
                             <div style={{ fontSize: '11px' }}>{showSchedule && order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</div>
@@ -1148,7 +1161,7 @@ export default function AdminInventory({ isMobileView }) {
                               onChange={(e) => handlePendingChange(order.id, 'stockType', e.target.value)}
                               style={{
                                 background: typeBgColor, border: `1px solid ${typeBgColor}`, color: typeColor,
-                                padding: '4px 8px', borderRadius: '6px', fontSize: '10px', cursor: 'pointer', width: '90px',
+                                padding: '4px 6px', borderRadius: '6px', fontSize: '10px', cursor: 'pointer', width: '100%', maxWidth: '90px',
                                 fontWeight: 600, textAlign: 'center'
                               }}
                             >
@@ -1158,13 +1171,13 @@ export default function AdminInventory({ isMobileView }) {
                           <td onClick={e => e.stopPropagation()} style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'center' }}>
                             {isConfirmedReserved ? (
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', lineHeight: 1.3 }}>
-                                <div style={{ fontWeight: 700, fontSize: '11.5px', color: 'var(--accent-cyan)', whiteSpace: 'nowrap' }}>
+                                <div style={{ fontWeight: 700, fontSize: '11.5px', color: 'var(--accent-cyan)', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                   {order.reserved_dealer?.name || order.dealer_company?.name || '-'}
                                 </div>
                                 <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                                   {t('menu2.label_expire', '만료')}: {formatExpiryDateMMM(order.reservation_expiry_date)}
                                 </div>
-                                <div style={{ display: 'flex', gap: '5px', justifyContent: 'center', marginTop: '3px' }}>
+                                <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '3px' }}>
                                   <button
                                     type="button"
                                     onClick={() => handleOpenReserveDetail(order)}
@@ -1182,13 +1195,13 @@ export default function AdminInventory({ isMobileView }) {
                                 </div>
                               </div>
                             ) : (
-                              <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                              <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
                                 <select
                                   value={pendingChanges[order.id]?.dealerId !== undefined ? pendingChanges[order.id].dealerId : (order.dealer_company_id || "")}
                                   onChange={(e) => handlePendingChange(order.id, 'dealerId', e.target.value)}
                                   style={{
                                     background: 'var(--bg-secondary)', border: '1px solid var(--accent-cyan)', color: 'var(--text-primary)',
-                                    padding: '4px 6px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer', flex: 1, minWidth: 0, textAlign: 'center'
+                                    padding: '4px 6px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer', flex: '1 1 76px', minWidth: 0, maxWidth: '100%', textAlign: 'center'
                                   }}
                                 >
                                   <option value="" disabled>{t('menu2.convert_to_order', '딜러선택')}</option>
