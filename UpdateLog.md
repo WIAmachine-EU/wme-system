@@ -1,5 +1,16 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-02] 항구 마스터 코드(`Stavanger`) 추가 및 [배송 추적 타임라인] 하단 상세(왼쪽) 순서 개편
+
+### 1. 항구 마스터 코드 `Stavanger (Norway)` 등록 및 서버 기동 자동 동기화 (`backend/import_ports.py`, `backend/main.py`)
+* **표준 항구 마스터 데이터 확장 (`port_codes`)**:
+  * `import_ports.py`의 `ports_data`에 `{"port_code": "Stavanger", "country": "Norway"}`를 추가하여 9개 표준 도착항 목록(`Hamburg`, `Istanbul`, `Le Havre`, `Rijeka`, `Rotterdam`, `Oslo`, `Stavanger`, `Barcelona`, `Napoli`)을 완비.
+  * `backend/main.py`의 `on_startup()`에 `port_codes` 자동 보정(Upsert) 로직을 추가해 운영 PostgreSQL 및 로컬 DB 기동 시 누락된 표준 항구 코드가 자동 등록되도록 구성.
+
+### 2. [배송 추적 타임라인] 하단 상세목록(왼쪽) 표시 순서 변경 (`AdminDashboard.jsx`, `DealerOrders.jsx`)
+* **관리자·RSM·딜러 포털 공통 상세 확장 뷰 순서 정비 (데스크톱 & 모바일 카드 뷰 일괄 적용)**:
+  * 기존 `S/O → NC → DETAIL SPEC → 딜러발주 일자 / 딜러 주문번호` 순서에서 **`딜러발주 일자 · 딜러 주문번호 → NC → S/O → DETAIL SPEC`** 순서로 재배치하여 발주 식별 정보 확인 가독성을 개선.
+
 ## [2026-12-01] [WIA 창고] 상태별 주문/임대 딜러 상세 라벨 분리 및 [장비 정보 수정] 마스터 데이터 드롭다운 전환
 
 ### 1. 입고된 장비 목록 상세 뷰 상태별 딜러·임대 항목 분리 (`AdminDispatch.jsx`, `ko/en translation.json`)
