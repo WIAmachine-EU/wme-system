@@ -566,6 +566,7 @@
     "detail_option": "옵션",
     "detail_buying": "구매가",
     "detail_remark": "REMARK",
+    "detail_order_dealer": "주문 딜러",
     "detail_rental_dealer": "임대 딜러",
     "detail_rental_period": "임대 기간"
   },

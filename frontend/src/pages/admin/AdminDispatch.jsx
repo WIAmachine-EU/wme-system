@@ -135,12 +135,19 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
 
   const getStandardPort = (rawPort) => {
     if (!rawPort) return '';
-    const p = rawPort.toLowerCase();
+    const trimmed = String(rawPort).trim();
+    const p = trimmed.toLowerCase();
+    if (Array.isArray(portCodes) && portCodes.length > 0) {
+      const exactMatch = portCodes.find(item => String(item.port_code || '').toLowerCase() === p);
+      if (exactMatch) return exactMatch.port_code;
+      const startsMatch = portCodes.find(item => String(item.port_code || '').toLowerCase().startsWith(p));
+      if (startsMatch) return startsMatch.port_code;
+    }
     if (p.includes('hamburg') || p.includes('ham')) return 'Hamburg';
     if (p.includes('rotterdam') || p.includes('rot')) return 'Rotterdam';
     if (p.includes('istanbul') || p.includes('ist')) return 'Istanbul';
     if (p.includes('antwerp') || p.includes('ant')) return 'Antwerp';
-    return rawPort;
+    return trimmed;
   };
 
   const formatRentalPeriod = (startDate, endDate) => {
@@ -221,6 +228,9 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
 
   const [models, setModels] = useState([]);
   const [dealers, setDealers] = useState([]);
+  const [ncCodes, setNcCodes] = useState([]);
+  const [incotermCodes, setIncotermCodes] = useState([]);
+  const [portCodes, setPortCodes] = useState([]);
 
   const [editingOrder, setEditingOrder] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -289,6 +299,9 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
     fetchDispatchOrders();
     fetch('/api/models').then(res => res.json()).then(data => Array.isArray(data) && setModels(data)).catch(console.error);
     fetch('/api/dealers').then(res => res.json()).then(data => Array.isArray(data) && setDealers(data)).catch(console.error);
+    fetch('/api/master-data/nc-codes').then(res => res.json()).then(data => Array.isArray(data) && setNcCodes(data)).catch(console.error);
+    fetch('/api/master-data/incoterm-codes').then(res => res.json()).then(data => Array.isArray(data) && setIncotermCodes(data)).catch(console.error);
+    fetch('/api/master-data/port-codes').then(res => res.json()).then(data => Array.isArray(data) && setPortCodes(data)).catch(console.error);
   }, []);
 
   const formatDateForInput = (dateVal) => {
@@ -310,17 +323,23 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
     const initialWarehouse = order.warehouse || order.vessel || '';
     const initialEtd = formatDateForInput(order.etd || order.shipment?.etd);
     const initialEta = formatDateForInput(order.eta || order.shipment?.eta);
+    const rawNc = String(order.nc || '').trim();
+    const matchedNc = ncCodes.find(item => String(item.nc_code || '').toLowerCase() === rawNc.toLowerCase())?.nc_code || rawNc;
+    const rawIncoterm = String(order.incoterms || '').trim();
+    const matchedIncoterm = incotermCodes.find(item => String(item.incoterm_code || '').toLowerCase() === rawIncoterm.toLowerCase())?.incoterm_code || rawIncoterm;
+    const matchedPort = order.destination_port ? getStandardPort(order.destination_port) : '';
+
     setEditForm({
       product_model_id: order.product_model_id || '',
       reference_no: order.reference_no || '',
-      nc: order.nc || '',
+      nc: matchedNc,
       dealer_company_id: order.dealer_company_id || '',
       serial_number: order.serial_number || '',
       so_no: order.so_no || '',
       price: order.price || '',
-      destination_port: order.destination_port || '',
+      destination_port: matchedPort,
       detail_spec: order.detail_spec || '',
-      incoterms: order.incoterms || '',
+      incoterms: matchedIncoterm,
       warehouse: initialWarehouse,
       vessel: initialWarehouse,
       etd: initialEtd,
@@ -763,8 +782,14 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_option', '옵션')}:</strong> <span>{order.detail_spec || '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_buying', '구매가')}:</strong> <span>{order.price ? (!isNaN(order.price) ? `€ ${Number(order.price).toLocaleString()}` : order.price) : '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_remark', 'REMARK')}:</strong> <span>{order.remark || '-'}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_rental_dealer', '임대 딜러')}:</strong> <span>{order.dealer_company?.name || order.dealer?.name || (order.stock_type === 'RENTAL' ? (order.rental_dealer || '-') : '-')}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_rental_period', '임대 기간')}:</strong> <span>{formatRentalPeriod(order.rental_start_date, order.rental_expiry_date)}</span></div>
+                        {String(order.stock_type || '').trim().toUpperCase() === 'RENTAL' ? (
+                          <>
+                            <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_rental_dealer', '임대 딜러')}:</strong> <span>{order.dealer_company?.name || order.dealer?.name || order.rental_dealer || '-'}</span></div>
+                            <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_rental_period', '임대 기간')}:</strong> <span>{formatRentalPeriod(order.rental_start_date, order.rental_expiry_date)}</span></div>
+                          </>
+                        ) : (
+                          <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_order_dealer', '주문 딜러')}:</strong> <span>{order.dealer_company?.name || order.dealer?.name || '-'}</span></div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -945,8 +970,14 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_option', '옵션')}:</span> {order.detail_spec || '-'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_buying', '구매가')}:</span> {order.price ? (!isNaN(order.price) ? `€ ${Number(order.price).toLocaleString()}` : order.price) : '-'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_remark', 'REMARK')}:</span> {order.remark || '-'}</div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_rental_dealer', '임대 딜러')}:</span> {order.dealer_company?.name || order.dealer?.name || (order.stock_type === 'RENTAL' ? (order.rental_dealer || '-') : '-')}</div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_rental_period', '임대 기간')}:</span> {formatRentalPeriod(order.rental_start_date, order.rental_expiry_date)}</div>
+                                  {String(order.stock_type || '').trim().toUpperCase() === 'RENTAL' ? (
+                                    <>
+                                      <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_rental_dealer', '임대 딜러')}:</span> {order.dealer_company?.name || order.dealer?.name || order.rental_dealer || '-'}</div>
+                                      <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_rental_period', '임대 기간')}:</span> {formatRentalPeriod(order.rental_start_date, order.rental_expiry_date)}</div>
+                                    </>
+                                  ) : (
+                                    <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_order_dealer', '주문 딜러')}:</span> {order.dealer_company?.name || order.dealer?.name || '-'}</div>
+                                  )}
                                 </div>
                               </div>
                             </td>
@@ -995,7 +1026,19 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>{t('dispatch.header_nc', 'NC')}</label>
-                    <input type="text" value={editForm.nc} onChange={e => setEditForm({ ...editForm, nc: e.target.value })} placeholder="NC" style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                    <select
+                      value={editForm.nc || ''}
+                      onChange={e => setEditForm({ ...editForm, nc: e.target.value })}
+                      style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                    >
+                      <option value="">{t('menu4.edit_modal.select_nc', '-- NC 선택 --')}</option>
+                      {editForm.nc && !ncCodes.some(item => item.nc_code === editForm.nc) && (
+                        <option value={editForm.nc}>{editForm.nc}</option>
+                      )}
+                      {ncCodes.map(nc => (
+                        <option key={nc.nc_code} value={nc.nc_code}>{nc.nc_code}</option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>{t('menu1.header_dealer', '딜러사')}</label>
@@ -1030,7 +1073,21 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>{t('menu1.edit_modal.port', '도착항')}</label>
-                    <input type="text" value={editForm.destination_port} onChange={e => setEditForm({ ...editForm, destination_port: e.target.value })} placeholder={t('menu1.edit_modal.port_placeholder', '도착항 입력')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                    <select
+                      value={editForm.destination_port || ''}
+                      onChange={e => setEditForm({ ...editForm, destination_port: e.target.value })}
+                      style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                    >
+                      <option value="">{t('menu4.edit_modal.select_port', '-- 항구 선택 --')}</option>
+                      {editForm.destination_port && !portCodes.some(item => item.port_code === editForm.destination_port) && (
+                        <option value={editForm.destination_port}>{editForm.destination_port}</option>
+                      )}
+                      {portCodes.map(port => (
+                        <option key={port.port_code} value={port.port_code}>
+                          {port.port_code}{port.country ? ` (${port.country})` : ''}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
@@ -1042,7 +1099,19 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>{t('menu1.edit_modal.incoterms', '인코텀즈')}</label>
-                    <input type="text" value={editForm.incoterms} onChange={e => setEditForm({ ...editForm, incoterms: e.target.value })} placeholder={t('menu1.edit_modal.incoterms_placeholder', '인코텀즈 입력')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                    <select
+                      value={editForm.incoterms || ''}
+                      onChange={e => setEditForm({ ...editForm, incoterms: e.target.value })}
+                      style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                    >
+                      <option value="">{t('menu4.edit_modal.select_incoterms', '-- Incoterms 선택 --')}</option>
+                      {editForm.incoterms && !incotermCodes.some(item => item.incoterm_code === editForm.incoterms) && (
+                        <option value={editForm.incoterms}>{editForm.incoterms}</option>
+                      )}
+                      {incotermCodes.map(term => (
+                        <option key={term.incoterm_code} value={term.incoterm_code}>{term.incoterm_code}</option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>{t('dispatch.header_location', '위치')}</label>

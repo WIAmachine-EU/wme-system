@@ -566,6 +566,7 @@
     "detail_option": "DETAIL SPEC",
     "detail_buying": "Buying",
     "detail_remark": "REMARK",
+    "detail_order_dealer": "Order Dealer",
     "detail_rental_dealer": "Rental to",
     "detail_rental_period": "Rental Period"
   },

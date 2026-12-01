@@ -1,4 +1,18 @@
-﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+
+## [2026-12-01] [WIA 창고] 상태별 주문/임대 딜러 상세 라벨 분리 및 [장비 정보 수정] 마스터 데이터 드롭다운 전환
+
+### 1. 입고된 장비 목록 상세 뷰 상태별 딜러·임대 항목 분리 (`AdminDispatch.jsx`, `ko/en translation.json`)
+* **일반 주문 vs 임대 장비 조건 분기 적용 (데스크톱 확장 행 & 모바일 카드 뷰 공통)**:
+  * 기존에 `order.stock_type === 'RENTAL'` 여부와 무관하게 `order.dealer_company`가 `임대 딜러` 항목에 출력되던 조건식 오류를 수정.
+  * **`임대(RENTAL)` 상태일 때만** `임대 딜러` · `임대 기간` 항목을 노출하고, **`딜러주문(DEALER_ORDER)` 등 일반 상태**에서는 `임대 딜러` · `임대 기간`을 숨기고 **`주문 딜러`**(`Order Dealer`) 항목에 발주 딜러명을 표시하도록 개선.
+  * 한/영 다국어 번역 파일(`ko/translation.json`, `en/translation.json`)에 `dispatch.detail_order_dealer` (`주문 딜러` / `Order Dealer`) 키 추가.
+
+### 2. [장비 정보 수정] 팝업 `[NC]` · `[Port]` · `[Incoterms]` 시스템 마스터 드롭다운 전환 (`AdminDispatch.jsx`)
+* **마스터 데이터 API 연동 (`/api/master-data/nc-codes`, `/api/master-data/port-codes`, `/api/master-data/incoterm-codes`)**:
+  * 기존 자유 텍스트 입력창이었던 `[NC]`, `[Port]`(도착항), `[Incoterms]` 필드를 시스템 DB에 등록된 마스터 코드 목록에서 선택하는 `<select>` 드롭다운으로 전환.
+  * `[Port]` 드롭다운은 `항구명 (국가)` 형식(예: `Hamburg (Germany)`, `Istanbul (Turkey)`, `Le Havre (France)`, `Stavanger (Norway)` 등)으로 가독성 있게 표기하고 표준 `port_code`로 저장하며, `getStandardPort()`도 등록된 `port_codes` 전체를 동적 매칭하도록 보강.
+  * 기존 레코드에 마스터 목록 외 예외 값이 저장된 경우에도 수정 시 값이 유실되지 않도록 현재 값 폴백 옵션을 자동 유지.
 
 ## [2026-12-01] [WIA 재고리스트] 가용재고 목록 고정 비율 테이블(`table-layout: fixed`) 전환 및 '옵션 상세' 줄바꿈·우측 컬럼 잘림 해결
 
