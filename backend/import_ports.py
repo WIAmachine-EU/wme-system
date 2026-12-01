@@ -8,6 +8,7 @@ ports_data = [
     {"port_code": "Rijeka", "country": "Croatia"},
     {"port_code": "Rotterdam", "country": "Netherlands"},
     {"port_code": "Oslo", "country": "Norway"},
+    {"port_code": "Stavanger", "country": "Norway"},
     {"port_code": "Barcelona", "country": "Spain"},
     {"port_code": "Napoli", "country": "Italy"},
 ]

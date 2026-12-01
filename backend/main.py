@@ -429,6 +429,22 @@ def on_startup():
             print("Error normalizing F-orders:", e)
             db.rollback()
 
+        # Seed standard PortCodes (ensure newly added ports like Stavanger are always present)
+        try:
+            from import_ports import ports_data as standard_ports_data
+            for item in standard_ports_data:
+                existing_port = db.query(models.PortCode).filter(
+                    func.lower(models.PortCode.port_code) == item["port_code"].lower()
+                ).first()
+                if not existing_port:
+                    db.add(models.PortCode(port_code=item["port_code"], country=item["country"]))
+                elif not existing_port.country:
+                    existing_port.country = item["country"]
+            db.commit()
+        except Exception as e:
+            print("Error seeding standard port codes:", e)
+            db.rollback()
+
         # Seed new EmailNotificationConfigs
         new_configs = [
             ("DELIVERY_DUE_ALERT", None, "배송요청일 당월 마지막 주차 지연 방지 안내 (관리자)"),
