@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { FileSpreadsheet, Upload, Mail, Plus, X, ShoppingCart, Sparkles, ArrowRight, Database } from 'lucide-react';
+import { FileSpreadsheet, Upload, Mail, Plus, X, ShoppingCart, Sparkles, ArrowRight, Database, PackageCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import StockStatusUploadModal from '../../components/StockStatusUploadModal';
+import BulkInStockModal from '../../components/BulkInStockModal';
+import CopyableField from '../../components/CopyableField';
 
 const STAGE_ORDER = [
   'ETD_IMMEDIATE',
@@ -103,6 +105,9 @@ export default function UploadSettings({ onOpenErpSync }) {
 
   // 재고 엑셀 업로드 모달 상태
   const [stockModalOpen, setStockModalOpen] = useState(false);
+
+  // 과거 도착 주문 일괄 입고(IN_STOCK) 전환 모달 상태
+  const [bulkInStockModalOpen, setBulkInStockModalOpen] = useState(false);
 
   const loadConfigs = async () => {
     try {
@@ -441,6 +446,53 @@ export default function UploadSettings({ onOpenErpSync }) {
         onClose={() => setStockModalOpen(false)}
       />
 
+      {/* 관리자 전용: 과거 도착 주문 일괄 입고(IN_STOCK) 전환 도구 */}
+      <div
+        className="glass-card"
+        style={{
+          padding: '28px',
+          marginBottom: '32px',
+          border: '1px solid rgba(16, 185, 129, 0.25)',
+          background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.04), #ffffff)'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+          <PackageCheck color="#059669" size={24} />
+          <h2 style={{ fontSize: '1.3rem' }}>
+            {isKo
+              ? '과거 도착 주문 일괄 입고(IN_STOCK) 전환 (ETA 기준 Dry-Run)'
+              : 'Bulk IN_STOCK Transition for Past-ETA Orders (Dry-Run)'}
+          </h2>
+        </div>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '18px', lineHeight: 1.55 }}>
+          {isKo
+            ? '기준 ETA 날짜 이전(예: 2026-09-01 이전)의 미입고 주문을 먼저 미리보기·검수(A/F 구분, 이미 출고된 건 자동 제외)한 뒤, 선택된 건만 이메일 알림 없이 안전하게 입고(IN_STOCK) 상태로 일괄 전환합니다.'
+            : 'Preview pre-stock orders before a cutoff ETA (separate A/F orders, auto-exclude SOLD/DISPATCHED), then bulk transition selected orders to IN_STOCK with email notifications suppressed and audit history recorded.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => setBulkInStockModalOpen(true)}
+          className="btn btn-primary upload-hover-btn"
+          style={{
+            padding: '10px 22px',
+            fontSize: '0.92rem',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: '#059669',
+            borderColor: '#059669'
+          }}
+        >
+          <PackageCheck size={18} />
+          <span>{isKo ? '[일괄 입고 전환 (Dry-Run)] 도구 열기' : 'Open Bulk IN_STOCK Transition Tool'}</span>
+        </button>
+      </div>
+
+      <BulkInStockModal
+        isOpen={bulkInStockModalOpen}
+        onClose={() => setBulkInStockModalOpen(false)}
+      />
+
       <div className="glass-card" style={{ padding: '28px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
           <Mail color="var(--accent-purple)" size={24} />
@@ -596,14 +648,16 @@ export default function UploadSettings({ onOpenErpSync }) {
               {/* 3. P/O */}
               <div>
                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_po', 'P/O')} *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder={t('management.modal_label_po', 'P/O')}
-                  value={newOrderForm.reference_no}
-                  onChange={e => setNewOrderForm({ ...newOrderForm, reference_no: e.target.value })}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                />
+                <CopyableField value={newOrderForm.reference_no}>
+                  <input
+                    type="text"
+                    required
+                    placeholder={t('management.modal_label_po', 'P/O')}
+                    value={newOrderForm.reference_no}
+                    onChange={e => setNewOrderForm({ ...newOrderForm, reference_no: e.target.value })}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                  />
+                </CopyableField>
               </div>
 
               {/* 4. DEALER */}
@@ -635,13 +689,15 @@ export default function UploadSettings({ onOpenErpSync }) {
 
               <div>
                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_dealer_order_no', '딜러 주문번호')}</label>
-                <input
-                  type="text"
-                  value={newOrderForm.dealer_order_no}
-                  onChange={e => setNewOrderForm({ ...newOrderForm, dealer_order_no: e.target.value })}
-                  placeholder={t('management.modal_placeholder_dealer_order_no', '딜러 주문번호 입력')}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                />
+                <CopyableField value={newOrderForm.dealer_order_no}>
+                  <input
+                    type="text"
+                    value={newOrderForm.dealer_order_no}
+                    onChange={e => setNewOrderForm({ ...newOrderForm, dealer_order_no: e.target.value })}
+                    placeholder={t('management.modal_placeholder_dealer_order_no', '딜러 주문번호 입력')}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                  />
+                </CopyableField>
               </div>
 
               {/* 6. Delivery Request Date & Buying / SALES PRICE */}
@@ -658,23 +714,27 @@ export default function UploadSettings({ onOpenErpSync }) {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
                   <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_buying', 'Buying (구매가)')}</label>
-                  <input
-                    type="text"
-                    value={newOrderForm.price}
-                    onChange={e => setNewOrderForm({ ...newOrderForm, price: e.target.value })}
-                    placeholder={t('management.modal_placeholder_buying', '구매가(€) 입력')}
-                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                  />
+                  <CopyableField value={newOrderForm.price}>
+                    <input
+                      type="text"
+                      value={newOrderForm.price}
+                      onChange={e => setNewOrderForm({ ...newOrderForm, price: e.target.value })}
+                      placeholder={t('management.modal_placeholder_buying', '구매가(€) 입력')}
+                      style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                    />
+                  </CopyableField>
                 </div>
                 <div>
                   <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_sales_price', 'SALES PRICE (판매가)')}</label>
-                  <input
-                    type="text"
-                    value={newOrderForm.sales_price}
-                    onChange={e => setNewOrderForm({ ...newOrderForm, sales_price: e.target.value })}
-                    placeholder={t('management.modal_placeholder_sales_price', '판매가(€) 입력')}
-                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                  />
+                  <CopyableField value={newOrderForm.sales_price}>
+                    <input
+                      type="text"
+                      value={newOrderForm.sales_price}
+                      onChange={e => setNewOrderForm({ ...newOrderForm, sales_price: e.target.value })}
+                      placeholder={t('management.modal_placeholder_sales_price', '판매가(€) 입력')}
+                      style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                    />
+                  </CopyableField>
                 </div>
               </div>
 
@@ -713,13 +773,15 @@ export default function UploadSettings({ onOpenErpSync }) {
               {/* 9. DETAIL SPEC */}
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_spec', '장비옵션')}</label>
-                <input
-                  type="text"
-                  value={newOrderForm.detail_spec}
-                  onChange={e => setNewOrderForm({ ...newOrderForm, detail_spec: e.target.value })}
-                  placeholder={t('management.modal_label_spec', '장비옵션')}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                />
+                <CopyableField value={newOrderForm.detail_spec}>
+                  <input
+                    type="text"
+                    value={newOrderForm.detail_spec}
+                    onChange={e => setNewOrderForm({ ...newOrderForm, detail_spec: e.target.value })}
+                    placeholder={t('management.modal_label_spec', '장비옵션')}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                  />
+                </CopyableField>
               </div>
 
               </div>

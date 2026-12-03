@@ -1494,6 +1494,275 @@ def get_order_history(
         raise HTTPException(status_code=403, detail="본인 딜러사 소속 주문의 이력만 조회할 수 있습니다.")
     return db.query(models.OrderStatusHistory).filter(models.OrderStatusHistory.order_id == order_id).order_by(models.OrderStatusHistory.changed_at.desc()).all()
 
+
+def _parse_iso_ymd(date_str: str, field_label: str) -> datetime:
+    cleaned = (date_str or "").strip()
+    try:
+        return datetime.strptime(cleaned[:10], "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{field_label} 날짜 형식이 올바르지 않습니다 (YYYY-MM-DD 형식 필요): {date_str}"
+        )
+
+
+def _classify_order_prefix(reference_no: Optional[str]) -> str:
+    ref_clean = (reference_no or "").strip().upper()
+    if ref_clean.startswith("A"):
+        return "A"
+    if ref_clean.startswith("F"):
+        return "F"
+    return "OTHER"
+
+
+@app.post("/api/orders/bulk-in-stock/preview")
+def preview_bulk_in_stock_transition(
+    payload: schemas.BulkInStockPreviewRequest,
+    db: Session = Depends(get_db),
+    current_user: models.CustomUser = Depends(_require_admin_user)
+):
+    """
+    [관리자 전용 Dry-Run] 기준 ETA 날짜 이전(ETA < eta_before)의 미입고 주문 목록을 조회합니다.
+    DB를 변경하지 않으며, A/F 주문 구분 및 주의 항목(매출월·출고일·창고 미기입·장기 에이징)을 반환합니다.
+    """
+    eta_cutoff = _parse_iso_ymd(payload.eta_before, "기준 ETA")
+    etd_cutoff = _parse_iso_ymd(payload.etd_before, "기준 ETD") if (payload.etd_before and payload.etd_before.strip()) else None
+    prefix_filter = (payload.order_prefix or "ALL").strip().upper()
+    if prefix_filter not in ("ALL", "A", "F"):
+        raise HTTPException(status_code=400, detail="order_prefix는 ALL, A, F 중 하나여야 합니다.")
+
+    pre_stock_statuses = {
+        models.OrderStatus.CONFIRMED,
+        models.OrderStatus.IN_PRODUCTION,
+        models.OrderStatus.SHIPPING,
+        models.OrderStatus.ARRIVED,
+    }
+
+    now = datetime.utcnow()
+    all_orders = db.query(models.Order).order_by(models.Order.eta.asc(), models.Order.id.desc()).all()
+
+    matched_rows = []
+    a_count = 0
+    f_count = 0
+    other_count = 0
+    by_status = {s.value: 0 for s in pre_stock_statuses}
+    excluded_sold_dispatched = 0
+    excluded_already_in_stock = 0
+    warning_count = 0
+
+    for order in all_orders:
+        effective_eta = order.eta or (order.shipment.eta if order.shipment else None)
+        if effective_eta is None:
+            continue
+        if effective_eta >= eta_cutoff:
+            continue
+
+        effective_etd = order.etd or (order.shipment.etd if order.shipment else None)
+        if etd_cutoff is not None:
+            if effective_etd is None or effective_etd >= etd_cutoff:
+                continue
+
+        order_type = _classify_order_prefix(order.reference_no)
+        if prefix_filter != "ALL" and order_type != prefix_filter:
+            continue
+
+        if order.current_status in (models.OrderStatus.SOLD, models.OrderStatus.DISPATCHED):
+            excluded_sold_dispatched += 1
+            continue
+        if order.current_status == models.OrderStatus.IN_STOCK:
+            excluded_already_in_stock += 1
+            continue
+        if order.current_status not in pre_stock_statuses:
+            continue
+        if payload.only_active_timeline and order.is_timeline_completed is True:
+            continue
+
+        warnings = []
+        recommended_selected = True
+
+        if order.pickup_date is not None:
+            warnings.append(
+                f"출고일({order.pickup_date.strftime('%Y-%m-%d')}) 기등록 — 이미 출고된 건인지 확인 필요"
+            )
+            recommended_selected = False
+
+        if order.sales_month:
+            warnings.append(
+                f"매출월({order.sales_month}) 기등록 — 이미 출고(SOLD) 완료 여부 확인 권장"
+            )
+
+        if not (order.warehouse or "").strip():
+            warnings.append("창고 위치(warehouse) 미기입 — WIA 창고에 선박명 또는 '-'로 표시됨")
+
+        aging_days = None
+        if effective_etd is not None:
+            aging_days = max(0, (now - effective_etd).days)
+            if aging_days > 360:
+                warnings.append(f"ETD 기준 {aging_days}일 경과 (WIA 창고 악성 재고 분류)")
+
+        if warnings:
+            warning_count += 1
+
+        if order_type == "A":
+            a_count += 1
+        elif order_type == "F":
+            f_count += 1
+        else:
+            other_count += 1
+
+        status_val = order.current_status.value if hasattr(order.current_status, "value") else str(order.current_status)
+        by_status[status_val] = by_status.get(status_val, 0) + 1
+
+        matched_rows.append({
+            "id": order.id,
+            "reference_no": order.reference_no,
+            "order_type": order_type,
+            "serial_number": order.serial_number,
+            "so_no": order.so_no,
+            "model_name": order.product_model.model_name if order.product_model else "-",
+            "dealer_name": order.dealer_company.name if order.dealer_company else "-",
+            "current_status": status_val,
+            "is_timeline_completed": bool(order.is_timeline_completed),
+            "is_corporate_stock": bool(order.is_corporate_stock),
+            "stock_type": order.stock_type,
+            "etd": effective_etd.strftime("%Y-%m-%d") if effective_etd else None,
+            "eta": effective_eta.strftime("%Y-%m-%d"),
+            "eta_source": "order" if order.eta else "shipment",
+            "destination_port": order.destination_port,
+            "warehouse": order.warehouse,
+            "vessel": order.vessel or (order.shipment.vessel if order.shipment else None),
+            "pickup_date": order.pickup_date.strftime("%Y-%m-%d") if order.pickup_date else None,
+            "sales_month": order.sales_month,
+            "aging_days": aging_days,
+            "warnings": warnings,
+            "recommended_selected": recommended_selected,
+        })
+
+    return {
+        "cutoff_eta_before": eta_cutoff.strftime("%Y-%m-%d"),
+        "cutoff_etd_before": etd_cutoff.strftime("%Y-%m-%d") if etd_cutoff else None,
+        "order_prefix": prefix_filter,
+        "only_active_timeline": payload.only_active_timeline,
+        "summary": {
+            "total_matched": len(matched_rows),
+            "a_order_count": a_count,
+            "f_order_count": f_count,
+            "other_order_count": other_count,
+            "by_status": by_status,
+            "excluded_already_sold_or_dispatched": excluded_sold_dispatched,
+            "excluded_already_in_stock": excluded_already_in_stock,
+            "warning_count": warning_count,
+        },
+        "orders": matched_rows,
+    }
+
+
+@app.post("/api/orders/bulk-in-stock/apply")
+def apply_bulk_in_stock_transition(
+    payload: schemas.BulkInStockApplyRequest,
+    db: Session = Depends(get_db),
+    current_user: models.CustomUser = Depends(_require_admin_user)
+):
+    """
+    [관리자 전용 일괄 입고(IN_STOCK) 전환]
+    - Dry-Run에서 선택된 order_ids만 단일 트랜잭션으로 IN_STOCK 전환합니다.
+    - 과거 데이터 정리용이므로 이메일 알림(HAMBURG_WAREHOUSE_COMPLETE)은 발송하지 않습니다.
+    - 이미 IN_STOCK / DISPATCHED / SOLD 상태인 주문은 안전하게 건너뛰어 중복·역행을 차단합니다.
+    - 모든 전환 건은 OrderStatusHistory에 이력을 자동 기록합니다.
+    """
+    unique_ids = list(dict.fromkeys(payload.order_ids or []))
+    if not unique_ids:
+        raise HTTPException(status_code=400, detail="전환할 주문을 1건 이상 선택해 주세요.")
+
+    pre_stock_statuses = {
+        models.OrderStatus.CONFIRMED,
+        models.OrderStatus.IN_PRODUCTION,
+        models.OrderStatus.SHIPPING,
+        models.OrderStatus.ARRIVED,
+    }
+
+    now = datetime.utcnow()
+    reason_text = (payload.reason or "").strip() or "관리자 일괄 입고(IN_STOCK) 전환 (ETA 기준 정리)"
+
+    orders_map = {
+        o.id: o
+        for o in db.query(models.Order).filter(models.Order.id.in_(unique_ids)).all()
+    }
+
+    updated_refs: List[str] = []
+    skipped_orders: List[dict] = []
+
+    try:
+        for oid in unique_ids:
+            order = orders_map.get(oid)
+            if not order:
+                skipped_orders.append({"id": oid, "reference_no": None, "reason": "주문을 찾을 수 없음"})
+                continue
+
+            if order.current_status not in pre_stock_statuses:
+                st_val = order.current_status.value if hasattr(order.current_status, "value") else str(order.current_status)
+                skipped_orders.append({
+                    "id": order.id,
+                    "reference_no": order.reference_no,
+                    "reason": f"이미 '{st_val}' 상태이므로 건너뜀 (중복/역행 방지)",
+                })
+                continue
+
+            from_status = order.current_status
+            effective_eta = order.eta or (order.shipment.eta if order.shipment else None)
+            inbound_at = effective_eta if (payload.use_eta_as_inbound_date and effective_eta) else now
+
+            order.current_status = models.OrderStatus.IN_STOCK
+            order.current_status_changed_at = inbound_at
+
+            if payload.mark_timeline_completed:
+                order.is_timeline_completed = True
+
+            if payload.fill_warehouse_from_port and not (order.warehouse or "").strip() and (order.destination_port or "").strip():
+                order.warehouse = order.destination_port.strip()
+
+            history = models.OrderStatusHistory(
+                order_id=order.id,
+                from_status=from_status,
+                to_status=models.OrderStatus.IN_STOCK,
+                direction=models.OrderDirection.FORWARD,
+                changed_by_id=current_user.id,
+                reason=reason_text,
+                snapshot={
+                    "etd": order.etd.isoformat() if order.etd else None,
+                    "eta": effective_eta.isoformat() if effective_eta else None,
+                    "inbound_at": inbound_at.isoformat(),
+                    "batch_tool": "bulk_in_stock",
+                    "mark_timeline_completed": bool(payload.mark_timeline_completed),
+                    "use_eta_as_inbound_date": bool(payload.use_eta_as_inbound_date),
+                    "fill_warehouse_from_port": bool(payload.fill_warehouse_from_port),
+                    "email_suppressed": True,
+                },
+            )
+            db.add(history)
+            updated_refs.append(order.reference_no)
+
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"일괄 입고(IN_STOCK) 전환 중 오류가 발생하여 전체 롤백되었습니다: {exc}",
+        )
+
+    return {
+        "status": "success",
+        "updated_count": len(updated_refs),
+        "skipped_count": len(skipped_orders),
+        "updated_reference_nos": updated_refs,
+        "skipped_orders": skipped_orders,
+        "email_suppressed": True,
+        "committed_at": now.isoformat(),
+    }
+
 @app.patch("/api/orders/{order_id}/assign-dealer", response_model=schemas.OrderOut)
 def assign_order_to_dealer(
     order_id: int,

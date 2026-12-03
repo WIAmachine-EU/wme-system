@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Download, Edit, Archive, X, Calendar, CheckCircle2, Clock, Check, FileText, DollarSign, Truck, RotateCcw, Package } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import CopyableField from '../../components/CopyableField';
 
 export default function AdminSalesArchive({ isMobileView }) {
   const { t } = useTranslation();
@@ -922,25 +923,27 @@ export default function AdminSalesArchive({ isMobileView }) {
                       <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                         {t('menu4.header_po', 'P/O (주문번호)')}
                       </label>
-                      <input
-                        type="text"
-                        value={editForm.reference_no}
-                        onChange={e => setEditForm({ ...editForm, reference_no: e.target.value })}
-                        placeholder={t('menu4.edit_modal.po_placeholder', 'P/O 번호 입력')}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontWeight: 600,
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      />
+                      <CopyableField value={editForm.reference_no}>
+                        <input
+                          type="text"
+                          value={editForm.reference_no}
+                          onChange={e => setEditForm({ ...editForm, reference_no: e.target.value })}
+                          placeholder={t('menu4.edit_modal.po_placeholder', 'P/O 번호 입력')}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontWeight: 600,
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        />
+                      </CopyableField>
                     </div>
 
                     {/* S/N */}
@@ -948,24 +951,26 @@ export default function AdminSalesArchive({ isMobileView }) {
                       <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                         {t('menu4.header_sn', 'S/N (시리얼 번호)')}
                       </label>
-                      <input
-                        type="text"
-                        value={editForm.serial_number}
-                        onChange={e => setEditForm({ ...editForm, serial_number: e.target.value })}
-                        placeholder={t('menu4.edit_modal.sn_placeholder', 'S/N 입력')}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      />
+                      <CopyableField value={editForm.serial_number}>
+                        <input
+                          type="text"
+                          value={editForm.serial_number}
+                          onChange={e => setEditForm({ ...editForm, serial_number: e.target.value })}
+                          placeholder={t('menu4.edit_modal.sn_placeholder', 'S/N 입력')}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        />
+                      </CopyableField>
                     </div>
 
                     {/* NC 사양 */}
@@ -1040,25 +1045,27 @@ export default function AdminSalesArchive({ isMobileView }) {
                       <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                         {t('menu4.label_sales_price', '판매가(€)')}
                       </label>
-                      <input
-                        type="text"
-                        value={editForm.sales_price}
-                        onChange={e => setEditForm({ ...editForm, sales_price: e.target.value })}
-                        placeholder={t('menu4.edit_modal.sales_price_placeholder', '판매가 입력 (예: 150000)')}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontWeight: 700,
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      />
+                      <CopyableField value={editForm.sales_price}>
+                        <input
+                          type="text"
+                          value={editForm.sales_price}
+                          onChange={e => setEditForm({ ...editForm, sales_price: e.target.value })}
+                          placeholder={t('menu4.edit_modal.sales_price_placeholder', '판매가 입력 (예: 150000)')}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontWeight: 700,
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        />
+                      </CopyableField>
                     </div>
 
                     {/* 구매가 */}
@@ -1066,24 +1073,26 @@ export default function AdminSalesArchive({ isMobileView }) {
                       <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                         {t('menu4.label_buying_price', '구매가(€)')}
                       </label>
-                      <input
-                        type="text"
-                        value={editForm.price}
-                        onChange={e => setEditForm({ ...editForm, price: e.target.value })}
-                        placeholder={t('menu4.edit_modal.buying_price_placeholder', '구매가 입력 (예: 65000)')}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      />
+                      <CopyableField value={editForm.price}>
+                        <input
+                          type="text"
+                          value={editForm.price}
+                          onChange={e => setEditForm({ ...editForm, price: e.target.value })}
+                          placeholder={t('menu4.edit_modal.buying_price_placeholder', '구매가 입력 (예: 65000)')}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        />
+                      </CopyableField>
                     </div>
 
                     {/* 매출월 */}
@@ -1110,25 +1119,27 @@ export default function AdminSalesArchive({ isMobileView }) {
                           {t('menu4.btn_quick_sales_month', '이번 달')}
                         </button>
                       </div>
-                      <input
-                        type="text"
-                        value={editForm.sales_month}
-                        onChange={e => setEditForm({ ...editForm, sales_month: e.target.value })}
-                        placeholder={t('menu4.edit_modal.sales_month_placeholder', '예: 2026.11')}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--wia-blue)',
-                          fontWeight: 700,
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      />
+                      <CopyableField value={editForm.sales_month}>
+                        <input
+                          type="text"
+                          value={editForm.sales_month}
+                          onChange={e => setEditForm({ ...editForm, sales_month: e.target.value })}
+                          placeholder={t('menu4.edit_modal.sales_month_placeholder', '예: 2026.11')}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--wia-blue)',
+                            fontWeight: 700,
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        />
+                      </CopyableField>
                     </div>
 
                     {/* 출고/픽업 일자 */}
@@ -1218,24 +1229,26 @@ export default function AdminSalesArchive({ isMobileView }) {
                       <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                         {t('menu4.edit_modal.so_label', 'S/O')}
                       </label>
-                      <input
-                        type="text"
-                        value={editForm.so_no}
-                        onChange={e => setEditForm({ ...editForm, so_no: e.target.value })}
-                        placeholder={t('menu4.edit_modal.so_placeholder', 'S/O 번호')}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      />
+                      <CopyableField value={editForm.so_no}>
+                        <input
+                          type="text"
+                          value={editForm.so_no}
+                          onChange={e => setEditForm({ ...editForm, so_no: e.target.value })}
+                          placeholder={t('menu4.edit_modal.so_placeholder', 'S/O 번호')}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        />
+                      </CopyableField>
                     </div>
 
                     {/* Port */}
@@ -1299,24 +1312,26 @@ export default function AdminSalesArchive({ isMobileView }) {
                       <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                         {t('menu4.edit_modal.vessel_label', '선박명 (VESSEL)')}
                       </label>
-                      <input
-                        type="text"
-                        value={editForm.vessel}
-                        onChange={e => setEditForm({ ...editForm, vessel: e.target.value })}
-                        placeholder={t('menu4.edit_modal.vessel_placeholder', '선박명 입력')}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      />
+                      <CopyableField value={editForm.vessel}>
+                        <input
+                          type="text"
+                          value={editForm.vessel}
+                          onChange={e => setEditForm({ ...editForm, vessel: e.target.value })}
+                          placeholder={t('menu4.edit_modal.vessel_placeholder', '선박명 입력')}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        />
+                      </CopyableField>
                     </div>
 
                     {/* Detail Spec */}
@@ -1324,24 +1339,26 @@ export default function AdminSalesArchive({ isMobileView }) {
                       <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                         {t('menu4.edit_modal.detail_spec_label', 'DETAIL SPEC (상세 옵션 및 스펙)')}
                       </label>
-                      <input
-                        type="text"
-                        value={editForm.detail_spec}
-                        onChange={e => setEditForm({ ...editForm, detail_spec: e.target.value })}
-                        placeholder={t('menu4.edit_modal.detail_spec_placeholder', '상세 스펙')}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      />
+                      <CopyableField value={editForm.detail_spec}>
+                        <input
+                          type="text"
+                          value={editForm.detail_spec}
+                          onChange={e => setEditForm({ ...editForm, detail_spec: e.target.value })}
+                          placeholder={t('menu4.edit_modal.detail_spec_placeholder', '상세 스펙')}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        />
+                      </CopyableField>
                     </div>
                   </div>
                 </div>
@@ -1356,26 +1373,28 @@ export default function AdminSalesArchive({ isMobileView }) {
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                     {t('menu4.edit_modal.remark_label', 'REMARK (비고)')}
                   </label>
-                  <textarea
-                    value={editForm.remark}
-                    onChange={e => setEditForm({ ...editForm, remark: e.target.value })}
-                    placeholder={t('menu4.edit_modal.remark_placeholder', '비고사항을 입력하세요...')}
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-color)',
-                      background: 'var(--bg-primary, #ffffff)',
-                      color: 'var(--text-primary)',
-                      outline: 'none',
-                      resize: 'vertical',
-                      minHeight: '65px',
-                      boxSizing: 'border-box',
-                      fontFamily: "'SUITE', sans-serif",
-                      fontSize: '0.85rem',
-                      lineHeight: 1.4
-                    }}
-                  />
+                  <CopyableField value={editForm.remark} multiline>
+                    <textarea
+                      value={editForm.remark}
+                      onChange={e => setEditForm({ ...editForm, remark: e.target.value })}
+                      placeholder={t('menu4.edit_modal.remark_placeholder', '비고사항을 입력하세요...')}
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--bg-primary, #ffffff)',
+                        color: 'var(--text-primary)',
+                        outline: 'none',
+                        resize: 'vertical',
+                        minHeight: '65px',
+                        boxSizing: 'border-box',
+                        fontFamily: "'SUITE', sans-serif",
+                        fontSize: '0.85rem',
+                        lineHeight: 1.4
+                      }}
+                    />
+                  </CopyableField>
                 </div>
 
               </div>

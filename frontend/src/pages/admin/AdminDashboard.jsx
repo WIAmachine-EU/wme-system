@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronsRight, Search, CheckCircle2, Smartphone, Monitor, MapPin, Clock, X } from 'lucide-react';
+import { ChevronsRight, Search, CheckCircle2, Smartphone, Monitor, MapPin, Clock, X, PackageCheck } from 'lucide-react';
 import StepBar from '../../components/StepBar';
 import DealerVesselTrackingModal from '../../components/DealerVesselTrackingModal';
+import BulkInStockModal from '../../components/BulkInStockModal';
+import CopyableField from '../../components/CopyableField';
 import { useTranslation } from 'react-i18next';
 
 const renderTrafficLight = (reqDateStr) => {
@@ -31,8 +33,10 @@ const renderTrafficLight = (reqDateStr) => {
 };
 
 export default function AdminDashboard({ isMobileView, currentRole }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isKo = i18n.language?.startsWith('ko');
   const [orders, setOrders] = useState([]);
+  const [bulkInStockOpen, setBulkInStockOpen] = useState(false);
   const [models, setModels] = useState([]);
   const [dealers, setDealers] = useState([]);
   const [ncCodes, setNcCodes] = useState([]);
@@ -436,6 +440,30 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
           </div>
 
           <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', width: isMobileView ? '100%' : 'auto' }}>
+            {currentRole === 'SCM_ADMIN' && (
+              <button
+                type="button"
+                onClick={() => setBulkInStockOpen(true)}
+                className="btn btn-outline"
+                style={{
+                  padding: '8px 13px',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  borderRadius: '10px',
+                  borderColor: '#059669',
+                  color: '#047857',
+                  background: 'rgba(16, 185, 129, 0.08)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  whiteSpace: 'nowrap'
+                }}
+                title={isKo ? '기준 ETA 이전 미입고 주문을 미리보기 후 일괄 입고(IN_STOCK) 전환' : 'Bulk transition past-ETA orders to IN_STOCK with dry-run preview'}
+              >
+                <PackageCheck size={15} />
+                <span>{isKo ? '일괄 입고 전환 (ETA)' : 'Bulk IN_STOCK (ETA)'}</span>
+              </button>
+            )}
             <div style={{ position: 'relative', flex: isMobileView ? 1 : 'none' }}>
               <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
@@ -921,7 +949,9 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                 </div>
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>P/O</label>
-                  <input type="text" value={editForm.reference_no} onChange={e => setEditForm({ ...editForm, reference_no: e.target.value })} placeholder="P/O 번호" style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  <CopyableField value={editForm.reference_no}>
+                    <input type="text" value={editForm.reference_no} onChange={e => setEditForm({ ...editForm, reference_no: e.target.value })} placeholder="P/O 번호" style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  </CopyableField>
                 </div>
 
                 {/* Row 2: NC - S/N */}
@@ -940,7 +970,9 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                 </div>
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>S/N</label>
-                  <input type="text" value={editForm.serial_number} onChange={e => setEditForm({ ...editForm, serial_number: e.target.value })} placeholder={t('menu1.edit_modal.sn_placeholder', 'S/N 입력')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  <CopyableField value={editForm.serial_number}>
+                    <input type="text" value={editForm.serial_number} onChange={e => setEditForm({ ...editForm, serial_number: e.target.value })} placeholder={t('menu1.edit_modal.sn_placeholder', 'S/N 입력')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  </CopyableField>
                 </div>
 
                 {/* Row 3: Dealer - 딜러 주문번호 */}
@@ -959,7 +991,9 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                 </div>
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{t('menu1.edit_modal.dealer_order_no', '딜러 주문번호')}</label>
-                  <input type="text" value={editForm.dealer_order_no} onChange={e => setEditForm({ ...editForm, dealer_order_no: e.target.value })} placeholder={t('management.modal_placeholder_dealer_order_no', '딜러 주문번호 입력')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  <CopyableField value={editForm.dealer_order_no}>
+                    <input type="text" value={editForm.dealer_order_no} onChange={e => setEditForm({ ...editForm, dealer_order_no: e.target.value })} placeholder={t('management.modal_placeholder_dealer_order_no', '딜러 주문번호 입력')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  </CopyableField>
                 </div>
 
                 {/* Row 4: 딜러주문일 - 배송요청일 */}
@@ -975,11 +1009,15 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                 {/* Row 5: Buying - S/O */}
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Buying</label>
-                  <input type="text" value={editForm.price} onChange={e => setEditForm({ ...editForm, price: e.target.value })} placeholder="구매가(€)" style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  <CopyableField value={editForm.price}>
+                    <input type="text" value={editForm.price} onChange={e => setEditForm({ ...editForm, price: e.target.value })} placeholder="구매가(€)" style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  </CopyableField>
                 </div>
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>S/O</label>
-                  <input type="text" value={editForm.so_no} onChange={e => setEditForm({ ...editForm, so_no: e.target.value })} placeholder={t('menu1.edit_modal.so_placeholder', 'S/O 번호')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  <CopyableField value={editForm.so_no}>
+                    <input type="text" value={editForm.so_no} onChange={e => setEditForm({ ...editForm, so_no: e.target.value })} placeholder={t('menu1.edit_modal.so_placeholder', 'S/O 번호')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  </CopyableField>
                 </div>
 
                 {/* Row 6: Incoterms - Port */}
@@ -1013,13 +1051,17 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                 {/* Row 7: DETAIL SPEC */}
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>DETAIL SPEC</label>
-                  <input type="text" value={editForm.detail_spec} onChange={e => setEditForm({ ...editForm, detail_spec: e.target.value })} placeholder={t('menu1.edit_modal.detail_placeholder', '상세 스펙')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  <CopyableField value={editForm.detail_spec}>
+                    <input type="text" value={editForm.detail_spec} onChange={e => setEditForm({ ...editForm, detail_spec: e.target.value })} placeholder={t('menu1.edit_modal.detail_placeholder', '상세 스펙')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                  </CopyableField>
                 </div>
 
                 {/* Row 8: REMARK */}
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>REMARK</label>
-                  <textarea value={editForm.remark} onChange={e => setEditForm({ ...editForm, remark: e.target.value })} placeholder={t('menu1.edit_modal.remark_placeholder', '비고 작성')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)', resize: 'vertical', minHeight: '80px' }} />
+                  <CopyableField value={editForm.remark} multiline>
+                    <textarea value={editForm.remark} onChange={e => setEditForm({ ...editForm, remark: e.target.value })} placeholder={t('menu1.edit_modal.remark_placeholder', '비고 작성')} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)', resize: 'vertical', minHeight: '80px' }} />
+                  </CopyableField>
                 </div>
               </div>
               </div>
@@ -1040,6 +1082,14 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
         timelineOrders={sortedOrders}
         shipmentsMap={shipmentsMap}
       />
+
+      {currentRole === 'SCM_ADMIN' && (
+        <BulkInStockModal
+          isOpen={bulkInStockOpen}
+          onClose={() => setBulkInStockOpen(false)}
+          onSuccess={() => fetchOrders(false)}
+        />
+      )}
 
       <style>{`
         .cargo-tracking-btn {

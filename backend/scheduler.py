@@ -69,8 +69,23 @@ def process_periodic_eta_notifications():
                         
                     # Sync to orders
                     new_eta = tracking_data.get("eta")
+
+                    # 이미 입고(IN_STOCK) 이상 단계에 도달한 주문은 TrackCargo가 상태 역행/덮어쓰기 및 ETA 알림 발송을 하지 않도록 보호
+                    post_arrival_statuses = (
+                        models.OrderStatus.IN_STOCK,
+                        models.OrderStatus.DISPATCHED,
+                        models.OrderStatus.SOLD,
+                    )
+                    pre_arrival_statuses = (
+                        models.OrderStatus.CONFIRMED,
+                        models.OrderStatus.IN_PRODUCTION,
+                        models.OrderStatus.SHIPPING,
+                    )
                     
                     for order in shipment.orders:
+                        if order.current_status in post_arrival_statuses:
+                            continue
+
                         changed = False
                         # Update actual_date, etd, and eta from CargoTrack API
                         if order.actual_date != new_eta:
@@ -88,8 +103,9 @@ def process_periodic_eta_notifications():
                             changed = True
                             
                         if tracking_data.get("is_arrived") or shipment.trackcargo_status == "Arrived":
-                            if order.current_status != models.OrderStatus.ARRIVED:
+                            if order.current_status in pre_arrival_statuses:
                                 order.current_status = models.OrderStatus.ARRIVED
+                                order.current_status_changed_at = datetime.utcnow()
                                 changed = True
                                 
                         if changed:

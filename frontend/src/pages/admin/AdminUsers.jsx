@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ShieldAlert, Users, Key, Activity, UserPlus, Search, Edit2, Trash2, CheckCircle2, XCircle, Clock, Send } from 'lucide-react';
 import { getAuditLogs } from '../../utils/auditLogger';
+import CopyableField from '../../components/CopyableField';
 
 export default function AdminUsers({ isMobileView }) {
   const { t, i18n } = useTranslation();
@@ -682,14 +683,16 @@ export default function AdminUsers({ isMobileView }) {
 
               <div>
                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('menu6.label_email')} ({isKo ? '로그인 ID' : 'Login ID'}) *</label>
-                <input
-                  type="email"
-                  required
-                  value={newUserForm.email}
-                  onChange={e => setNewUserForm({ ...newUserForm, email: e.target.value })}
-                  placeholder="user@company.com"
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                />
+                <CopyableField value={newUserForm.email}>
+                  <input
+                    type="email"
+                    required
+                    value={newUserForm.email}
+                    onChange={e => setNewUserForm({ ...newUserForm, email: e.target.value })}
+                    placeholder="user@company.com"
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                  />
+                </CopyableField>
               </div>
 
               <div>
@@ -726,12 +729,14 @@ export default function AdminUsers({ isMobileView }) {
               {['SCM_ADMIN', 'RSM'].includes(newUserForm.role) && (
                 <div>
                   <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('menu6.label_department')}</label>
-                  <input
-                    type="text"
-                    value={newUserForm.department}
-                    onChange={e => setNewUserForm({ ...newUserForm, department: e.target.value })}
-                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                  />
+                  <CopyableField value={newUserForm.department}>
+                    <input
+                      type="text"
+                      value={newUserForm.department}
+                      onChange={e => setNewUserForm({ ...newUserForm, department: e.target.value })}
+                      style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                    />
+                  </CopyableField>
                 </div>
               )}
 
@@ -767,24 +772,28 @@ export default function AdminUsers({ isMobileView }) {
               <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>
                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('menu6.label_email')} ({isKo ? '로그인 ID' : 'Login ID'}) *</label>
-                <input
-                  type="email"
-                  required
-                  value={editUserForm.email}
-                  onChange={e => setEditUserForm({ ...editUserForm, email: e.target.value })}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                />
+                <CopyableField value={editUserForm.email}>
+                  <input
+                    type="email"
+                    required
+                    value={editUserForm.email}
+                    onChange={e => setEditUserForm({ ...editUserForm, email: e.target.value })}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                  />
+                </CopyableField>
               </div>
 
               <div>
                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('menu6.label_username')} ({isKo ? '표시 이름/성명' : 'Display Name'})</label>
-                <input
-                  type="text"
-                  value={editUserForm.username}
-                  onChange={e => setEditUserForm({ ...editUserForm, username: e.target.value })}
-                  placeholder={isKo ? '표시 이름(성명) 입력' : 'Enter display name'}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                />
+                <CopyableField value={editUserForm.username}>
+                  <input
+                    type="text"
+                    value={editUserForm.username}
+                    onChange={e => setEditUserForm({ ...editUserForm, username: e.target.value })}
+                    placeholder={isKo ? '표시 이름(성명) 입력' : 'Enter display name'}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                  />
+                </CopyableField>
               </div>
 
               <div>
@@ -821,12 +830,14 @@ export default function AdminUsers({ isMobileView }) {
               {['SCM_ADMIN', 'RSM'].includes(editUserForm.role) && (
                 <div>
                   <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('menu6.label_department')}</label>
-                  <input
-                    type="text"
-                    value={editUserForm.department}
-                    onChange={e => setEditUserForm({ ...editUserForm, department: e.target.value })}
-                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                  />
+                  <CopyableField value={editUserForm.department}>
+                    <input
+                      type="text"
+                      value={editUserForm.department}
+                      onChange={e => setEditUserForm({ ...editUserForm, department: e.target.value })}
+                      style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                    />
+                  </CopyableField>
                 </div>
               )}
 

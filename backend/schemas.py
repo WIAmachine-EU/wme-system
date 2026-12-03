@@ -339,6 +339,19 @@ class OrderStatusUpdate(BaseModel):
     etd: Optional[datetime] = None
     actual_date: Optional[datetime] = None
 
+class BulkInStockPreviewRequest(BaseModel):
+    eta_before: str # YYYY-MM-DD (해당 날짜 이전, 엄격히 < cutoff 00:00:00)
+    etd_before: Optional[str] = None # 선택: YYYY-MM-DD
+    order_prefix: str = "ALL" # ALL | A | F
+    only_active_timeline: bool = True # 기본: [주문 배송 타임라인] 활성 건(is_timeline_completed != True)만 조회
+
+class BulkInStockApplyRequest(BaseModel):
+    order_ids: List[int]
+    mark_timeline_completed: bool = False
+    use_eta_as_inbound_date: bool = True
+    fill_warehouse_from_port: bool = False
+    reason: Optional[str] = None
+
 class OrderAssignDealerUpdate(BaseModel):
     dealer_company_id: int
 

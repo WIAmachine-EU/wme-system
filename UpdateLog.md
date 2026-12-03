@@ -1,5 +1,31 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-03] TrackCargo 상태 역행 방지 패치, 관리자 전용 일괄 입고(`IN_STOCK`) 전환 도구(Dry-Run) 및 수정/입력 팝업 텍스트 복사 기능 적용
+
+### 1. TrackCargo 일일 스케줄러 상태 역행 및 불필요 알림 방지 패치 (`backend/scheduler.py`)
+* **입고 이후 단계(`IN_STOCK` / `DISPATCHED` / `SOLD`) 절대 보호**:
+  * TrackCargo 자동 동기화 루프에서 이미 `IN_STOCK`, `DISPATCHED`, `SOLD` 상태에 도달한 주문은 즉시 건너뛰도록 가드를 추가하여, 도착 완료된 선적(MBL)이 입고/출고 완료 주문을 다시 `ARRIVED`로 되돌리거나 ETA·선박 정보를 덮어쓰고 불필요한 ETA 알림 이메일을 발송하는 충돌을 원천 차단.
+  * `ARRIVED` 자동 승격 대상을 `CONFIRMED`, `IN_PRODUCTION`, `SHIPPING` 상태로 명시적으로 제한하는 이중 보호 로직 적용.
+
+### 2. 관리자(`SCM_ADMIN`) 전용 과거 도착 주문 일괄 입고(`IN_STOCK`) 전환 도구 구축 (`backend/schemas.py`, `backend/main.py`, `BulkInStockModal.jsx`, `AdminDashboard.jsx`, `UploadSettings.jsx`)
+* **Dry-Run 미리보기 및 원자적 일괄 적용 API (`_require_admin_user` 전용)**:
+  * `POST /api/orders/bulk-in-stock/preview`: 기준 `ETA < eta_before`(선택적 `ETD < etd_before`) 및 주문 구분(`ALL` / `A` / `F`) 조건으로 미입고(`CONFIRMED`~`ARRIVED`) 대상을 DB 무변경 조회. 이미 `SOLD`·`DISPATCHED`·`IN_STOCK`인 건은 자동 제외 집계하고, 출고일(`pickup_date`)·매출월(`sales_month`) 기등록, 창고 위치 미기입, ETD 360일 초과(악성 재고) 주의 경고를 함께 제공(`pickup_date` 기등록 건은 기본 체크 해제).
+  * `POST /api/orders/bulk-in-stock/apply`: 선택된 `order_ids`만 단일 트랜잭션으로 `IN_STOCK` 전환하며, 과거 데이터 정리 목적에 맞게 **이메일 알림(`HAMBURG_WAREHOUSE_COMPLETE`)을 발송하지 않음**. 이미 `IN_STOCK`/`DISPATCHED`/`SOLD` 상태인 주문은 자동 건너뛰기(멱등성/중복 방지) 처리하고, `is_timeline_completed` 동시 완료 여부·입고일자=`ETA` 반영 여부·창고 공란 시 도착항 보완 옵션을 지원하며 모든 전환 건을 `OrderStatusHistory`에 자동 기록.
+* **관리자 전용 모달 UI 및 양방향 진입점 통합**:
+  * `BulkInStockModal.jsx`: 기준 날짜·A/F 필터 조회, 요약 KPI 카드, 빠른 선택(`F번호만 선택`, `A번호만 선택`, `주의 항목 제외`), 안전 옵션 설정, 2단계 확인 바 제공.
+  * `[주문 배송 타임라인]`(`AdminDashboard.jsx`, `SCM_ADMIN` 전용 툴바 버튼, 전환 후 자동 목록 갱신) 및 `[업로드 / 설정관리]`(`UploadSettings.jsx` 전용 카드) 양쪽에서 모달을 열 수 있도록 연동.
+
+### 3. 수정/입력 팝업 일반 텍스트 항목 원클릭 복사 기능 적용 (`CopyableField.jsx`, `AdminDashboard.jsx`, `AdminDispatch.jsx`, `AdminSalesArchive.jsx`, `UploadSettings.jsx`, `AdminUsers.jsx`)
+* **공통 복사 입력 래퍼 컴포넌트(`CopyableField.jsx`) 신설**:
+  * 드롭다운(`<select>`)·날짜(`<input type="date"|"month">`)를 제외한 일반 텍스트 `<input>` 및 `<textarea>` 우측 내부에 `Copy` 아이콘 버튼을 배치(`paddingRight: 38px` 자동 확보로 텍스트 겹침 방지).
+  * 클릭 시 클립보드 복사(`navigator.clipboard.writeText` + `execCommand('copy')` 폴백) 후 초록색 `Check` 아이콘과 **`복사됨` / `Copied`** 배지 피드백을 1.5초간 표시하며, 빈 입력 칸은 비활성화 처리.
+* **전체 수정/입력 팝업 모달 일괄 적용 (5개 페이지)**:
+  * `[주문 배송 타임라인]` 주문 상세 수정 모달 (`P/O`, `S/N`, `Dealer Order No`, `Buying`, `S/O`, `DETAIL SPEC`, `REMARK`)
+  * `[WIA 창고]` 장비 정보 수정 모달 (`P/O`, `S/N`, `S/O`, `구매가`, `상세 스펙`, `비고`)
+  * `[판매 목록]` 판매·주문 정보 수정 모달 (`P/O`, `S/N`, `판매가`, `구매가`, `매출월`, `S/O`, `선박명`, `DETAIL SPEC`, `REMARK`)
+  * `[업로드 / 설정관리]` 신규 단건 발주 생성 모달 (`P/O`, `딜러 주문번호`, `Buying`, `SALES PRICE`, `장비옵션`)
+  * `[사용자 관리]` 사용자 등록·수정 모달 (`이메일`, `표시 이름`, `부서`)
+
 ## [2026-12-02] 항구 마스터 코드(`Stavanger`) 추가 및 [배송 추적 타임라인] 하단 상세(왼쪽) 순서 개편
 
 ### 1. 항구 마스터 코드 `Stavanger (Norway)` 등록 및 서버 기동 자동 동기화 (`backend/import_ports.py`, `backend/main.py`)
