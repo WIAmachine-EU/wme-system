@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Calendar } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { checkIsDelayed } from '../utils/geoUtils';
 
@@ -69,6 +70,28 @@ export function InventoryAgingWidget({ orders }) {
 export function DelayRateWidget({ shipments, isMobileView = false }) {
   const { i18n } = useTranslation();
   const isKo = i18n.language.startsWith('ko');
+  const [today, setToday] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = new Date();
+      setToday(prev => (
+        prev.getFullYear() !== now.getFullYear() ||
+        prev.getMonth() !== now.getMonth() ||
+        prev.getDate() !== now.getDate()
+          ? now
+          : prev
+      ));
+    }, 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, '0');
+  const dd = String(today.getDate()).padStart(2, '0');
+  const weekdayKo = ['일', '월', '화', '수', '목', '금', '토'][today.getDay()];
+  const formattedToday = isKo ? `${yyyy}.${mm}.${dd} (${weekdayKo})` : `${yyyy}.${mm}.${dd}`;
+
   let totalActive = 0;
   let delayed = 0;
 
@@ -77,8 +100,9 @@ export function DelayRateWidget({ shipments, isMobileView = false }) {
       totalActive++;
       const isShipmentArrived = Boolean(
         s.is_arrived ||
-        /arrived|discharged|picked up|delivered|입고|도착/i.test(s.tracking_status_detail || s.trackcargo_status || s.status) ||
-        (s.eta && new Date(s.eta) <= new Date())
+        /arrived|discharged|picked up|delivered|completed|gate[\s-]?out|입고|도착/i.test(s.tracking_status_detail || s.trackcargo_status || s.status || '') ||
+        (s.ata && new Date(s.ata) <= today) ||
+        (s.eta && new Date(s.eta) <= today)
       );
       const isDelayed = isShipmentArrived ? false : checkIsDelayed(s);
       if (isDelayed) {
@@ -116,8 +140,34 @@ export function DelayRateWidget({ shipments, isMobileView = false }) {
       width: '100%',
       boxSizing: 'border-box'
     }}>
-      <div style={{ marginBottom: '8px' }}>
-        <h3 style={{ fontSize: isMobileView ? '1rem' : '1.125rem', fontWeight: 'bold', color: '#1f2937', margin: 0 }}>{isKo ? '해상 운송 지연율' : 'Ocean Transit Delay Rate'}</h3>
+      <div style={{
+        marginBottom: '8px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '8px',
+        flexWrap: 'wrap'
+      }}>
+        <h3 style={{ fontSize: isMobileView ? '1rem' : '1.125rem', fontWeight: 'bold', color: '#1f2937', margin: 0 }}>
+          {isKo ? '해상 운송 지연율' : 'Ocean Transit Delay Rate'}
+        </h3>
+        <span style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '5px',
+          fontSize: '0.78rem',
+          fontWeight: 600,
+          color: '#475569',
+          backgroundColor: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          borderRadius: '6px',
+          padding: '3px 8px',
+          whiteSpace: 'nowrap',
+          fontVariantNumeric: 'tabular-nums'
+        }}>
+          <Calendar size={13} color="#2563eb" />
+          {formattedToday}
+        </span>
       </div>
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ width: '50%', height: isMobileView ? '135px' : '160px' }}>

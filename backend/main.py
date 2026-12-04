@@ -801,30 +801,34 @@ def get_shipments(
             return shipments
 
     # [선적 트래킹용 기본값] 운송 중(In-Transit) 필터링
+    # 도착 완료(TrackCargo Arrived/Discharged/Completed 등 또는 ATA/ETA 경과) 선적은
+    # 트래킹 리스트에서 제외하며, [선적 관리 & 업로드](include_all=True) 이력에서만 조회합니다.
+    now_utc = datetime.utcnow()
     if dealer_id:
         shipments = db.query(models.Shipment).filter(
             models.Shipment.orders.any(models.Order.dealer_company_id == dealer_id)
         ).order_by(models.Shipment.etd.desc().nullslast(), models.Shipment.id.desc()).all()
         active_shipments = []
         for s in shipments:
+            if is_shipment_completed_or_arrived(s, now_utc):
+                continue
             user_orders = [o for o in s.orders if o.dealer_company_id == dealer_id]
             active_orders = [o for o in user_orders if o.current_status in [models.OrderStatus.SHIPPING, models.OrderStatus.CONFIRMED, models.OrderStatus.IN_PRODUCTION]]
             if active_orders:
                 active_shipments.append(_serialize_shipment_with_filtered_orders(s, user_orders))
         return active_shipments
     else:
-        # 관리자 트래킹: 운송 중(In-Transit)인 선적
-        # (활성 상태 주문이 있거나, 주문이 아직 없더라도 선적 추적 상태가 완료되지 않은 화물)
+        # 관리자 트래킹: 아직 도착 완료되지 않은 운송 중(In-Transit) 선적만 반환
         shipments = db.query(models.Shipment).order_by(
             models.Shipment.etd.desc().nullslast(), 
             models.Shipment.id.desc()
         ).all()
         active_shipments = []
-        now_utc = datetime.utcnow()
         for s in shipments:
-            is_completed = is_shipment_completed_or_arrived(s, now_utc)
+            if is_shipment_completed_or_arrived(s, now_utc):
+                continue
             active_orders = [o for o in s.orders if o.current_status in [models.OrderStatus.SHIPPING, models.OrderStatus.CONFIRMED, models.OrderStatus.IN_PRODUCTION]]
-            if active_orders or (not is_completed and len(s.orders) == 0):
+            if active_orders or len(s.orders) == 0:
                 active_shipments.append(s)
         return active_shipments
 

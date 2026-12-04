@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronDown,
@@ -119,7 +119,32 @@ export default function ShipmentTracking({ isMobileView, onNavigateUpload }) {
     }
   };
 
-  const activeShipment = shipments?.find(s => s.mbl_no === selectedMbl);
+  // 도착 완료(Arrived/Discharged/Completed 등 또는 ATA/ETA 경과) 선적은 [선적 트래킹] 활성 목록에서 제외
+  // (도착 완료된 과거 이력은 [선적 관리 & 업로드] 페이지의 선적내역 리스트에서 조회)
+  const activeShipments = useMemo(() => {
+    if (!Array.isArray(shipments)) return [];
+    const now = new Date();
+    return shipments.filter(s => {
+      if (!s) return false;
+      const statusText = s.tracking_status_detail || s.trackcargo_status || s.status || '';
+      const isArrived = Boolean(
+        s.is_arrived ||
+        /arrived|discharged|picked up|delivered|completed|gate[\s-]?out|입고|도착/i.test(statusText) ||
+        (s.ata && new Date(s.ata) <= now) ||
+        (s.eta && new Date(s.eta) <= now)
+      );
+      if (isArrived) return false;
+      if (Array.isArray(s.orders) && s.orders.length > 0) {
+        const allPostArrival = s.orders.every(o =>
+          ['ARRIVED', 'IN_STOCK', 'DISPATCHED', 'SOLD'].includes(o.current_status)
+        );
+        if (allPostArrival) return false;
+      }
+      return true;
+    });
+  }, [shipments]);
+
+  const activeShipment = activeShipments.find(s => s.mbl_no === selectedMbl);
 
   return (
     <div
@@ -139,7 +164,7 @@ export default function ShipmentTracking({ isMobileView, onNavigateUpload }) {
         <div style={{ position: 'absolute', inset: 0, zIndex: 0 }}>
           <TrackingMapboxWidget
             shipmentData={activeShipment}
-            allShipments={shipments || []}
+            allShipments={activeShipments}
             onSelectShipment={(mbl) => setSelectedMbl(mbl)}
           />
         </div>
@@ -269,7 +294,7 @@ export default function ShipmentTracking({ isMobileView, onNavigateUpload }) {
             <div style={{ overflowY: isMobile ? 'visible' : 'auto', flex: 1, padding: isMobile ? '0' : '16px' }}>
               {/* 해상 운송 지연율 KPI 위젯 */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '16px' }}>
-                <DelayRateWidget shipments={shipments || []} isMobileView={isMobile} />
+                <DelayRateWidget shipments={activeShipments} isMobileView={isMobile} />
               </div>
 
               {/* 운송 중인 선적 리스트 섹션 */}
@@ -287,7 +312,7 @@ export default function ShipmentTracking({ isMobileView, onNavigateUpload }) {
                     </div>
                   )}
 
-                  {!isLoading && shipments?.map(s => {
+                  {!isLoading && activeShipments.map(s => {
                     const isShipmentArrived = Boolean(
                       s.is_arrived ||
                       /arrived|discharged|picked up|delivered|입고|도착/i.test(s.tracking_status_detail || s.trackcargo_status || s.status) ||
@@ -416,7 +441,7 @@ export default function ShipmentTracking({ isMobileView, onNavigateUpload }) {
                     );
                   })}
 
-                  {shipments?.length === 0 && (
+                  {!isLoading && activeShipments.length === 0 && (
                     <div style={{ backgroundColor: 'white', borderRadius: '10px', padding: '32px 16px', textAlign: 'center', border: '1px solid #e2e8f0' }}>
                       <p style={{ fontSize: '0.875rem', color: '#64748b', margin: 0 }}>{isKo ? '운송 중인 선적 데이터가 없습니다.' : 'No shipments in transit.'}</p>
                     </div>

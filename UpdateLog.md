@@ -1,5 +1,18 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-05] `[선적 트래킹]` 도착 완료 선적 제외 처리 및 `"해상 운송 지연율"` 오늘 날짜 표기 추가
+
+### 1. `[선적 트래킹]` 도착 완료(ETA 경과 포함) 선적 자동 제외 (`backend/utils/mbl_utils.py`, `backend/main.py`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
+* **트래킹 활성 목록과 선적 History 이력 명확 분리**:
+  * `is_shipment_completed_or_arrived()`가 TrackCargo 상태(`Arrived`, `Discharged`, `Picked Up`, `Delivered`, `Completed`, `Gate-out`, `입고`, `도착` 등)뿐만 아니라 **`ATA` 또는 `ETA`가 현재 시각 이하(경과)** 인 선적까지 도착 완료로 판정하도록 강화.
+  * `GET /api/shipments?include_all=false` (`[선적 트래킹]`) 조회 시 연결 주문 상태가 `SHIPPING`으로 남아 있더라도(예: `YMJAN360202232`, `ETD: 2026-06-16 / ETA: 2026-08-27`) 관리자 및 딜러 트래킹 목록에서 즉시 제외.
+  * 도착 완료된 선적 이력은 기존과 동일하게 `[선적 관리 & 업로드]` (`include_all=true`)의 **선적내역 리스트**에서 전체 History 조회 가능.
+* **프론트엔드 이중 필터 및 지도·KPI 동기화 (`ShipmentTracking.jsx`)**:
+  * `activeShipments` 기준을 `운송 중인 선적` 카드 리스트, `TrackingMapboxWidget` 지도 마커, `DelayRateWidget` KPI에 일괄 적용해 실제 운항 중인 선적만 집계·표시되도록 정비.
+
+### 2. `"해상 운송 지연율"` 우측 현재/오늘 날짜 배지 추가 (`frontend/src/components/ShipmentWidgets.jsx`)
+* `DelayRateWidget` 상단 헤더를 좌우 정렬로 구성하고, `"해상 운송 지연율"`(`Ocean Transit Delay Rate`) 타이틀 오른쪽에 캘린더 아이콘과 **오늘 날짜 배지**(한국어 `YYYY.MM.DD (요일)`, 영문 `YYYY.MM.DD`)를 추가(자정 경과 시 1분 주기로 자동 갱신).
+
 ## [2026-12-04] 동일 B/L 선적 통합(SCAC 접두사 정규화·중복 자동 병합) 및 선적 트래킹 필터·업로드 피드백 개선
 
 ### 1. 공용 B/L 정규화·동일 선적 판별·중복 자동 병합 모듈 구축 (`backend/utils/mbl_utils.py`)

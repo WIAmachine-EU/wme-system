@@ -228,16 +228,23 @@ def is_shipment_completed_or_arrived(
     now_utc: Optional[datetime] = None,
 ) -> bool:
     """
-    TrackCargo 상태가 도착/하역/완료이거나 ETA가 현재 시각 이전인 경우 True를 반환합니다.
-    (장비가 0대인 완료/고아 선적이 [선적 트래킹] 활성 목록에 남는 현상 방지용)
+    TrackCargo 상태가 도착/하역/완료이거나 ATA/ETA가 현재 시각 이하인 경우 True를 반환합니다.
+    도착 완료된 선적은 [선적 트래킹] 활성 목록에서 제외되고 [선적 관리 & 업로드] 이력에서만 조회됩니다.
     """
     status_l = (shipment.trackcargo_status or "").strip().lower()
-    if status_l in COMPLETED_TRACKCARGO_STATUSES:
+    if status_l in COMPLETED_TRACKCARGO_STATUSES or any(
+        tok in status_l
+        for tok in ("arrived", "discharged", "picked up", "delivered", "completed", "gate out", "gate-out", "입고", "도착")
+    ):
         return True
     ref_now = now_utc or datetime.utcnow()
+    if getattr(shipment, "ata", None) is not None:
+        ata_naive = shipment.ata.replace(tzinfo=None) if shipment.ata.tzinfo else shipment.ata
+        if ata_naive <= ref_now:
+            return True
     if shipment.eta is not None:
         eta_naive = shipment.eta.replace(tzinfo=None) if shipment.eta.tzinfo else shipment.eta
-        if eta_naive < ref_now:
+        if eta_naive <= ref_now:
             return True
     return False
 
