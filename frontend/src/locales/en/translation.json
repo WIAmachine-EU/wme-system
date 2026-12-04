@@ -62,7 +62,7 @@
     "title": "Order / Delivery Status",
     "subtitle": "",
     "timeline_title": "Order and Delivery Timeline",
-    "timeline_desc": "5-Step Progress Timeline: You can advance the status to the next stage or\nroll it back to a previous stage for modifications",
+    "timeline_desc": "",
     "search_placeholder": "search",
     "status_all_filter": "All Status",
     "status_confirmed": "Ordered",

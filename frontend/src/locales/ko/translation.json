@@ -62,7 +62,7 @@
     "title": "주문 / 배송현황",
     "subtitle": "",
     "timeline_title": "주문 배송 타임라인",
-    "timeline_desc": "5단계 진행 타임라인: 진행상태를 다음 단계로 변경하거나, 수정을 위해 이전 단계로 롤백할 수 있습니다.",
+    "timeline_desc": "",
     "search_placeholder": "검색",
     "status_all_filter": "전체 상태 조회",
     "status_confirmed": "1. 주문",

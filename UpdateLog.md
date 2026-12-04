@@ -1,6 +1,6 @@
-﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-04] 상단 네비게이션 타이틀 크기 조정 및 주요 5개 페이지 서브 텍스트 제거
+## [2026-12-04] 상단 네비게이션 타이틀 크기 조정 및 페이지·타임라인 안내 텍스트 제거
 
 ### 1. 상단 네비게이션 바 타이틀(`.navbar-title`) 크기 조정 및 영문 타이틀 정리 (`frontend/src/index.css`, `en/translation.json`)
 * **글자 크기 축소 적용**:
@@ -16,6 +16,12 @@
   * `[판매 목록]` (`Sales List` — `menu4.page_desc`): 안내 문구 삭제.
 * **컴포넌트 폴백 텍스트 제거 및 조건부 렌더링 적용**:
   * 번역 키가 빈 값(`""`)일 때 JSX 하드코딩 폴백 문구나 빈 `<p>` 태그 여백이 남지 않도록 7개 페이지 컴포넌트(`AdminDashboard`, `AdminInventory`, `AdminPromotion`, `AdminDispatch`, `AdminSalesArchive`, `DealerInventory`, `DealerDashboard`)의 서브 텍스트 영역을 조건부 렌더링으로 정리.
+
+### 3. `[주문 / 배송현황]` 타임라인 안내 텍스트 제거 (`ko/en translation.json`, `AdminDashboard.jsx`)
+* **한국어/영문 다국어 타임라인 설명 제거**:
+  * `[주문 배송 타임라인]` (`Order and Delivery Timeline` — `dashboard.timeline_desc`): 한국어(`"5단계 진행 타임라인: 진행상태를 다음 단계로 변경하거나, 수정을 위해 이전 단계로 롤백할 수 있습니다."`) 및 영어(`"5-Step Progress Timeline: You can advance the status to the next stage or\nroll it back to a previous stage for modifications"`) 안내 문구를 빈 문자열(`""`)로 제거.
+* **타임라인 헤더 여백 정리**:
+  * `AdminDashboard.jsx`의 `dashboard.timeline_desc` 영역을 `{t('dashboard.timeline_desc') && (...)}` 조건부 렌더링으로 변경하여 `<h2>` 하단에 빈 `<p>` 태그가 남지 않도록 처리.
 
 ## [2026-12-03] TrackCargo 상태 역행 방지 패치, 관리자 전용 일괄 입고(`IN_STOCK`) 전환 도구(Dry-Run) 및 수정/입력 팝업 텍스트 복사 기능 적용
 

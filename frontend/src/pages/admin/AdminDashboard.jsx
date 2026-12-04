@@ -436,9 +436,11 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
             <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span>{t('dashboard.timeline_title')}</span>
             </h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '4px', whiteSpace: 'pre-line' }}>
-              {t('dashboard.timeline_desc')}
-            </p>
+            {t('dashboard.timeline_desc') && (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '4px', whiteSpace: 'pre-line' }}>
+                {t('dashboard.timeline_desc')}
+              </p>
+            )}
           </div>
 
           <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', width: isMobileView ? '100%' : 'auto' }}>
