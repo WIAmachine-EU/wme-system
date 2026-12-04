@@ -1,4 +1,21 @@
-# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+
+## [2026-12-04] 상단 네비게이션 타이틀 크기 조정 및 주요 5개 페이지 서브 텍스트 제거
+
+### 1. 상단 네비게이션 바 타이틀(`.navbar-title`) 크기 조정 및 영문 타이틀 정리 (`frontend/src/index.css`, `en/translation.json`)
+* **글자 크기 축소 적용**:
+  * `index.css`의 `.navbar-title` 기본 스타일 및 모바일 미디어 쿼리(`@media (max-width: 768px)`)의 `font-size`를 기존 `2.0rem`(`32px`)에서 **`1.7rem`(`27.2px`)**으로 일괄 조정.
+  * `frontend/src/locales/en/translation.json`의 `navbar.title` 텍스트를 비움(`""`) 처리하여 상단 네비게이션 로고 우측 영문 문구 노출을 정리.
+
+### 2. 주요 5개 페이지 메인 타이틀 하단 서브 텍스트 제거 (`ko/en translation.json`, `AdminDashboard.jsx`, `AdminInventory.jsx`, `AdminPromotion.jsx`, `AdminDispatch.jsx`, `AdminSalesArchive.jsx`, `DealerInventory.jsx`, `DealerDashboard.jsx`)
+* **한국어/영문 다국어 서브 텍스트 일괄 제거**:
+  * `[주문 / 배송현황]` (`Order / Delivery Status` — `dashboard.subtitle`): 안내 문구 삭제.
+  * `[WIA 재고리스트]` (`WIA Stock List` — `menu2.page_desc`): 안내 문구 삭제.
+  * `[WIA 프로모션]` (`WIA Promotion` — `menu3.page_desc`): 안내 문구 삭제.
+  * `[WIA 창고]` (`WIA Warehouse` — `dispatch.page_desc`): 안내 문구 삭제.
+  * `[판매 목록]` (`Sales List` — `menu4.page_desc`): 안내 문구 삭제.
+* **컴포넌트 폴백 텍스트 제거 및 조건부 렌더링 적용**:
+  * 번역 키가 빈 값(`""`)일 때 JSX 하드코딩 폴백 문구나 빈 `<p>` 태그 여백이 남지 않도록 7개 페이지 컴포넌트(`AdminDashboard`, `AdminInventory`, `AdminPromotion`, `AdminDispatch`, `AdminSalesArchive`, `DealerInventory`, `DealerDashboard`)의 서브 텍스트 영역을 조건부 렌더링으로 정리.
 
 ## [2026-12-03] TrackCargo 상태 역행 방지 패치, 관리자 전용 일괄 입고(`IN_STOCK`) 전환 도구(Dry-Run) 및 수정/입력 팝업 텍스트 복사 기능 적용
 

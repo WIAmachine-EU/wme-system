@@ -423,9 +423,11 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
     <div className="page-body">
       <div style={{ marginBottom: '24px', paddingTop: '4px', paddingLeft: '28px' }}>
         <h1 style={{ fontSize: '1.8rem', marginBottom: '4px' }}>{t('dashboard.title')}</h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-          {t('dashboard.subtitle')}
-        </p>
+        {t('dashboard.subtitle') && (
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+            {t('dashboard.subtitle')}
+          </p>
+        )}
       </div>
 
       <div className="glass-card no-hover-bg" style={{ padding: '28px', marginBottom: '32px' }}>

@@ -60,7 +60,7 @@
   },
   "dashboard": {
     "title": "주문 / 배송현황",
-    "subtitle": "모든 주문장비의 진행 및 운송상태를 모니터링하고 관리합니다.",
+    "subtitle": "",
     "timeline_title": "주문 배송 타임라인",
     "timeline_desc": "5단계 진행 타임라인: 진행상태를 다음 단계로 변경하거나, 수정을 위해 이전 단계로 롤백할 수 있습니다.",
     "search_placeholder": "검색",
@@ -134,7 +134,7 @@
   },
   "menu4": {
     "page_title": "판매 목록",
-    "page_desc": "매출 확정 장비 및 출고/픽업 현황을 통합 관리합니다.",
+    "page_desc": "",
     "list_title": "매출 확정 장비",
     "search_placeholder": "검색 (모델, S/N, P/O, 딜러, 매출월...)",
     "header_no": "*",
@@ -200,7 +200,7 @@
   },
   "menu2": {
     "page_title": "WIA 재고리스트",
-    "page_desc": "WIA 유럽법인의 가용 재고 현황을 파악 할 수 있습니다.",
+    "page_desc": "",
     "header_no": "*",
     "header_model": "모델",
     "header_nc": "NC",
@@ -314,7 +314,7 @@
   },
   "menu3": {
     "page_title": "WIA 프로모션",
-    "page_desc": "프로모션 이벤트 기종의 예약/판매 상태를 관리합니다.",
+    "page_desc": "",
     "list_title": "진행 중인 프로모션",
     "search_placeholder": "검색",
     "filter_all": "전체 상태 조회",
@@ -503,7 +503,7 @@
   },
   "dispatch": {
     "page_title": "WIA 창고",
-    "page_desc": "물류 및 입고된 장비의 상태를 관리합니다.",
+    "page_desc": "",
     "list_title": "입고된 장비 목록",
     "search_placeholder": "검색",
     "filter_aging_all": "전체 재고 (에이징)",

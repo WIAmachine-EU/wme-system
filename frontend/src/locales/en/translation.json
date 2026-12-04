@@ -1,6 +1,6 @@
 {
   "navbar": {
-    "title": "WIA MachineTools Europe Integrated Network System",
+    "title": "",
     "version": "v6.0 Final (WIA CI)",
     "init_seed_btn": "Initialize Seed Data",
     "init_seed_loading": "Generating Data...",
@@ -60,7 +60,7 @@
   },
   "dashboard": {
     "title": "Order / Delivery Status",
-    "subtitle": "On this page, you can monitor and manage the progress and shipping status of all machine ordered",
+    "subtitle": "",
     "timeline_title": "Order and Delivery Timeline",
     "timeline_desc": "5-Step Progress Timeline: You can advance the status to the next stage or\nroll it back to a previous stage for modifications",
     "search_placeholder": "search",
@@ -134,7 +134,7 @@
   },
   "menu4": {
     "page_title": "Sales List",
-    "page_desc": "Integrated management of confirmed sales machines and dispatch/pickup status.",
+    "page_desc": "",
     "list_title": "Confirmed Sales Machines",
     "search_placeholder": "Search (Model, S/N, P/O, Dealer, Month...)",
     "header_no": "*",
@@ -200,7 +200,7 @@
   },
   "menu2": {
     "page_title": "WIA Stock List",
-    "page_desc": "On this page, you can find the available stock of WIA Machine Tools.",
+    "page_desc": "",
     "header_no": "*",
     "header_model": "MODEL",
     "header_nc": "NC",
@@ -314,7 +314,7 @@
   },
   "menu3": {
     "page_title": "WIA Promotion",
-    "page_desc": "Manages the reservation and sales status of promotional event models.",
+    "page_desc": "",
     "list_title": "Active Promotions",
     "search_placeholder": "search",
     "filter_all": "All type",
@@ -503,7 +503,7 @@
   },
   "dispatch": {
     "page_title": "WIA Warehouse",
-    "page_desc": "Manage the condition of logistics and machine inbound.",
+    "page_desc": "",
     "list_title": "Inbound Machine List",
     "search_placeholder": "Search",
     "filter_aging_all": "All Stock (Aging)",

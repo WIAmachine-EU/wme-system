@@ -361,9 +361,11 @@ export default function AdminPromotion({ isMobileView }) {
     <div className="page-body">
       <div style={{ marginBottom: '24px', paddingTop: '4px', paddingLeft: '28px' }}>
         <h1 style={{ fontSize: '1.8rem', marginBottom: '4px' }}>{t('menu3.page_title', 'WIA 프로모션')}</h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-          {t('menu3.page_desc', '프로모션 이벤트 기종의 예약/판매 상태를 관리합니다.')}
-        </p>
+        {t('menu3.page_desc', '') && (
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+            {t('menu3.page_desc', '')}
+          </p>
+        )}
       </div>
 
       <div className="glass-card" style={{ padding: '28px', marginBottom: '32px' }}>

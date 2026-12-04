@@ -365,9 +365,11 @@ export default function AdminSalesArchive({ isMobileView }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', paddingTop: '4px', paddingLeft: '28px' }}>
         <div>
           <h1 style={{ fontSize: '1.8rem', marginBottom: '4px' }}>{t('menu4.page_title', '판매 목록')}</h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-            {t('menu4.page_desc', '매출 확정 장비 및 출고/픽업 현황을 통합 관리합니다.')}
-          </p>
+          {t('menu4.page_desc', '') && (
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+              {t('menu4.page_desc', '')}
+            </p>
+          )}
         </div>
       </div>
 

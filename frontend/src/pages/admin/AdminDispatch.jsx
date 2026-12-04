@@ -544,9 +544,11 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', paddingTop: '4px', paddingLeft: '28px' }}>
         <div>
           <h1 style={{ fontSize: '1.8rem', marginBottom: '4px' }}>{t('dispatch.page_title', 'WIA 창고')}</h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-            {t('dispatch.page_desc', '물류 및 입고된 장비의 상태를 관리합니다.')}
-          </p>
+          {t('dispatch.page_desc', '') && (
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+              {t('dispatch.page_desc', '')}
+            </p>
+          )}
         </div>
       </div>
 

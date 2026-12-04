@@ -778,9 +778,11 @@ export default function AdminInventory({ isMobileView }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', paddingTop: '4px', paddingLeft: '28px' }}>
         <div>
           <h1 style={{ fontSize: '1.8rem', marginBottom: '4px' }}>{t('menu2.page_title', 'WIA 재고리스트')}</h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-            {t('menu2.page_desc', 'WIA 유럽법인의 가용 재고 현황을 파악 할 수 있습니다.')}
-          </p>
+          {t('menu2.page_desc', '') && (
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+              {t('menu2.page_desc', '')}
+            </p>
+          )}
         </div>
       </div>
 

@@ -154,9 +154,11 @@ export default function DealerDashboard({ isMobileView, setActiveTab, dealerComp
                   <Package size={20} color="var(--status-stock)" />
                   {t('menu2.inventory_list_title', 'WIA 가용재고 목록')}
                 </h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
-                  {t('menu2.page_desc', 'WIA 유럽법인의 가용 재고(ATP) 현황을 파악 할 수 있습니다.')}
-                </p>
+                {t('menu2.page_desc', '') && (
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
+                    {t('menu2.page_desc', '')}
+                  </p>
+                )}
               </div>
 
               {/* Navigation Button */}

@@ -258,7 +258,7 @@ h6 {
 
 .navbar-title {
   font-family: 'SUITE', sans-serif;
-  font-size: 2.0rem;
+  font-size: 1.7rem;
   font-weight: 300;
   color: var(--text-primary);
   display: flex;
@@ -897,7 +897,7 @@ input[type="date"]::-webkit-datetime-edit-year-field {
   }
 
   .navbar-title {
-    font-size: 2.0rem;
+    font-size: 1.7rem;
   }
 
   .kpi-grid {
