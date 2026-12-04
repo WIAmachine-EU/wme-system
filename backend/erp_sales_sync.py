@@ -35,6 +35,7 @@ from erp_upload_router import (
     load_po_filter_bytes,
     parse_hq_excel_bytes,
 )
+from utils.mbl_utils import are_same_mbl
 
 COMPARE_FIELDS: List[Tuple[str, str]] = [
     ("section", "SECTION"),
@@ -147,7 +148,9 @@ def compare_weekly_excels(
                 old_cmp = canonical_packing(old_r.get("packing_raw") or old_v) or ""
                 new_cmp = canonical_packing(r.get("packing_raw") or new_v) or ""
                 same = old_cmp == new_cmp
-            elif key in ("serial_number", "nc", "mbl_no", "destination_port"):
+            elif key == "mbl_no":
+                same = are_same_mbl(old_v, new_v)
+            elif key in ("serial_number", "nc", "destination_port"):
                 same = _norm_key(old_v) == _norm_key(new_v)
             else:
                 same = old_v == new_v

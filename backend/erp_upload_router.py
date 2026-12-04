@@ -39,6 +39,13 @@ from sqlalchemy.orm import Session
 
 import models
 from database import get_db
+from utils.mbl_utils import (
+    are_same_mbl,
+    canonicalize_mbl_no,
+    clean_mbl_no,
+    get_mbl_core_id,
+    resolve_shipment_from_collections,
+)
 from utils.pii_sanitizer import sanitize_tabular_data_with_stats, sanitize_unmapped_headers
 
 logger = logging.getLogger(__name__)
@@ -426,7 +433,8 @@ def split_vessel_voyage(raw_vessel: Optional[str]) -> Tuple[Optional[str], Optio
 def infer_carrier_from_mbl(mbl_no: Optional[str]) -> Optional[str]:
     if not mbl_no:
         return None
-    prefix = mbl_no.strip().upper()[:4]
+    canon = canonicalize_mbl_no(mbl_no)
+    prefix = canon[:4]
     return SCAC_TO_CARRIER.get(prefix)
 
 
@@ -459,6 +467,7 @@ class MasterCache:
     orders_by_ref: Dict[str, models.Order] = field(default_factory=dict)
     orders_by_sn: Dict[str, models.Order] = field(default_factory=dict)
     shipments_by_mbl: Dict[str, models.Shipment] = field(default_factory=dict)
+    shipments_by_core: Dict[str, List[models.Shipment]] = field(default_factory=dict)
     shipments_by_id: Dict[int, models.Shipment] = field(default_factory=dict)
 
 
@@ -509,6 +518,12 @@ def prefetch_master_and_state(db: Session) -> MasterCache:
         cache.shipments_by_id[sh.id] = sh
         if sh.mbl_no:
             cache.shipments_by_mbl[_norm_key(sh.mbl_no)] = sh
+            clean_mbl = clean_mbl_no(sh.mbl_no)
+            if clean_mbl:
+                cache.shipments_by_mbl[clean_mbl] = sh
+            core_id = get_mbl_core_id(sh.mbl_no)
+            if core_id:
+                cache.shipments_by_core.setdefault(core_id, []).append(sh)
 
     for od in db.execute(select(models.Order)).scalars().all():
         if od.reference_no:
@@ -1063,12 +1078,23 @@ def _compute_preview(
             })
 
         # ------------------------------------------------------------------
-        # (4) Shipment(MBL) 매핑 및 후보 집계
+        # (4) Shipment(MBL) 매핑 및 후보 집계 (SCAC 접두사 유무 통합 정규화)
         # ------------------------------------------------------------------
-        mbl_no = row["mbl_no"].upper() if row["mbl_no"] else None
+        raw_mbl_no = row["mbl_no"]
+        existing_sh = (
+            resolve_shipment_from_collections(
+                raw_mbl_no, cache.shipments_by_mbl, cache.shipments_by_core
+            )
+            if raw_mbl_no
+            else None
+        )
+        mbl_no = (
+            existing_sh.mbl_no.upper()
+            if existing_sh and existing_sh.mbl_no
+            else (canonicalize_mbl_no(raw_mbl_no) or None)
+        )
         vessel_clean, voyage_clean = split_vessel_voyage(row["vessel"])
         if mbl_no and not errors:
-            existing_sh = cache.shipments_by_mbl.get(_norm_key(mbl_no))
             sh_entry = shipment_candidates.setdefault(
                 mbl_no,
                 {
@@ -1173,7 +1199,9 @@ def _compute_preview(
             for f_name in TRACKED_ORDER_DIFF_FIELDS:
                 old_v = db_snapshot.get(f_name)
                 new_v = _fmt_diff_val(merged_payload.get(f_name))
-                if f_name in ("serial_number", "nc", "incoterms", "mbl_no", "destination_port"):
+                if f_name == "mbl_no":
+                    is_same = are_same_mbl(old_v, new_v)
+                elif f_name in ("serial_number", "nc", "incoterms", "destination_port"):
                     is_same = _norm_key(old_v) == _norm_key(new_v)
                 else:
                     is_same = old_v == new_v
@@ -1224,7 +1252,9 @@ def _compute_preview(
     apply_shipments: List[Dict[str, Any]] = []
     shipment_preview: List[Dict[str, Any]] = []
     for mbl_no, sh in sorted(shipment_candidates.items()):
-        existing_sh = cache.shipments_by_mbl.get(_norm_key(mbl_no))
+        existing_sh = resolve_shipment_from_collections(
+            mbl_no, cache.shipments_by_mbl, cache.shipments_by_core
+        )
         sh_diffs: Dict[str, Dict[str, Any]] = {}
         if existing_sh is None:
             sh_action = "CREATE"
@@ -1374,14 +1404,24 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
 
     # 2) Shipment + Order 단일 트랜잭션 Upsert
     try:
-        # Step A: Shipments Upsert (orders.shipment_id 연결을 위해 선행 실행)
+        # Step A: Shipments Upsert (SCAC 접두사 유무 통합 정규화 후 orders.shipment_id 연결을 위해 선행 실행)
+        def _resolve_apply_mbl(raw_mbl: Optional[str]) -> Optional[str]:
+            cleaned = clean_nullable_str(raw_mbl)
+            if not cleaned:
+                return None
+            ex_sh = resolve_shipment_from_collections(
+                cleaned, cache.shipments_by_mbl, cache.shipments_by_core
+            )
+            if ex_sh and ex_sh.mbl_no:
+                return ex_sh.mbl_no.upper()
+            return canonicalize_mbl_no(cleaned) or cleaned.upper()
+
         shipment_rows_by_mbl: Dict[str, Dict[str, Any]] = {}
         for sh in req.shipments:
-            mbl = clean_nullable_str(sh.mbl_no)
-            if not mbl:
+            mbl_u = _resolve_apply_mbl(sh.mbl_no)
+            if not mbl_u:
                 continue
-            mbl_u = mbl.upper()
-            shipment_rows_by_mbl[mbl_u] = {
+            incoming_row = {
                 "mbl_no": mbl_u,
                 "carrier": clean_nullable_str(sh.carrier) or infer_carrier_from_mbl(mbl_u),
                 "pol": clean_nullable_str(sh.pol) or "KRPUS",
@@ -1393,13 +1433,22 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                 "eta": sh.eta,
                 "created_at": now,
             }
+            if mbl_u in shipment_rows_by_mbl:
+                existing_row = shipment_rows_by_mbl[mbl_u]
+                for col in ("carrier", "pol", "pod", "vessel", "voyage", "etd", "atd", "eta"):
+                    if incoming_row[col] is not None:
+                        existing_row[col] = incoming_row[col]
+            else:
+                shipment_rows_by_mbl[mbl_u] = incoming_row
 
         # 주문에는 mbl_no가 있는데 req.shipments에 누락된 MBL도 자동 보강
         for od in valid_orders:
-            mbl = clean_nullable_str(od.mbl_no)
-            if mbl:
-                mbl_u = mbl.upper()
-                if mbl_u not in shipment_rows_by_mbl and mbl_u not in cache.shipments_by_mbl:
+            mbl_u = _resolve_apply_mbl(od.mbl_no)
+            if mbl_u:
+                ex_in_cache = resolve_shipment_from_collections(
+                    mbl_u, cache.shipments_by_mbl, cache.shipments_by_core
+                )
+                if mbl_u not in shipment_rows_by_mbl and ex_in_cache is None:
                     v_clean, voy_clean = split_vessel_voyage(od.vessel)
                     _, pod_c = resolve_port_code(od.destination_port, cache)
                     shipment_rows_by_mbl[mbl_u] = {
@@ -1437,7 +1486,9 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                 db.execute(sh_upsert)
             else:
                 for row_dict in sh_values:
-                    ex = cache.shipments_by_mbl.get(row_dict["mbl_no"])
+                    ex = resolve_shipment_from_collections(
+                        row_dict["mbl_no"], cache.shipments_by_mbl, cache.shipments_by_core
+                    )
                     if ex:
                         for col in ("carrier", "pol", "pod", "vessel", "voyage", "etd", "atd", "eta"):
                             if row_dict[col] is not None:
@@ -1447,8 +1498,13 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
             db.flush()
             upserted_shipments = len(sh_values)
 
-        # 최신 mbl_no -> shipment.id 맵 조회 (1회 쿼리)
-        needed_mbls = {clean_nullable_str(od.mbl_no).upper() for od in valid_orders if clean_nullable_str(od.mbl_no)}
+        # 최신 mbl_no -> shipment.id 맵 조회 (1회 쿼리, 표준 MBL 기준)
+        needed_mbls = {
+            resolved
+            for od in valid_orders
+            for resolved in (_resolve_apply_mbl(od.mbl_no),)
+            if resolved
+        }
         mbl_to_id: Dict[str, int] = {}
         if needed_mbls:
             rows = db.execute(
@@ -1486,7 +1542,8 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                 else existing.current_status_changed_at
             )
 
-            mbl_key = _norm_key(od.mbl_no) if od.mbl_no else ""
+            resolved_mbl = _resolve_apply_mbl(od.mbl_no)
+            mbl_key = _norm_key(resolved_mbl) if resolved_mbl else ""
             shipment_id = mbl_to_id.get(mbl_key) if mbl_key else (existing.shipment_id if existing else None)
 
             if existing is None:

@@ -18,6 +18,7 @@ from services.trackcargo_sync import (
     TRACKCARGO_BASE_URL,
     TRACKCARGO_API_KEY
 )
+from trackcargo_api import get_scac_code, normalize_tracking_id
 
 logger = logging.getLogger("erp.route_sync")
 
@@ -101,12 +102,19 @@ async def sync_routes_every_2hours() -> Dict[str, Any]:
                         except Exception as fetch_err:
                             logger.warning(f"Order ID 트래킹 조회 실패: {shipment.trackcargo_order_id} ({fetch_err}), shipments 엔드포인트 시도")
 
-                    # 2순위: shipments/{mbl_no} 엔드포인트 호출 (가이드 v4.0 표준)
+                    # 2순위: shipments/{tracking_id} 엔드포인트 호출 (가이드 v4.0 표준, SCAC 정규화 병행)
                     if not payload:
-                        shipment_url = f"{TRACKCARGO_BASE_URL}/shipments/{shipment.mbl_no}"
-                        resp = await client.get(shipment_url, headers=headers)
-                        if resp.status_code == 200:
-                            payload = resp.json()
+                        scac_code = get_scac_code(shipment.mbl_no, getattr(shipment, "carrier", None))
+                        clean_tracking_id = normalize_tracking_id(shipment.mbl_no, scac_code) or shipment.mbl_no
+                        candidate_ids = [clean_tracking_id]
+                        if shipment.mbl_no and shipment.mbl_no != clean_tracking_id:
+                            candidate_ids.append(shipment.mbl_no)
+                        for tid in candidate_ids:
+                            shipment_url = f"{TRACKCARGO_BASE_URL}/shipments/{tid}"
+                            resp = await client.get(shipment_url, headers=headers)
+                            if resp.status_code == 200:
+                                payload = resp.json()
+                                break
 
                     if payload:
                         pod_code = shipment.pod or "DEHAM"

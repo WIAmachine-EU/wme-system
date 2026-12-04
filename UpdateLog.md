@@ -1,5 +1,30 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-04] 동일 B/L 선적 통합(SCAC 접두사 정규화·중복 자동 병합) 및 선적 트래킹 필터·업로드 피드백 개선
+
+### 1. 공용 B/L 정규화·동일 선적 판별·중복 자동 병합 모듈 구축 (`backend/utils/mbl_utils.py`)
+* **SCAC 접두사 유무 차이 통합 (`canonicalize_mbl_no`, `split_scac_and_core`, `are_same_mbl`)**:
+  * `[선적 관리 & 업로드]`(SCAC 포함, 예: `HDMUSELE23366700`)와 `[AI 엑셀 동기화]` 본사 Sales List(SCAC 생략, 예: `SELE23366700`) 간 문자열 완전 일치(`==`) 비교로 인해 동일 선적이 DB에 2개 행으로 분리되던 근본 원인을 해결.
+  * 25개 주요 선사(35개 이상 SCAC 코드)의 공백·하이픈·SCAC 접두사를 분리해 핵심 B/L(`Core ID`) 기준으로 동일 선적을 판별하며, 단일 선사가 명확한 고유 접두사(`SELE`/`SELN`/`PUSN`/`PUSE` → `HDMU`, `N360` → `YMLU`)는 자동으로 표준 SCAC 부여.
+  * 서로 다른 명시적 선사 SCAC 코드(예: `HDMU` vs `ONEY`) 간 오병합을 원천 차단하는 패밀리 충돌 방지 가드 적용.
+* **기존 중복 `Shipment` 자동 통합 (`merge_duplicate_shipments`)**:
+  * DB에 분리된 중복 B/L 레코드를 1개의 표준 레코드로 안전하게 통합하고, 분리되어 있던 모든 연결 주문(`Order.shipment_id`)·TrackCargo Order ID·선박/ETD/ETA·AIS 항로 좌표(`route_coordinates`)를 손실 없이 병합(멱등성 보장, `KRBUS` → `KRPUS` 자동 보정 포함).
+
+### 2. 백엔드 전 경로 통합 B/L 매칭 및 완료 빈 선적 필터링 개선 (`main.py`, `erp_upload_router.py`, `erp_sales_sync.py`, `trackcargo_route_scheduler.py`)
+* **서버 기동 자동 정리 및 수동 통합 API (`backend/main.py`)**:
+  * `on_startup()`에서 `merge_duplicate_shipments()`를 자동 실행해 운영 PostgreSQL 및 로컬 DB의 기존 중복 B/L(예: `HDMUSELE23366700` + `SELE23366700`)을 기동 즉시 단일 레코드로 통합.
+  * 관리자 전용 수동 통합 엔드포인트 `POST /api/admin/shipments/deduplicate` 추가.
+* **양방향 업로드·트래킹 조회·웹훅 경로 통합**:
+  * `POST /api/shipments/upload` (`backend/main.py`): 표준 B/L 기준 그룹핑/기존 선적 매칭, 기존 ETD/ETA `None` 덮어쓰기 방지, P/O·S/N 매칭 성공/미매칭 건수 응답 반환.
+  * `[AI 엑셀 동기화]` (`backend/erp_upload_router.py`, `backend/erp_sales_sync.py`): `MasterCache`에 `shipments_by_core` 인덱스를 추가해 프리뷰(Diff) 및 원자적 Upsert(`_execute_atomic_upsert`) 시 기존 SCAC 포함 `Shipment`에 바로 연결되도록 개선(주문 `shipment_id` 이탈 및 중복 행 생성 차단).
+  * `GET /api/v1/tracking/{mbl_no}/route-map` 및 `POST /api/webhooks/trackcargo` (`backend/main.py`): SCAC 포함/미포함 B/L 및 `trackingId` 어느 형식으로 조회·수신되어도 단일 선적으로 정상 처리.
+  * `services/trackcargo_route_scheduler.py`: Fallback `/shipments/{tracking_id}` 조회 시 SCAC 정규화 ID를 우선 시도하도록 보강(기존 Diff-Check 및 `0.8s` 순차 지연 제어 유지).
+* **`[선적 트래킹]` 도착 완료 빈 선적(0대) 잔류 해결 (`GET /api/shipments`)**:
+  * `include_all=false` 활성 선적 조회 시 `Completed`뿐만 아니라 `Arrived`, `Discharged`, `Picked Up`, `Delivered` 또는 `ETA < 현재`인 0대 완료 선적을 활성 목록에서 제외.
+
+### 3. `[선적 관리 & 업로드]` 업로드 매칭 피드백 개선 (`frontend/src/pages/admin/AdminShipmentUpload.jsx`)
+* 업로드 완료 후 백엔드가 반환한 매칭/미매칭 건수 메시지를 화면에 직접 표시하고, 미매칭 P/O 경고 시 확인 시간을 연장(8초)하여 `0대` 원인 파악이 즉시 가능하도록 개선.
+
 ## [2026-12-04] 상단 네비게이션 타이틀 크기 조정 및 페이지·타임라인 안내 텍스트 제거
 
 ### 1. 상단 네비게이션 바 타이틀(`.navbar-title`) 크기 조정 및 영문 타이틀 정리 (`frontend/src/index.css`, `en/translation.json`)

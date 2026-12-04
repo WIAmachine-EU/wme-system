@@ -30,6 +30,13 @@ from email_service import (
 )
 from storage import default_storage
 from utils.rate_limiter import rate_limit
+from utils.mbl_utils import (
+    canonicalize_mbl_no,
+    find_existing_shipment,
+    has_explicit_scac_prefix,
+    is_shipment_completed_or_arrived,
+    merge_duplicate_shipments,
+)
 
 app = FastAPI(
     title="공작기계 글로벌 SCM 재고 관리 ERP API (V5)",
@@ -445,6 +452,15 @@ def on_startup():
             print("Error seeding standard port codes:", e)
             db.rollback()
 
+        # Deduplicate split B/L Shipments (e.g., HDMUSELE23366700 <-> SELE23366700)
+        try:
+            dedup_stats = merge_duplicate_shipments(db, normalize_single_mbls=True)
+            if dedup_stats.get("merged_groups") or dedup_stats.get("normalized_mbls"):
+                print(f"[Startup MBL Deduplication] {dedup_stats}")
+        except Exception as e:
+            print("Error deduplicating shipments:", e)
+            db.rollback()
+
         # Seed new EmailNotificationConfigs
         new_configs = [
             ("DELIVERY_DUE_ALERT", None, "배송요청일 당월 마지막 주차 지연 방지 안내 (관리자)"),
@@ -804,8 +820,9 @@ def get_shipments(
             models.Shipment.id.desc()
         ).all()
         active_shipments = []
+        now_utc = datetime.utcnow()
         for s in shipments:
-            is_completed = (s.trackcargo_status == "Completed")
+            is_completed = is_shipment_completed_or_arrived(s, now_utc)
             active_orders = [o for o in s.orders if o.current_status in [models.OrderStatus.SHIPPING, models.OrderStatus.CONFIRMED, models.OrderStatus.IN_PRODUCTION]]
             if active_orders or (not is_completed and len(s.orders) == 0):
                 active_shipments.append(s)
@@ -834,7 +851,7 @@ def get_shipment_route_map(
     db: Session = Depends(get_db),
     current_user: models.CustomUser = Depends(get_current_aal2_user)
 ):
-    shipment = db.query(models.Shipment).filter(models.Shipment.mbl_no == mbl_no).first()
+    shipment = find_existing_shipment(db, mbl_no)
     if not shipment:
         raise HTTPException(status_code=404, detail="선적 정보를 찾을 수 없습니다.")
     
@@ -850,15 +867,16 @@ def get_shipment_route_map(
             raise HTTPException(status_code=403, detail="해당 선적의 화물 위치 정보에 대한 열람 권한이 없습니다.")
 
     # Active vessel specs
-    vessel_name = shipment.vessel_name or shipment.vessel or ("YM WELLHEAD" if "YML" in mbl_no else "ONE INTELLIGENCE")
-    vessel_imo = shipment.vessel_imo or ("9757527" if "YML" in mbl_no else "9933121")
-    vessel_mmsi = shipment.vessel_mmsi or ("477085700" if "YML" in mbl_no else "636023310")
-    speed_kn = shipment.vessel_speed_kn if shipment.vessel_speed_kn is not None else (17.5 if "YML" in mbl_no else 18.8)
-    course_deg = shipment.vessel_course_deg if shipment.vessel_course_deg is not None else (58.0 if "YML" in mbl_no else 239.0)
+    resolved_mbl = shipment.mbl_no or mbl_no
+    vessel_name = shipment.vessel_name or shipment.vessel or ("YM WELLHEAD" if "YML" in resolved_mbl else "ONE INTELLIGENCE")
+    vessel_imo = shipment.vessel_imo or ("9757527" if "YML" in resolved_mbl else "9933121")
+    vessel_mmsi = shipment.vessel_mmsi or ("477085700" if "YML" in resolved_mbl else "636023310")
+    speed_kn = shipment.vessel_speed_kn if shipment.vessel_speed_kn is not None else (17.5 if "YML" in resolved_mbl else 18.8)
+    course_deg = shipment.vessel_course_deg if shipment.vessel_course_deg is not None else (58.0 if "YML" in resolved_mbl else 239.0)
     
-    last_lat = shipment.last_lat if shipment.last_lat is not None else (51.95 if "YML" in mbl_no else -7.13)
-    last_lng = shipment.last_lng if shipment.last_lng is not None else (3.99 if "YML" in mbl_no else 103.96)
-    distance_km = shipment.reported_distance_km or (26281.0 if "YML" in mbl_no else 5610.0)
+    last_lat = shipment.last_lat if shipment.last_lat is not None else (51.95 if "YML" in resolved_mbl else -7.13)
+    last_lng = shipment.last_lng if shipment.last_lng is not None else (3.99 if "YML" in resolved_mbl else 103.96)
+    distance_km = shipment.reported_distance_km or (26281.0 if "YML" in resolved_mbl else 5610.0)
     coords = shipment.route_coordinates or []
     
     return {
@@ -903,26 +921,51 @@ async def upload_shipments(
             normalize_tracking_id
         )
         
-        # 1. Group by MBL
+        # 1. Group by canonical MBL (SCAC 접두사 유무·하이픈·공백 차이를 단일 B/L로 통합)
         mbl_groups = {}
         for row in rows:
-            if row.mbl_no not in mbl_groups:
-                mbl_groups[row.mbl_no] = {
-                    "pol": row.pol,
-                    "pod": row.pod,
+            canon_mbl = canonicalize_mbl_no(row.mbl_no)
+            if not canon_mbl:
+                continue
+            if canon_mbl not in mbl_groups:
+                mbl_groups[canon_mbl] = {
+                    "pol": (row.pol or "").strip() or None,
+                    "pod": (row.pod or "").strip() or None,
                     "orders": []
                 }
-            mbl_groups[row.mbl_no]["orders"].append(row)
+            else:
+                if not mbl_groups[canon_mbl]["pol"] and row.pol and row.pol.strip():
+                    mbl_groups[canon_mbl]["pol"] = row.pol.strip()
+                if not mbl_groups[canon_mbl]["pod"] and row.pod and row.pod.strip():
+                    mbl_groups[canon_mbl]["pod"] = row.pod.strip()
+            mbl_groups[canon_mbl]["orders"].append(row)
             
         mbls_to_register = []
         shipments_dict = {}
             
         # 2. Process each MBL and find which need registration
         for mbl, data in mbl_groups.items():
-            shipment = db.query(models.Shipment).filter(models.Shipment.mbl_no == mbl).first()
+            shipment = find_existing_shipment(db, mbl)
             
             # Auto-heal mock shipments and sticky mock dates
             if shipment:
+                # 기존 DB 행이 SCAC 없는 형태(예: PUSF...)이고 업로드 MBL이 SCAC 포함(ONEYPUSF...)이면 표준화 승격
+                if (
+                    has_explicit_scac_prefix(mbl)
+                    and not has_explicit_scac_prefix(shipment.mbl_no)
+                    and shipment.mbl_no != mbl
+                ):
+                    conflict = db.query(models.Shipment).filter(models.Shipment.mbl_no == mbl).first()
+                    if not conflict:
+                        shipment.mbl_no = mbl
+                if not shipment.carrier:
+                    inferred_carrier = get_carrier_name(shipment.mbl_no)
+                    if inferred_carrier:
+                        shipment.carrier = inferred_carrier
+                if not shipment.pol and data["pol"]:
+                    shipment.pol = data["pol"]
+                if not shipment.pod and data["pod"]:
+                    shipment.pod = data["pod"]
                 if shipment.trackcargo_order_id and shipment.trackcargo_order_id.startswith("ord_mock_"):
                     shipment.trackcargo_order_id = None
                     shipment.eta = None
@@ -936,7 +979,7 @@ async def upload_shipments(
             if not shipment:
                 shipment = models.Shipment(
                     mbl_no=mbl,
-                    pol=data["pol"],
+                    pol=data["pol"] or "KRPUS",
                     pod=data["pod"],
                     carrier=get_carrier_name(mbl)
                 )
@@ -962,41 +1005,57 @@ async def upload_shipments(
                     # Fetch initial tracking data immediately
                     tracking_data = await fetch_tracking_data(order_id)
                     if tracking_data and not tracking_data.get("error"):
-                        shipments_dict[mbl].trackcargo_status = tracking_data.get("trackcargo_status")
+                        if tracking_data.get("trackcargo_status"):
+                            shipments_dict[mbl].trackcargo_status = tracking_data.get("trackcargo_status")
                         shipments_dict[mbl].trackcargo_last_sync = datetime.utcnow()
                         if tracking_data.get("vessel"):
                             shipments_dict[mbl].vessel = tracking_data.get("vessel")
                         if tracking_data.get("voyage"):
                             shipments_dict[mbl].voyage = tracking_data.get("voyage")
-                        shipments_dict[mbl].etd = tracking_data.get("etd")
-                        shipments_dict[mbl].eta = tracking_data.get("eta")
+                        if tracking_data.get("etd"):
+                            shipments_dict[mbl].etd = tracking_data.get("etd")
+                        if tracking_data.get("eta"):
+                            shipments_dict[mbl].eta = tracking_data.get("eta")
             
         # 4. Update orders (P/O 기준 매칭 및 S/N 동기화 - 대소문자/공백 유연 매칭)
+        matched_count = 0
+        unmatched_rows = []
         for mbl, data in mbl_groups.items():
             shipment = shipments_dict[mbl]
             for order_row in data["orders"]:
                 matched_order = None
-                if order_row.reference_no and order_row.reference_no.strip():
-                    ref_val = order_row.reference_no.strip()
+                ref_val = (order_row.reference_no or "").strip()
+                sn_val = (order_row.serial_number or "").strip()
+
+                if ref_val:
                     matched_order = db.query(models.Order).filter(
                         func.lower(func.trim(models.Order.reference_no)) == ref_val.lower()
                     ).first()
                 
-                if not matched_order and order_row.serial_number and order_row.serial_number.strip():
-                    sn_val = order_row.serial_number.strip()
+                if not matched_order and sn_val:
                     matched_order = db.query(models.Order).filter(
                         func.lower(func.trim(models.Order.serial_number)) == sn_val.lower()
                     ).first()
                     
                 if matched_order:
+                    matched_count += 1
                     matched_order.shipment_id = shipment.id
-                    matched_order.actual_date = shipment.eta
-                    matched_order.etd = shipment.etd
-                    matched_order.eta = shipment.eta
+                    if shipment.eta:
+                        matched_order.actual_date = shipment.eta
+                        matched_order.eta = shipment.eta
+                    if shipment.etd:
+                        matched_order.etd = shipment.etd
+                    if shipment.vessel and not matched_order.vessel:
+                        matched_order.vessel = shipment.vessel
                     
-                    # [핵심] P/O 기준 S/N 정보 업데이트 적용
-                    if order_row.serial_number and order_row.serial_number.strip():
-                        matched_order.serial_number = order_row.serial_number.strip()
+                    # [핵심] P/O 기준 S/N 정보 업데이트 적용 (타 주문 S/N 중복 충돌 방지)
+                    if sn_val and matched_order.serial_number != sn_val:
+                        sn_conflict = db.query(models.Order).filter(
+                            func.lower(func.trim(models.Order.serial_number)) == sn_val.lower(),
+                            models.Order.id != matched_order.id
+                        ).first()
+                        if not sn_conflict:
+                            matched_order.serial_number = sn_val
                         
                     # [핵심] P/O 기준 도착항(destination_port) 정보 업데이트 적용
                     if order_row.pod and order_row.pod.strip():
@@ -1007,9 +1066,43 @@ async def upload_shipments(
                     # 선적 등록 시 CONFIRMED 또는 IN_PRODUCTION 상태라면 SHIPPING으로 승격
                     if matched_order.current_status in [models.OrderStatus.CONFIRMED, models.OrderStatus.IN_PRODUCTION]:
                         matched_order.current_status = models.OrderStatus.SHIPPING
+                else:
+                    unmatched_rows.append({
+                        "mbl_no": shipment.mbl_no,
+                        "reference_no": ref_val or None,
+                        "serial_number": sn_val or None,
+                    })
                     
         db.commit()
-        return {"status": "success", "message": f"{len(rows)}건의 선적 정보 및 S/N가 성공적으로 업로드 및 동기화되었습니다."}
+        if unmatched_rows:
+            msg = (
+                f"총 {len(rows)}건 중 {matched_count}건의 장비 주문이 매칭·동기화되었습니다. "
+                f"(미매칭 {len(unmatched_rows)}건: DB에 일치하는 P/O 또는 S/N 없음)"
+            )
+        else:
+            msg = f"{len(rows)}건의 선적 정보 및 S/N가 성공적으로 업로드 및 동기화되었습니다."
+        return {
+            "status": "success",
+            "message": msg,
+            "total_rows": len(rows),
+            "matched_orders": matched_count,
+            "unmatched_count": len(unmatched_rows),
+            "unmatched_rows": unmatched_rows[:20],
+            "unified_mbls": [s.mbl_no for s in shipments_dict.values()],
+        }
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/admin/shipments/deduplicate", summary="중복 분리된 동일 B/L 선적 레코드 수동 통합 (관리자용)")
+def deduplicate_shipments_endpoint(
+    db: Session = Depends(get_db),
+    current_user: models.CustomUser = Depends(_require_non_dealer)
+):
+    try:
+        stats = merge_duplicate_shipments(db, normalize_single_mbls=True)
+        return {"status": "success", **stats}
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
@@ -3381,24 +3474,25 @@ async def trackcargo_webhook(request: Request, db: Session = Depends(get_db)):
         payload = await request.json()
         print(f"[TrackCargo Webhook] Received payload: {payload}")
         
-        mbl_no = payload.get("mbl_no") or payload.get("mblNo")
+        mbl_no = payload.get("mbl_no") or payload.get("mblNo") or payload.get("trackingId")
         trackcargo_order_id = payload.get("orderId") or payload.get("trackcargo_order_id")
         
         # data 필드 내부에 있을 경우
         if "data" in payload and isinstance(payload["data"], dict):
             data = payload["data"]
-            mbl_no = mbl_no or data.get("mbl_no") or data.get("mblNo")
+            mbl_no = mbl_no or data.get("mbl_no") or data.get("mblNo") or data.get("trackingId")
             trackcargo_order_id = trackcargo_order_id or data.get("orderId")
         
-        shipment_query = db.query(models.Shipment)
-        if trackcargo_order_id:
-            shipment_query = shipment_query.filter(models.Shipment.trackcargo_order_id == trackcargo_order_id)
-        elif mbl_no:
-            shipment_query = shipment_query.filter(models.Shipment.mbl_no == mbl_no)
-        else:
+        if not trackcargo_order_id and not mbl_no:
             return {"status": "ignored", "message": "No identifiers found (mbl_no or orderId)"}
-            
-        shipment = shipment_query.first()
+
+        shipment = None
+        if trackcargo_order_id:
+            shipment = db.query(models.Shipment).filter(
+                models.Shipment.trackcargo_order_id == trackcargo_order_id
+            ).first()
+        if not shipment and mbl_no:
+            shipment = find_existing_shipment(db, mbl_no)
         if not shipment:
             return {"status": "error", "message": "Shipment not found in DB"}
             

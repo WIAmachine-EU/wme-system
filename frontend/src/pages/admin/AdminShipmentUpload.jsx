@@ -34,6 +34,7 @@ export default function AdminShipmentUpload({ isMobileView }) {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStatus, setUploadStatus] = useState(null); // 'idle', 'success', 'error'
+  const [uploadFeedback, setUploadFeedback] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [currentFile, setCurrentFile] = useState(null);
   const [isPasteModalOpen, setIsPasteModalOpen] = useState(false);
@@ -189,6 +190,7 @@ export default function AdminShipmentUpload({ isMobileView }) {
     setErrors([]);
     setUploadProgress(0);
     setUploadStatus(null);
+    setUploadFeedback(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -197,6 +199,7 @@ export default function AdminShipmentUpload({ isMobileView }) {
   const handleFileUpload = (file) => {
     setCurrentFile(file);
     setUploadStatus('idle');
+    setUploadFeedback(null);
     setUploadProgress(0);
     
     const fileName = file.name || '';
@@ -464,13 +467,17 @@ export default function AdminShipmentUpload({ isMobileView }) {
       setUploadProgress(100);
 
       if (res.ok) {
+        const resultData = await res.json().catch(() => null);
+        setUploadFeedback(resultData);
         setUploadStatus('success');
         setSelectedYear('ALL'); // 신규 업로드된 B/L이 연도 필터링에 걸리지 않도록 전체보기로 자동 전환
         // 업로드 성공 후 좌측 선적내역 리스트 즉시 자동 갱신
         fetchShipmentHistory();
+        // 미매칭 경고 행이 있으면 사용자가 확인할 수 있도록 자동 초기화 지연 시간을 늘림
+        const resetDelay = resultData?.unmatched_count > 0 ? 8000 : 3000;
         setTimeout(() => {
           resetCurrentFile();
-        }, 3000);
+        }, resetDelay);
       } else {
         const err = await res.json();
         throw new Error(err.detail || (isKo ? '업로드 실패' : 'Upload failed'));
@@ -1202,9 +1209,21 @@ export default function AdminShipmentUpload({ isMobileView }) {
                   )}
                   
                   {uploadStatus === 'success' && (
-                    <div style={{ color: '#16a34a', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', fontWeight: 600 }}>
-                      <CheckCircle size={18} />
-                      <span>{isKo ? '업로드 성공! TrackCargo 연동 시작 및 리스트 갱신 완료' : 'Upload complete! TrackCargo tracking initiated and list updated.'}</span>
+                    <div style={{
+                      color: uploadFeedback?.unmatched_count > 0 ? '#b45309' : '#16a34a',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '0.85rem',
+                      fontWeight: 600
+                    }}>
+                      {uploadFeedback?.unmatched_count > 0 ? <AlertTriangle size={18} /> : <CheckCircle size={18} />}
+                      <span>
+                        {uploadFeedback?.message ||
+                          (isKo
+                            ? '업로드 성공! TrackCargo 연동 시작 및 리스트 갱신 완료'
+                            : 'Upload complete! TrackCargo tracking initiated and list updated.')}
+                      </span>
                     </div>
                   )}
 
