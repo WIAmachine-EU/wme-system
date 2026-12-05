@@ -736,7 +736,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                       <button
                         onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
                         disabled={!hasCargo}
-                        className="btn"
+                        className="btn btn-wia-gold-hover"
                         style={{
                           flex: 1,
                           padding: '8px',
@@ -767,7 +767,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                       {isAdmin && (
                         <button
                           onClick={() => handleDispatchOrder(order.id)}
-                          className="btn btn-primary"
+                          className="btn btn-primary btn-wia-gold-hover"
                           style={{ flex: 2, padding: '8px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                         >
                           <CheckCircle size={14} /> {t('dispatch.btn_dispatch', '출고 처리')}
@@ -910,6 +910,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                             <button
                               onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
                               disabled={!hasCargo}
+                              className="btn-wia-gold-hover"
                               style={{
                                 background: hasCargo ? 'rgb(10, 28, 143)' : 'transparent',
                                 border: `1px solid ${hasCargo ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
@@ -939,7 +940,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               {isAdmin && (
                                 <button
                                   onClick={() => handleDispatchOrder(order.id)}
-                                  className="btn btn-primary"
+                                  className="btn btn-primary btn-wia-gold-hover"
                                   style={{ padding: '4px 12px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                                 >
                                   <CheckCircle size={13} /> {t('dispatch.btn_dispatch', '출고 처리')}

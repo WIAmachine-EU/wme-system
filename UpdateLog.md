@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-05] `[선적 트래킹]` 도착 완료 선적 제외 처리 및 `"해상 운송 지연율"` 오늘 날짜 표기 추가
+## [2026-12-05] `[선적 트래킹]` 도착 완료 선적 제외 처리, `"해상 운송 지연율"` 오늘 날짜 표기 및 `[WIA 창고]` 버튼 호버 스타일 적용
 
 ### 1. `[선적 트래킹]` 도착 완료(ETA 경과 포함) 선적 자동 제외 (`backend/utils/mbl_utils.py`, `backend/main.py`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
 * **트래킹 활성 목록과 선적 History 이력 명확 분리**:
@@ -12,6 +12,10 @@
 
 ### 2. `"해상 운송 지연율"` 우측 현재/오늘 날짜 배지 추가 (`frontend/src/components/ShipmentWidgets.jsx`)
 * `DelayRateWidget` 상단 헤더를 좌우 정렬로 구성하고, `"해상 운송 지연율"`(`Ocean Transit Delay Rate`) 타이틀 오른쪽에 캘린더 아이콘과 **오늘 날짜 배지**(한국어 `YYYY.MM.DD (요일)`, 영문 `YYYY.MM.DD`)를 추가(자정 경과 시 1분 주기로 자동 갱신).
+
+### 3. `[WIA 창고]` `'화물정보'` · `'출고 처리'` 버튼 마우스오버 색상 적용 (`frontend/src/index.css`, `frontend/src/pages/admin/AdminDispatch.jsx`)
+* `index.css`에 `.btn-wia-gold-hover:not(:disabled):hover` 클래스를 신설해 마우스 오버 시 WIA Light Gold 색상(**`rgb(205, 170, 125)`**) 배경·테두리 및 흰색 텍스트로 전환되도록 정의(비활성 버튼 호버 방지).
+* `AdminDispatch.jsx`의 데스크톱 테이블 뷰 및 모바일 카드 뷰 양쪽에 있는 **`화물정보`(`cm / kg`)** 버튼과 **`진행` → `출고 처리`** 버튼에 일괄 적용.
 
 ## [2026-12-04] 동일 B/L 선적 통합(SCAC 접두사 정규화·중복 자동 병합) 및 선적 트래킹 필터·업로드 피드백 개선
 
