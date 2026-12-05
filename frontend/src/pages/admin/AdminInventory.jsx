@@ -787,17 +787,63 @@ export default function AdminInventory({ isMobileView }) {
       </div>
 
       <div className="glass-card no-hover-bg" style={{ padding: '28px', marginBottom: '32px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
               <Package size={20} color="var(--status-stock)" />
               <span>{t('menu2.inventory_list_title', 'WIA 가용재고 목록')}</span>
             </h2>
           </div>
+        </div>
 
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative' }}>
-              <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+        {/* 리스트 재고 수량 통계 + 검색/필터 통합 Header */}
+        <div style={{
+          marginBottom: '20px', padding: isMobileView ? '14px 16px' : '12px 20px', backgroundColor: 'var(--bg-card)',
+          border: '1px solid var(--border-color)', borderRadius: '12px',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap',
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: isMobileView ? '14px' : '18px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('menu2.stat_all', '전체')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{filteredOrders.length}</span>
+            </div>
+            <div style={{ height: '20px', width: '1px', backgroundColor: 'var(--border-color)' }}></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('menu2.type_available', '판매가능')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--status-stock)' }}>
+                {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'AVAILABLE').length}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('menu2.type_reserved', '예약')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#7c3aed' }}>
+                {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'RESERVED').length}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('menu2.type_rental', '임대')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--status-production)' }}>
+                {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'RENTAL').length}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('menu2.type_showroom', '전시')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#4da6ff' }}>
+                {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'SHOWROOM').length}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('menu2.type_promotion', '프로모션')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>
+                {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'PROMOTION').length}
+              </span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', width: isMobileView ? '100%' : 'auto', marginLeft: isMobileView ? 0 : 'auto' }}>
+            <div style={{ position: 'relative', flex: isMobileView ? 1 : 'none' }}>
+              <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="text"
                 placeholder={t('menu2.search_placeholder', '검색')}
@@ -805,7 +851,8 @@ export default function AdminInventory({ isMobileView }) {
                 onChange={e => setSearchQuery(e.target.value)}
                 style={{
                   background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                  padding: '8px 14px 8px 36px', borderRadius: '10px', fontSize: '0.85rem', width: '240px'
+                  padding: '7px 12px 7px 34px', borderRadius: '10px', fontSize: '0.84rem', width: isMobileView ? '100%' : '210px',
+                  boxSizing: 'border-box'
                 }}
               />
             </div>
@@ -814,7 +861,7 @@ export default function AdminInventory({ isMobileView }) {
               onChange={e => setStockTypeFilter(e.target.value)}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '8px 14px', borderRadius: '10px', fontSize: '0.85rem', cursor: 'pointer'
+                padding: '7px 12px', borderRadius: '10px', fontSize: '0.84rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
               }}
             >
               <option value="ALL">{t('menu2.filter_all', '전체 상태 조회')}</option>
@@ -837,7 +884,7 @@ export default function AdminInventory({ isMobileView }) {
               }}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '8px 14px', borderRadius: '10px', fontSize: '0.85rem', cursor: 'pointer'
+                padding: '7px 12px', borderRadius: '10px', fontSize: '0.84rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
               }}
               title={t('common.sort_by', '정렬 기준')}
             >
@@ -857,50 +904,6 @@ export default function AdminInventory({ isMobileView }) {
               <option value="port_asc">{t('menu2.header_port', '도착지')} ▲</option>
               <option value="port_desc">{t('menu2.header_port', '도착지')} ▼</option>
             </select>
-          </div>
-        </div>
-
-        {/* 리스트 재고 수량 통계 Header */}
-        <div style={{
-          marginBottom: '20px', padding: '16px 24px', backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border-color)', borderRadius: '12px',
-          display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('menu2.stat_all', '전체')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{filteredOrders.length}</span>
-          </div>
-          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-color)' }}></div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('menu2.type_available', '판매가능')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--status-stock)' }}>
-              {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'AVAILABLE').length}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('menu2.type_reserved', '예약')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#7c3aed' }}>
-              {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'RESERVED').length}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('menu2.type_rental', '임대')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--status-production)' }}>
-              {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'RENTAL').length}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('menu2.type_showroom', '전시')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#4da6ff' }}>
-              {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'SHOWROOM').length}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('menu2.type_promotion', '프로모션')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>
-              {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'PROMOTION').length}
-            </span>
           </div>
         </div>
 

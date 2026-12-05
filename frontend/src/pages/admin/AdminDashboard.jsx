@@ -431,9 +431,9 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
       </div>
 
       <div className="glass-card no-hover-bg" style={{ padding: '28px', marginBottom: '32px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
-          <div style={{ flex: '1 1 0%', minWidth: '280px' }}>
-            <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+          <div style={{ flex: '1 1 0%', minWidth: '240px' }}>
+            <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
               <span>{t('dashboard.timeline_title')}</span>
             </h2>
             {t('dashboard.timeline_desc') && (
@@ -442,15 +442,61 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
               </p>
             )}
           </div>
+        </div>
 
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', width: isMobileView ? '100%' : 'auto' }}>
+        {/* 리스트 수량 통계 + 검색/필터 통합 Header */}
+        <div style={{
+          marginBottom: '20px', padding: isMobileView ? '14px 16px' : '12px 20px', backgroundColor: 'var(--bg-card)',
+          border: '1px solid var(--border-color)', borderRadius: '12px',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap',
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: isMobileView ? '14px' : '18px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_all')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{filteredOrders.length}</span>
+            </div>
+            <div style={{ height: '20px', width: '1px', backgroundColor: 'var(--border-color)' }}></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_confirmed')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--status-stock)' }}>
+                {filteredOrders.filter(o => o.current_status === 'CONFIRMED').length}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_in_production')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--status-production)' }}>
+                {filteredOrders.filter(o => o.current_status === 'IN_PRODUCTION').length}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_shipping')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#3498db' }}>
+                {filteredOrders.filter(o => o.current_status === 'SHIPPING').length}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_arrived')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#9b59b6' }}>
+                {filteredOrders.filter(o => o.current_status === 'ARRIVED').length}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_in_stock')}:</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#2ecc71' }}>
+                {filteredOrders.filter(o => o.current_status === 'IN_STOCK').length}
+              </span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', width: isMobileView ? '100%' : 'auto', marginLeft: isMobileView ? 0 : 'auto' }}>
             {currentRole === 'SCM_ADMIN' && (
               <button
                 type="button"
                 onClick={() => setBulkInStockOpen(true)}
                 className="btn btn-outline"
                 style={{
-                  padding: '8px 13px',
+                  padding: '7px 12px',
                   fontSize: '0.82rem',
                   fontWeight: 700,
                   borderRadius: '10px',
@@ -469,7 +515,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
               </button>
             )}
             <div style={{ position: 'relative', flex: isMobileView ? 1 : 'none' }}>
-              <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+              <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="text"
                 placeholder={t('dashboard.search_placeholder')}
@@ -477,7 +523,8 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                 onChange={e => setSearchQuery(e.target.value)}
                 style={{
                   background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                  padding: '8px 14px 8px 36px', borderRadius: '10px', fontSize: '0.85rem', width: isMobileView ? '100%' : '240px'
+                  padding: '7px 12px 7px 34px', borderRadius: '10px', fontSize: '0.84rem', width: isMobileView ? '100%' : '200px',
+                  boxSizing: 'border-box'
                 }}
               />
             </div>
@@ -486,7 +533,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
               onChange={e => setSelectedStatusFilter(e.target.value)}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '8px 14px', borderRadius: '10px', fontSize: '0.85rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
+                padding: '7px 12px', borderRadius: '10px', fontSize: '0.84rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
               }}
             >
               <option value="ALL">{t('dashboard.status_all_filter')}</option>
@@ -508,7 +555,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
               }}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '8px 14px', borderRadius: '10px', fontSize: '0.85rem', cursor: 'pointer', outline: 'none',
+                padding: '7px 12px', borderRadius: '10px', fontSize: '0.84rem', cursor: 'pointer', outline: 'none',
                 flex: isMobileView ? 1 : 'none'
               }}
               title={t('common.sort_by', '정렬 기준')}
@@ -527,50 +574,6 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
               <option value="eta_asc">ETA ▲ {t('common.sort_earliest', '(빠른순)')}</option>
               <option value="eta_desc">ETA ▼ {t('common.sort_latest', '(늦은순)')}</option>
             </select>
-          </div>
-        </div>
-
-        {/* 리스트 수량 통계 Header */}
-        <div style={{
-          marginBottom: '20px', padding: '16px 24px', backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border-color)', borderRadius: '12px',
-          display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_all')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{filteredOrders.length}</span>
-          </div>
-          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-color)' }}></div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_confirmed')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--status-stock)' }}>
-              {filteredOrders.filter(o => o.current_status === 'CONFIRMED').length}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_in_production')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--status-production)' }}>
-              {filteredOrders.filter(o => o.current_status === 'IN_PRODUCTION').length}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_shipping')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#3498db' }}>
-              {filteredOrders.filter(o => o.current_status === 'SHIPPING').length}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_arrived')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#9b59b6' }}>
-              {filteredOrders.filter(o => o.current_status === 'ARRIVED').length}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_in_stock')}:</span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#2ecc71' }}>
-              {filteredOrders.filter(o => o.current_status === 'IN_STOCK').length}
-            </span>
           </div>
         </div>
 

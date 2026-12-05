@@ -1,6 +1,6 @@
-﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-05] `[선적 트래킹]` 도착 완료 선적 제외 처리, `"해상 운송 지연율"` 오늘 날짜 표기, `[WIA 창고]` 버튼 호버 스타일 적용 및 영문 상단 타이틀 복구
+## [2026-12-05] `[선적 트래킹]` 도착 완료 선적 제외 처리, `"해상 운송 지연율"` 오늘 날짜 표기, `[WIA 창고]` 버튼 호버, 영문 상단 타이틀 복구 및 검색·수량 바 통합 UI 개편
 
 ### 1. `[선적 트래킹]` 도착 완료(ETA 경과 포함) 선적 자동 제외 (`backend/utils/mbl_utils.py`, `backend/main.py`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
 * **트래킹 활성 목록과 선적 History 이력 명확 분리**:
@@ -19,6 +19,14 @@
 
 ### 4. 영어 페이지 상단 네비게이션 메인 타이틀 복구 (`frontend/src/locales/en/translation.json`)
 * `2026-12-04` 서브 텍스트 정리 과정에서 빈 문자열(`""`)로 변경되었던 `en/translation.json`의 `navbar.title`을 기존 영문 메인 타이틀(**`"WIA MachineTools Europe Integrated Network System"`**)로 복구해 영문 화면 상단 로고 우측 타이틀이 정상 노출되도록 수정.
+
+### 5. 주요 4개 리스트 페이지 검색·필터 UI를 수량 표기 테두리 바 내부 우측으로 통합 배치 (`AdminDashboard.jsx`, `AdminInventory.jsx`, `AdminDispatch.jsx`, `AdminSalesArchive.jsx`)
+* 리스트 수량 표기 테두리 박스가 존재하는 **4개 주요 페이지 전체**에서 섹션 서브 타이틀 우측에 분리되어 있던 검색·필터·정렬·액션 컨트롤을 **하단 수량 표기 테두리 박스 안쪽 우측**으로 통합 이동:
+  * `[주문 / 배송현황]` (`AdminDashboard.jsx`): `일괄 입고 전환 (ETA)` · `검색` · `상태 필터` · `정렬`을 수량 바 우측으로 통합.
+  * `[WIA 재고리스트]` (`AdminInventory.jsx`): `검색` · `상태 필터` · `정렬`을 수량 바 우측으로 통합.
+  * `[WIA 창고]` (`AdminDispatch.jsx`): `검색` · `에이징 필터` · `상태 필터` · `정렬`을 수량 바 우측으로 통합.
+  * `[판매 목록]` (`AdminSalesArchive.jsx`): `검색` · `출고/픽업 필터` · `정렬` · `Excel Export`를 수량 바 우측으로 통합.
+* `justify-content: space-between` + `flex-wrap: wrap` + 반응형 폭(`isMobileView`) 적용으로 데스크톱 단일 행 정렬 및 좁은 화면·모바일 자연 줄바꿈을 모두 지원.
 
 ## [2026-12-04] 동일 B/L 선적 통합(SCAC 접두사 정규화·중복 자동 병합) 및 선적 트래킹 필터·업로드 피드백 개선
 
