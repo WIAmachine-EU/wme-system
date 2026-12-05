@@ -453,37 +453,37 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: isMobileView ? '14px' : '18px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_all')}:</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{filteredOrders.length}</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_all')}:</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{filteredOrders.length}</span>
             </div>
-            <div style={{ height: '20px', width: '1px', backgroundColor: 'var(--border-color)' }}></div>
+            <div style={{ height: '16px', width: '1px', backgroundColor: 'var(--border-color)' }}></div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_confirmed')}:</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--status-stock)' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_confirmed')}:</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--status-stock)' }}>
                 {filteredOrders.filter(o => o.current_status === 'CONFIRMED').length}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_in_production')}:</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--status-production)' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_in_production')}:</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--status-production)' }}>
                 {filteredOrders.filter(o => o.current_status === 'IN_PRODUCTION').length}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_shipping')}:</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#3498db' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_shipping')}:</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: '#3498db' }}>
                 {filteredOrders.filter(o => o.current_status === 'SHIPPING').length}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_arrived')}:</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#9b59b6' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_arrived')}:</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: '#9b59b6' }}>
                 {filteredOrders.filter(o => o.current_status === 'ARRIVED').length}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_in_stock')}:</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#2ecc71' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('dashboard.stat_in_stock')}:</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: '#2ecc71' }}>
                 {filteredOrders.filter(o => o.current_status === 'IN_STOCK').length}
               </span>
             </div>
@@ -496,8 +496,8 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                 onClick={() => setBulkInStockOpen(true)}
                 className="btn btn-outline"
                 style={{
-                  padding: '7px 12px',
-                  fontSize: '0.82rem',
+                  padding: '6px 11px',
+                  fontSize: '0.75rem',
                   fontWeight: 700,
                   borderRadius: '10px',
                   borderColor: '#059669',
@@ -505,17 +505,17 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                   background: 'rgba(16, 185, 129, 0.08)',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '6px',
+                  gap: '5px',
                   whiteSpace: 'nowrap'
                 }}
                 title={isKo ? '기준 ETA 이전 미입고 주문을 미리보기 후 일괄 입고(IN_STOCK) 전환' : 'Bulk transition past-ETA orders to IN_STOCK with dry-run preview'}
               >
-                <PackageCheck size={15} />
+                <PackageCheck size={14} />
                 <span>{isKo ? '일괄 입고 전환 (ETA)' : 'Bulk IN_STOCK (ETA)'}</span>
               </button>
             )}
             <div style={{ position: 'relative', flex: isMobileView ? 1 : 'none' }}>
-              <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)' }} />
+              <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="text"
                 placeholder={t('dashboard.search_placeholder')}
@@ -523,7 +523,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                 onChange={e => setSearchQuery(e.target.value)}
                 style={{
                   background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                  padding: '7px 12px 7px 34px', borderRadius: '10px', fontSize: '0.84rem', width: isMobileView ? '100%' : '200px',
+                  padding: '6px 11px 6px 32px', borderRadius: '10px', fontSize: '0.75rem', width: isMobileView ? '100%' : '200px',
                   boxSizing: 'border-box'
                 }}
               />
@@ -533,7 +533,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
               onChange={e => setSelectedStatusFilter(e.target.value)}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '7px 12px', borderRadius: '10px', fontSize: '0.84rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
+                padding: '6px 11px', borderRadius: '10px', fontSize: '0.75rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
               }}
             >
               <option value="ALL">{t('dashboard.status_all_filter')}</option>
@@ -555,7 +555,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
               }}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '7px 12px', borderRadius: '10px', fontSize: '0.84rem', cursor: 'pointer', outline: 'none',
+                padding: '6px 11px', borderRadius: '10px', fontSize: '0.75rem', cursor: 'pointer', outline: 'none',
                 flex: isMobileView ? 1 : 'none'
               }}
               title={t('common.sort_by', '정렬 기준')}

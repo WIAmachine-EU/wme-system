@@ -393,24 +393,24 @@ export default function AdminSalesArchive({ isMobileView }) {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: isMobileView ? '14px' : '22px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('menu4.stat_total', '전체')}:</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{totalCount}</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('menu4.stat_total', '전체')}:</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{totalCount}</span>
             </div>
-            <div style={{ height: '20px', width: '1px', backgroundColor: 'var(--border-color)' }}></div>
+            <div style={{ height: '16px', width: '1px', backgroundColor: 'var(--border-color)' }}></div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('menu4.stat_picked_up', '픽업 완료')}:</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--status-stock, #10b981)' }}>{pickedUpCount}</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('menu4.stat_picked_up', '픽업 완료')}:</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--status-stock, #10b981)' }}>{pickedUpCount}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('menu4.stat_pending_pickup', '픽업 대기(선매출)')}:</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--accent-amber, #f59e0b)' }}>{pendingPickupCount}</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('menu4.stat_pending_pickup', '픽업 대기(선매출)')}:</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--accent-amber, #f59e0b)' }}>{pendingPickupCount}</span>
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', width: isMobileView ? '100%' : 'auto', marginLeft: isMobileView ? 0 : 'auto' }}>
             {/* Search Input */}
             <div style={{ position: 'relative', flex: isMobileView ? 1 : 'none' }}>
-              <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)' }} />
+              <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="text"
                 placeholder={t('menu4.search_placeholder', '검색 (모델, S/N, P/O, 딜러, 매출월...)')}
@@ -418,7 +418,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                 onChange={e => setSearchQuery(e.target.value)}
                 style={{
                   background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                  padding: '7px 12px 7px 34px', borderRadius: '10px', fontSize: '0.84rem', width: isMobileView ? '100%' : '220px',
+                  padding: '6px 11px 6px 32px', borderRadius: '10px', fontSize: '0.75rem', width: isMobileView ? '100%' : '220px',
                   outline: 'none', boxSizing: 'border-box'
                 }}
               />
@@ -430,7 +430,7 @@ export default function AdminSalesArchive({ isMobileView }) {
               onChange={e => setPickupFilter(e.target.value)}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '7px 12px', borderRadius: '10px', fontSize: '0.84rem', cursor: 'pointer', outline: 'none',
+                padding: '6px 11px', borderRadius: '10px', fontSize: '0.75rem', cursor: 'pointer', outline: 'none',
                 flex: isMobileView ? 1 : 'none'
               }}
             >
@@ -454,7 +454,7 @@ export default function AdminSalesArchive({ isMobileView }) {
               }}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '7px 12px', borderRadius: '10px', fontSize: '0.84rem', cursor: 'pointer', outline: 'none',
+                padding: '6px 11px', borderRadius: '10px', fontSize: '0.75rem', cursor: 'pointer', outline: 'none',
                 flex: isMobileView ? 1 : 'none'
               }}
               title={t('common.sort_by', '정렬 기준')}
@@ -483,8 +483,8 @@ export default function AdminSalesArchive({ isMobileView }) {
             </select>
 
             {/* CSV Export Button */}
-            <button onClick={handleExportCSV} className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 14px', borderRadius: '10px', fontSize: '0.84rem', whiteSpace: 'nowrap' }}>
-              <Download size={15} /> Excel Export
+            <button onClick={handleExportCSV} className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '6px 12px', borderRadius: '10px', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+              <Download size={14} /> Excel Export
             </button>
           </div>
         </div>

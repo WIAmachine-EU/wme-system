@@ -571,25 +571,25 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: isMobileView ? '14px' : '18px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{t('dispatch.stat_total', '전체:')}</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{filteredOrders.length}</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('dispatch.stat_total', '전체:')}</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{filteredOrders.length}</span>
             </div>
-            <div style={{ height: '20px', width: '1px', backgroundColor: 'var(--border-color)' }}></div>
+            <div style={{ height: '16px', width: '1px', backgroundColor: 'var(--border-color)' }}></div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', fontWeight: 600, color: AGING_COLORS.NORMAL.color }}>{t('dispatch.stat_normal', '일반 재고:')}</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: AGING_COLORS.NORMAL.color }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: AGING_COLORS.NORMAL.color }}>{t('dispatch.stat_normal', '일반 재고:')}</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: AGING_COLORS.NORMAL.color }}>
                 {filteredOrders.filter(o => getAgingStatus(o.etd).type === 'NORMAL').length}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', fontWeight: 600, color: AGING_COLORS.LONG.color }}>{t('dispatch.stat_long', '장기 재고:')}</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: AGING_COLORS.LONG.color }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: AGING_COLORS.LONG.color }}>{t('dispatch.stat_long', '장기 재고:')}</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: AGING_COLORS.LONG.color }}>
                 {filteredOrders.filter(o => getAgingStatus(o.etd).type === 'LONG').length}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.88rem', fontWeight: 600, color: AGING_COLORS.CRITICAL.color }}>{t('dispatch.stat_critical', '악성 재고:')}</span>
-              <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: AGING_COLORS.CRITICAL.color }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: AGING_COLORS.CRITICAL.color }}>{t('dispatch.stat_critical', '악성 재고:')}</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: AGING_COLORS.CRITICAL.color }}>
                 {filteredOrders.filter(o => getAgingStatus(o.etd).type === 'CRITICAL').length}
               </span>
             </div>
@@ -597,7 +597,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
 
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', width: isMobileView ? '100%' : 'auto', marginLeft: isMobileView ? 0 : 'auto' }}>
             <div style={{ position: 'relative', flex: isMobileView ? 1 : 'none' }}>
-              <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)' }} />
+              <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="text"
                 placeholder={t('dispatch.search_placeholder', '검색')}
@@ -605,7 +605,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                 onChange={e => setSearchQuery(e.target.value)}
                 style={{
                   background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                  padding: '7px 12px 7px 34px', borderRadius: '10px', fontSize: '0.84rem', width: isMobileView ? '100%' : '200px',
+                  padding: '6px 11px 6px 32px', borderRadius: '10px', fontSize: '0.75rem', width: isMobileView ? '100%' : '200px',
                   boxSizing: 'border-box'
                 }}
               />
@@ -615,7 +615,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
               onChange={(e) => setAgingFilter(e.target.value)}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '7px 12px', borderRadius: '10px', fontSize: '0.84rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
+                padding: '6px 11px', borderRadius: '10px', fontSize: '0.75rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
               }}
             >
               <option value="ALL">{t('dispatch.filter_aging_all', '전체 재고 (에이징)')}</option>
@@ -626,7 +626,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
               onChange={(e) => setStockTypeFilter(e.target.value)}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '7px 12px', borderRadius: '10px', fontSize: '0.84rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
+                padding: '6px 11px', borderRadius: '10px', fontSize: '0.75rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
               }}
             >
               <option value="ALL">{t('dispatch.filter_stock_type_all', '전체 상태')}</option>
@@ -649,7 +649,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
               }}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '7px 12px', borderRadius: '10px', fontSize: '0.84rem', cursor: 'pointer', outline: 'none', flex: isMobileView ? 1 : 'none'
+                padding: '6px 11px', borderRadius: '10px', fontSize: '0.75rem', cursor: 'pointer', outline: 'none', flex: isMobileView ? 1 : 'none'
               }}
               title={t('dispatch.sort_title', '정렬 기준')}
             >
