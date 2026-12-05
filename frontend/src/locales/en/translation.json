@@ -1,6 +1,6 @@
 {
   "navbar": {
-    "title": "",
+    "title": "WIA MachineTools Europe Integrated Network System",
     "version": "v6.0 Final (WIA CI)",
     "init_seed_btn": "Initialize Seed Data",
     "init_seed_loading": "Generating Data...",
