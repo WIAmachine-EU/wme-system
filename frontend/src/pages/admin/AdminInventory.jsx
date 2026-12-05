@@ -805,37 +805,37 @@ export default function AdminInventory({ isMobileView }) {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: isMobileView ? '14px' : '18px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('menu2.stat_all', '전체')}:</span>
-              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{filteredOrders.length}</span>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{t('menu2.stat_all', '전체')}:</span>
+              <span style={{ fontSize: '0.78rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>{filteredOrders.length}</span>
             </div>
             <div style={{ height: '16px', width: '1px', backgroundColor: 'var(--border-color)' }}></div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('menu2.type_available', '판매가능')}:</span>
-              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--status-stock)' }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{t('menu2.type_available', '판매가능')}:</span>
+              <span style={{ fontSize: '0.78rem', fontWeight: 'bold', color: 'var(--status-stock)' }}>
                 {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'AVAILABLE').length}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('menu2.type_reserved', '예약')}:</span>
-              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: '#7c3aed' }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{t('menu2.type_reserved', '예약')}:</span>
+              <span style={{ fontSize: '0.78rem', fontWeight: 'bold', color: '#7c3aed' }}>
                 {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'RESERVED').length}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('menu2.type_rental', '임대')}:</span>
-              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--status-production)' }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{t('menu2.type_rental', '임대')}:</span>
+              <span style={{ fontSize: '0.78rem', fontWeight: 'bold', color: 'var(--status-production)' }}>
                 {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'RENTAL').length}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('menu2.type_showroom', '전시')}:</span>
-              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: '#4da6ff' }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{t('menu2.type_showroom', '전시')}:</span>
+              <span style={{ fontSize: '0.78rem', fontWeight: 'bold', color: '#4da6ff' }}>
                 {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'SHOWROOM').length}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('menu2.type_promotion', '프로모션')}:</span>
-              <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{t('menu2.type_promotion', '프로모션')}:</span>
+              <span style={{ fontSize: '0.78rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>
                 {filteredOrders.filter(o => (o.stock_type || 'AVAILABLE') === 'PROMOTION').length}
               </span>
             </div>
@@ -851,7 +851,7 @@ export default function AdminInventory({ isMobileView }) {
                 onChange={e => setSearchQuery(e.target.value)}
                 style={{
                   background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                  padding: '6px 11px 6px 32px', borderRadius: '10px', fontSize: '0.75rem', width: isMobileView ? '100%' : '210px',
+                  padding: '6px 11px 6px 32px', borderRadius: '10px', fontSize: '0.78rem', width: isMobileView ? '100%' : '210px',
                   boxSizing: 'border-box'
                 }}
               />
@@ -861,7 +861,7 @@ export default function AdminInventory({ isMobileView }) {
               onChange={e => setStockTypeFilter(e.target.value)}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '6px 11px', borderRadius: '10px', fontSize: '0.75rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
+                padding: '6px 11px', borderRadius: '10px', fontSize: '0.78rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
               }}
             >
               <option value="ALL">{t('menu2.filter_all', '전체 상태 조회')}</option>
@@ -884,7 +884,7 @@ export default function AdminInventory({ isMobileView }) {
               }}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '6px 11px', borderRadius: '10px', fontSize: '0.75rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
+                padding: '6px 11px', borderRadius: '10px', fontSize: '0.78rem', cursor: 'pointer', flex: isMobileView ? 1 : 'none'
               }}
               title={t('common.sort_by', '정렬 기준')}
             >
