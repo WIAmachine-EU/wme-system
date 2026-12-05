@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Search, MapPin, Clock, Smartphone, Monitor, Ship } from 'lucide-react';
 import StepBar from '../../components/StepBar';
 import DealerVesselTrackingModal from '../../components/DealerVesselTrackingModal';
+import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 
 export default function DealerOrders({ isMobileView, dealerCompanyId, dealerCompanyName }) {
   const { t } = useTranslation();
+  const { cardRef, toolbarRef } = useStickyTableHeader(!isMobileView);
   const [orders, setOrders] = useState([]);
   const [portCodes, setPortCodes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -227,10 +229,11 @@ export default function DealerOrders({ isMobileView, dealerCompanyId, dealerComp
         </p>
       </div>
 
-      <div className="glass-card no-hover-bg" style={{ padding: isMobileView ? '20px' : '28px', marginBottom: '32px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+      <div ref={cardRef} className="glass-card no-hover-bg" style={{ padding: isMobileView ? '20px' : '28px', marginBottom: '32px' }}>
+        <div ref={toolbarRef} className="sticky-freeze-toolbar">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
           <div>
-            <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
               {t('dealer_orders.pipeline_title')}
             </h2>
           </div>
@@ -297,6 +300,7 @@ export default function DealerOrders({ isMobileView, dealerCompanyId, dealerComp
               <option value="eta_desc">ETA ▼ {t('common.sort_latest', '(늦은순)')}</option>
             </select>
           </div>
+        </div>
         </div>
 
         {isMobileView ? (
@@ -379,7 +383,7 @@ export default function DealerOrders({ isMobileView, dealerCompanyId, dealerComp
             )}
           </div>
         ) : (
-          <div className="data-table-container full-bleed">
+          <div className="data-table-container full-bleed sticky-freeze-table">
             <table className="data-table">
               <thead>
                 <tr>

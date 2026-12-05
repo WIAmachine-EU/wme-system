@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tag, Search } from 'lucide-react';
+import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 
 export default function DealerPromotion({ isMobileView }) {
   const { t } = useTranslation();
+  const { cardRef, toolbarRef } = useStickyTableHeader(!isMobileView);
   const [promotions, setPromotions] = useState([]);
   const [portCodes, setPortCodes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -302,7 +304,7 @@ export default function DealerPromotion({ isMobileView }) {
           {t('dealer_promotion.page_desc')}
         </p>
       </div>
-      <div className="glass-card" style={{ padding: '28px', marginBottom: '32px' }}>
+      <div ref={cardRef} className="glass-card no-hover-bg" style={{ padding: '28px', marginBottom: '32px' }}>
         {isMobileView ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -366,7 +368,8 @@ export default function DealerPromotion({ isMobileView }) {
             </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+          <div ref={toolbarRef} className="sticky-freeze-toolbar">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <Tag color="var(--status-production)" size={24} />
               <h2 style={{ fontSize: '1.3rem', margin: 0 }}>{t('menu3.list_title', '진행 중인 프로모션')}</h2>
@@ -428,6 +431,7 @@ export default function DealerPromotion({ isMobileView }) {
                 <option value="stock_type_desc">{t('menu3.header_stock_status', '상태')} ▼</option>
               </select>
             </div>
+          </div>
           </div>
         )}
 
@@ -547,7 +551,7 @@ export default function DealerPromotion({ isMobileView }) {
             )}
           </div>
         ) : (
-          <div className="data-table-container full-bleed">
+          <div className="data-table-container full-bleed sticky-freeze-table">
             <table className="data-table promotion-table">
               <thead>
                 <tr>

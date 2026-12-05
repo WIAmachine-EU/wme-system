@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search, Package } from 'lucide-react';
+import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 
 const KNOWN_STOCK_TYPES = ['AVAILABLE', 'RESERVED', 'DEALER_ORDER', 'RENTAL', 'SHOWROOM', 'PROMOTION'];
 
@@ -11,6 +12,7 @@ const normalizeStockType = (rawType) => {
 
 export default function DealerInventory({ isMobileView }) {
   const { t } = useTranslation();
+  const { cardRef, toolbarRef } = useStickyTableHeader(!isMobileView);
   const [orders, setOrders] = useState([]);
   const [portCodes, setPortCodes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -306,10 +308,11 @@ export default function DealerInventory({ isMobileView }) {
         )}
       </div>
 
-      <div className="glass-card no-hover-bg" style={{ padding: '28px', marginBottom: '32px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+      <div ref={cardRef} className="glass-card no-hover-bg" style={{ padding: '28px', marginBottom: '32px' }}>
+        <div ref={toolbarRef} className="sticky-freeze-toolbar">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
           <div>
-            <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
               <Package size={20} color="var(--status-stock)" />
               <span>{t('menu2.inventory_list_title')}</span>
             </h2>
@@ -380,6 +383,7 @@ export default function DealerInventory({ isMobileView }) {
               <option value="stock_type_desc">{t('menu2.header_status', '상태')} ▼</option>
             </select>
           </div>
+        </div>
         </div>
 
         {isMobileView ? (
@@ -473,7 +477,7 @@ export default function DealerInventory({ isMobileView }) {
             )}
           </div>
         ) : (
-          <div className="data-table-container full-bleed">
+          <div className="data-table-container full-bleed sticky-freeze-table">
             <table className="data-table inventory-table">
               <thead>
                 <tr>

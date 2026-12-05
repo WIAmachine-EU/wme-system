@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, Package, CheckCircle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import CopyableField from '../../components/CopyableField';
+import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 
 const CubeIcon = ({ size = 14 }) => (
   <svg
@@ -132,6 +133,7 @@ const calculateAging = (etd) => {
 
 export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' }) {
   const { t } = useTranslation();
+  const { cardRef, toolbarRef } = useStickyTableHeader(!isMobileView);
   const isAdmin = currentRole === 'SCM_ADMIN';
 
   const getStandardPort = (rawPort) => {
@@ -552,8 +554,8 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
         </div>
       </div>
 
-      <div className="glass-card no-hover-bg" style={{ padding: '28px', marginBottom: '32px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+      <div ref={cardRef} className="glass-card no-hover-bg" style={{ padding: '28px', marginBottom: '32px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
             <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
               <Package size={20} color="var(--accent-blue)" />
@@ -562,9 +564,10 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
           </div>
         </div>
 
-        {/* 리스트 재고 수량 통계 + 검색/필터 통합 Header */}
+        {/* 리스트 재고 수량 통계 + 검색/필터 통합 Header (틀 고정 대상) */}
+        <div ref={toolbarRef} className="sticky-freeze-toolbar">
         <div style={{
-          marginBottom: '20px', padding: isMobileView ? '14px 16px' : '12px 20px', backgroundColor: 'var(--bg-card)',
+          padding: isMobileView ? '14px 16px' : '12px 20px', backgroundColor: 'var(--bg-card)',
           border: '1px solid var(--border-color)', borderRadius: '12px',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap',
           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)'
@@ -670,6 +673,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
               <option value="aging_desc">{t('dispatch.sort_aging_desc', '에이징 ▼ (장기순)')}</option>
             </select>
           </div>
+        </div>
         </div>
 
         {isMobileView ? (
@@ -805,7 +809,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
             )}
           </div>
         ) : (
-          <div className="data-table-container full-bleed">
+          <div className="data-table-container full-bleed sticky-freeze-table">
             <table className="data-table">
               <thead>
                 <tr>

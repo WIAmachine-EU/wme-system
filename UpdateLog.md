@@ -1,4 +1,17 @@
-# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+
+## [2026-12-06] 주요 리스트 페이지 엑셀식 틀 고정(Sticky Freeze Pane) 적용
+
+### 1. 상단 네비게이션 금색 라인 하단 수량·검색 바 및 테이블 헤더 틀 고정 (`useStickyTableHeader.js`, `index.css`, 관리자·RSM 5개 페이지, 딜러 4개 페이지)
+* **동적 높이 동기화 훅 신설 (`frontend/src/hooks/useStickyTableHeader.js`)**:
+  * `ResizeObserver`로 상단 네비게이션(`.top-navbar`, 금색 하단선)과 고정 툴바(`.sticky-freeze-toolbar`)의 실제 렌더링 높이를 측정해 CSS 변수(`--sticky-navbar-height`, `--sticky-toolbar-height`)로 실시간 동기화.
+  * 창 크기 변경·툴바 줄바꿈·한/영 언어 전환·Windows 배율(125%/150%) 환경에서도 금색 라인, 수량·검색 바, 테이블 헤더(`<thead>`) 사이에 틈이나 겹침이 발생하지 않도록 처리.
+* **단일 브라우저 스크롤 기반 틀 고정 CSS 구축 (`frontend/src/index.css`)**:
+  * 데스크톱(`@media (min-width: 769px)`)에서 `.sticky-freeze-toolbar` (`z-index: 40`)와 `.data-table-container.sticky-freeze-table .data-table thead th` (`z-index: 30`, `overflow-x: clip; overflow-y: visible;`)가 금색 라인 바로 아래에 고정되고 하단 리스트 행(`<tbody>`)만 스크롤되도록 구성.
+  * 별도 내부 스크롤바를 만들지 않아 우측 하단 `ScrollButtons`(맨 위로/맨 아래로)와 자연스럽게 호환되며, 모바일(`≤768px` 카드 뷰)에서는 일반 스크롤로 자동 전환.
+* **전체 9개 주요 리스트 페이지 일괄 적용**:
+  * **관리자 / RSM 포털 (5개)**: `[주문 / 배송현황]`(`AdminDashboard.jsx`), `[WIA 재고리스트]`(`AdminInventory.jsx`), `[WIA 창고]`(`AdminDispatch.jsx`), `[판매 목록]`(`AdminSalesArchive.jsx`), `[WIA 프로모션]`(`AdminPromotion.jsx`)
+  * **딜러 포털 (4개)**: `[주문 / 배송현황]`(`DealerOrders.jsx`), `[WIA 재고리스트]`(`DealerInventory.jsx`), `[WIA 프로모션]`(`DealerPromotion.jsx`), `[내 구매 내역]`(`DealerSalesArchive.jsx`)
 
 ## [2026-12-05] `[선적 트래킹]` 도착 완료 선적 제외 처리, `"해상 운송 지연율"` 오늘 날짜 표기, `[WIA 창고]` 버튼 호버, 영문 상단 타이틀 복구 및 검색·수량 바 통합 UI 개편
 
@@ -26,7 +39,7 @@
   * `[WIA 재고리스트]` (`AdminInventory.jsx`): `검색` · `상태 필터` · `정렬`을 수량 바 우측으로 통합.
   * `[WIA 창고]` (`AdminDispatch.jsx`): `검색` · `에이징 필터` · `상태 필터` · `정렬`을 수량 바 우측으로 통합.
   * `[판매 목록]` (`AdminSalesArchive.jsx`): `검색` · `출고/픽업 필터` · `정렬` · `Excel Export`를 수량 바 우측으로 통합.
-* `justify-content: space-between` + `flex-wrap: wrap` + 반응형 폭(`isMobileView`) 적용으로 데스크톱 단일 행 정렬 및 좁은 화면·모바일 자연 줄바꿈을 모두 지원.
+* `justify-content: space-between` + `flex-wrap: wrap` + 반응형 폭(`isMobileView`) 적용으로 데스크톱 단일 행 정렬 및 좁은 화면·모바일 자연 줄바꿈을 모두 지원하며, 통합 테두리 박스 내 텍스트 크기를 **`0.78rem`**으로 통일 조정.
 
 ## [2026-12-04] 동일 B/L 선적 통합(SCAC 접두사 정규화·중복 자동 병합) 및 선적 트래킹 필터·업로드 피드백 개선
 

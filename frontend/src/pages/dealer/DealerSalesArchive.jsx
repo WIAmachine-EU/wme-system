@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, FileSpreadsheet, Download, Box, Package, ChevronRight, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 
 const CubeIcon = ({ size = 14 }) => (
   <svg
@@ -145,6 +146,7 @@ const getStatusColor = (status) => {
 
 export default function DealerSalesArchive({ isMobileView, dealerCompanyId, dealerCompanyName }) {
   const { t } = useTranslation();
+  const { cardRef, toolbarRef } = useStickyTableHeader(!isMobileView);
   const [orders, setOrders] = useState([]);
   const [portCodes, setPortCodes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -396,10 +398,11 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
         <h1 style={{ fontSize: '1.8rem', marginBottom: '4px' }}>{t('sidebar.dealer_menu.sales_archive', '메뉴3. 내 구매 내역')}</h1>
       </div>
 
-      <div className="glass-card no-hover-bg" style={{ padding: isMobileView ? '20px' : '28px', marginBottom: '32px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+      <div ref={cardRef} className="glass-card no-hover-bg" style={{ padding: isMobileView ? '20px' : '28px', marginBottom: '32px' }}>
+        <div ref={toolbarRef} className="sticky-freeze-toolbar">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
           <div>
-            <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
               {t('dealer_sales_archive.list_title', 'My Order List')} ({filteredOrders.length})
             </h2>
           </div>
@@ -461,8 +464,9 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
             </button>
           </div>
         </div>
+        </div>
 
-        <div className="data-table-container full-bleed">
+        <div className="data-table-container full-bleed sticky-freeze-table">
           {loading ? (
             <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</div>
           ) : isMobileView ? (

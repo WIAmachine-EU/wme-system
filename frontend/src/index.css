@@ -78,7 +78,7 @@ body {
   color: var(--text-primary);
   background-attachment: fixed;
   line-height: 1.6;
-  overflow-x: hidden;
+  overflow-x: clip;
   overflow-y: scroll;
   /* 스크롤바 유무에 따른 레이아웃 흔들림 방지 */
 }
@@ -613,6 +613,42 @@ input[type="date"]::-webkit-datetime-edit-year-field {
 .inventory-table td {
   padding: 6px 5px;
   overflow-wrap: break-word;
+}
+
+@media (min-width: 769px) and (max-width: 1200px) {
+  .inventory-table {
+    min-width: 0;
+  }
+}
+
+/* 리스트 페이지 엑셀식 틀 고정 (Sticky Freeze Pane: 금색 네비게이션 라인 아래 수량·검색 바 + 테이블 헤더 고정) */
+.sticky-freeze-toolbar {
+  margin-bottom: 20px;
+}
+
+@media (min-width: 769px) {
+  .sticky-freeze-toolbar {
+    position: sticky;
+    top: calc(var(--sticky-navbar-height, 74px) - 1px);
+    z-index: 40;
+    background: var(--bg-card);
+    margin: 0 -28px 0 -28px;
+    padding: 12px 28px 14px 28px;
+  }
+
+  .data-table-container.sticky-freeze-table {
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  .data-table-container.sticky-freeze-table .data-table thead th {
+    position: sticky;
+    top: calc(var(--sticky-navbar-height, 74px) + var(--sticky-toolbar-height, 0px) - 2px);
+    z-index: 30;
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border-color);
+    box-shadow: 0 3px 6px rgba(15, 23, 42, 0.06);
+  }
 }
 
 .detail-spec-cell {

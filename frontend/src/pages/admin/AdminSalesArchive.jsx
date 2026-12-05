@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Search, Download, Edit, Archive, X, Calendar, CheckCircle2, Clock, Check, FileText, DollarSign, Truck, RotateCcw, Package } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import CopyableField from '../../components/CopyableField';
+import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 
 export default function AdminSalesArchive({ isMobileView }) {
   const { t } = useTranslation();
+  const { cardRef, toolbarRef } = useStickyTableHeader(!isMobileView);
   const [orders, setOrders] = useState([]);
 
   // Master data for edit modal
@@ -373,9 +375,9 @@ export default function AdminSalesArchive({ isMobileView }) {
         </div>
       </div>
 
-      <div className="glass-card no-hover-bg" style={{ padding: '28px', marginBottom: '32px' }}>
+      <div ref={cardRef} className="glass-card no-hover-bg" style={{ padding: '28px', marginBottom: '32px' }}>
         {/* Top Title */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
             <h2 style={{ fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
               <Archive size={20} color="var(--accent-blue)" />
@@ -384,9 +386,10 @@ export default function AdminSalesArchive({ isMobileView }) {
           </div>
         </div>
 
-        {/* Status Stat Bar + Search/Filter/Export Controls */}
+        {/* Status Stat Bar + Search/Filter/Export Controls (틀 고정 대상) */}
+        <div ref={toolbarRef} className="sticky-freeze-toolbar">
         <div style={{
-          marginBottom: '20px', padding: isMobileView ? '14px 16px' : '12px 20px', backgroundColor: 'var(--bg-card)',
+          padding: isMobileView ? '14px 16px' : '12px 20px', backgroundColor: 'var(--bg-card)',
           border: '1px solid var(--border-color)', borderRadius: '12px',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap',
           boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
@@ -487,6 +490,7 @@ export default function AdminSalesArchive({ isMobileView }) {
               <Download size={14} /> Excel Export
             </button>
           </div>
+        </div>
         </div>
 
         {/* Table Content */}
@@ -589,7 +593,7 @@ export default function AdminSalesArchive({ isMobileView }) {
           </div>
         ) : (
           /* Desktop Table View */
-          <div className="data-table-container full-bleed">
+          <div className="data-table-container full-bleed sticky-freeze-table">
             <table className="data-table">
               <thead>
                 <tr>
