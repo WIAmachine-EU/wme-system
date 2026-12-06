@@ -4,7 +4,7 @@ import { LayoutDashboard, BarChart3, FileSpreadsheet, Tag, Package, Truck, Shiel
 import WiaLogo from './WiaLogo';
 import { SidebarColorIcon } from './SidebarColorIcons';
 
-export default function Sidebar({ activeTab, setActiveTab, currentRole, currentUserId, isMobileOpen, onClose, onProfileClick, onLogout }) {
+export default function Sidebar({ activeTab, setActiveTab, currentRole, currentUserId, isMobileOpen, onClose, onProfileClick, onLogout, onOpenLegal }) {
   const { t } = useTranslation();
   const touchStartX = useRef(null);
   const touchStartY = useRef(null);
@@ -302,8 +302,13 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
             }}>
               <a
                 href="/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
+                onClick={(e) => {
+                  if (onOpenLegal && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    if (onClose) onClose();
+                    onOpenLegal('/privacy');
+                  }
+                }}
                 style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontWeight: 600 }}
               >
                 Privacy Policy
@@ -311,8 +316,13 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
               <span style={{ margin: '0 6px', opacity: 0.5 }}>|</span>
               <a
                 href="/impressum"
-                target="_blank"
-                rel="noopener noreferrer"
+                onClick={(e) => {
+                  if (onOpenLegal && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    if (onClose) onClose();
+                    onOpenLegal('/impressum');
+                  }
+                }}
                 style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontWeight: 600 }}
               >
                 Imprint (Impressum)

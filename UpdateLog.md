@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-06] 주요 리스트 페이지 엑셀식 틀 고정(Sticky Freeze Pane) 적용 및 사이드바 메뉴 UI·컬러 아이콘 개편
+## [2026-12-06] 주요 리스트 페이지 엑셀식 틀 고정(Sticky Freeze Pane) 적용, 사이드바 메뉴 UI·컬러 아이콘 개편 및 하단 법적 고지 동일 페이지 전환 수정
 
 ### 1. 상단 네비게이션 금색 라인 하단 수량·검색 바 및 테이블 헤더 틀 고정 (`useStickyTableHeader.js`, `index.css`, 관리자·RSM 5개 페이지, 딜러 4개 페이지)
 * **동적 높이 동기화 훅 신설 (`frontend/src/hooks/useStickyTableHeader.js`)**:
@@ -24,6 +24,13 @@
   * 활성화(`.nav-item.active`) 시 텍스트 **`rgb(10, 28, 143)`** (`font-weight: 700`)을 유지하며, `.nav-item:not(.active)` 가드와 `.nav-item.active:hover { transform: none; }`으로 활성 페이지의 멀티컬러 SVG 아이콘 색상·위치가 호버로 변형되지 않도록 보호.
 * **활성 페이지 전용 멀티컬러 SVG 아이콘 12종 신설 (`SidebarColorIcons.jsx`, `Sidebar.jsx`)**:
   * 관리자·RSM·딜러 포털 전 메뉴에 대해 비활성 상태에서는 기존 흑백 선 아이콘을 유지하고, 활성화된 현재 페이지 메뉴는 **컬러 SVG 아이콘**으로 전환되도록 적용.
+
+### 4. 사이드바 하단 `Privacy Policy` · `Imprint (Impressum)` 동일 페이지(SPA) 전환 수정 (`Sidebar.jsx`, `App.jsx`)
+* **새 창(`target="_blank"`) 중복 오픈 해소 (`frontend/src/components/Sidebar.jsx`)**:
+  * `Sidebar` 컴포넌트가 `App.jsx`로부터 전달받는 `onOpenLegal` 콜백을 정상 수신하도록 수정하고, `Privacy Policy` 및 `Imprint (Impressum)` 링크의 `target="_blank"`·`rel="noopener noreferrer"`를 제거.
+  * 로그인 화면(`Login.jsx`)과 동일하게 클릭 시 `onOpenLegal('/privacy')` / `onOpenLegal('/impressum')`으로 현재 탭 내에서 즉시 정책 페이지로 이동(모바일 드로어 자동 닫힘 포함)하며, **Back to WMEINS** 또는 브라우저 뒤로가기 시 로그인 세션과 기존 활성 메뉴 탭을 유지한 채 복귀하도록 정비.
+* **동일 경로 중복 히스토리 방지 (`frontend/src/App.jsx`)**:
+  * `navigateLegal` 및 `closeLegalPage`에서 현재 경로와 동일할 때 불필요한 `window.history.pushState`가 중복 적재되지 않도록 가드 추가.
 
 ## [2026-12-05] `[선적 트래킹]` 도착 완료 선적 제외 처리, `"해상 운송 지연율"` 오늘 날짜 표기, `[WIA 창고]` 버튼 호버, 영문 상단 타이틀 복구 및 검색·수량 바 통합 UI 개편
 

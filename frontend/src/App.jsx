@@ -213,13 +213,17 @@ export default function App() {
   const navigateLegal = (path) => {
     const target = resolvePublicLegalRoute(path);
     if (!target) return;
-    window.history.pushState({}, '', target);
+    if (window.location.pathname !== target) {
+      window.history.pushState({}, '', target);
+    }
     setLegalRoute(target);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const closeLegalPage = () => {
-    window.history.pushState({}, '', '/');
+    if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
     setLegalRoute(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
