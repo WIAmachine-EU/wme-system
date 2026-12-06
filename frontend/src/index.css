@@ -646,8 +646,9 @@ input[type="date"]::-webkit-datetime-edit-year-field {
     top: calc(var(--sticky-navbar-height, 74px) + var(--sticky-toolbar-height, 0px) - 2px);
     z-index: 30;
     background: var(--bg-secondary);
-    border-top: 1px solid var(--border-color);
-    box-shadow: 0 3px 6px rgba(15, 23, 42, 0.06);
+    border-left: none;
+    border-right: none;
+    box-shadow: none;
   }
 }
 
