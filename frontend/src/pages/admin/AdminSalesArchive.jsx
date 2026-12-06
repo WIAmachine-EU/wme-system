@@ -3,6 +3,7 @@ import { Search, Download, Edit, Archive, X, Calendar, CheckCircle2, Clock, Chec
 import { useTranslation } from 'react-i18next';
 import CopyableField from '../../components/CopyableField';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
+import { matchMasterCode, matchStandardPort } from '../../utils/masterCodeMatcher';
 
 export default function AdminSalesArchive({ isMobileView }) {
   const { t } = useTranslation();
@@ -278,10 +279,14 @@ export default function AdminSalesArchive({ isMobileView }) {
   // Edit Modal Handlers
   const openEditModal = (order) => {
     setEditingOrder(order);
+    const matchedNc = matchMasterCode(order.nc, ncCodes, 'nc_code');
+    const matchedPort = matchStandardPort(order.destination_port, portCodes);
+    const matchedIncoterm = matchMasterCode(order.incoterms, incotermCodes, 'incoterm_code');
+
     setEditForm({
       product_model_id: order.product_model_id || '',
       reference_no: order.reference_no || '',
-      nc: order.nc || '',
+      nc: matchedNc,
       dealer_company_id: order.dealer_company_id || '',
       serial_number: order.serial_number || '',
       so_no: order.so_no || '',
@@ -290,9 +295,9 @@ export default function AdminSalesArchive({ isMobileView }) {
       price: order.price || '',
       sales_month: order.sales_month || '',
       pickup_date: order.pickup_date ? order.pickup_date.slice(0, 10) : '',
-      destination_port: order.destination_port || '',
+      destination_port: matchedPort,
       detail_spec: order.detail_spec || '',
-      incoterms: order.incoterms || '',
+      incoterms: matchedIncoterm,
       vessel: order.vessel || '',
       remark: order.remark || ''
     });
@@ -1007,6 +1012,9 @@ export default function AdminSalesArchive({ isMobileView }) {
                         }}
                       >
                         <option value="">{t('menu4.edit_modal.select_nc', '-- NC 선택 --')}</option>
+                        {editForm.nc && !ncCodes.some(nc => nc.nc_code === editForm.nc) && (
+                          <option value={editForm.nc}>{editForm.nc}</option>
+                        )}
                         {ncCodes.map(nc => (
                           <option key={nc.nc_code} value={nc.nc_code}>{nc.nc_code}</option>
                         ))}
@@ -1285,6 +1293,9 @@ export default function AdminSalesArchive({ isMobileView }) {
                         }}
                       >
                         <option value="">{t('menu4.edit_modal.select_port', '-- 항구 선택 --')}</option>
+                        {editForm.destination_port && !portCodes.some(port => port.port_code === editForm.destination_port) && (
+                          <option value={editForm.destination_port}>{editForm.destination_port}</option>
+                        )}
                         {portCodes.map(port => (
                           <option key={port.port_code} value={port.port_code}>{port.port_code}</option>
                         ))}
@@ -1313,6 +1324,9 @@ export default function AdminSalesArchive({ isMobileView }) {
                         }}
                       >
                         <option value="">{t('menu4.edit_modal.select_incoterms', '-- Incoterms 선택 --')}</option>
+                        {editForm.incoterms && !incotermCodes.some(term => term.incoterm_code === editForm.incoterms) && (
+                          <option value={editForm.incoterms}>{editForm.incoterms}</option>
+                        )}
                         {incotermCodes.map(term => (
                           <option key={term.incoterm_code} value={term.incoterm_code}>{term.incoterm_code}</option>
                         ))}

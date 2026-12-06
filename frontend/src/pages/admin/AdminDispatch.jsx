@@ -3,6 +3,7 @@ import { Search, Package, CheckCircle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import CopyableField from '../../components/CopyableField';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
+import { matchMasterCode, matchStandardPort, matchWarehouseOption } from '../../utils/masterCodeMatcher';
 
 const CubeIcon = ({ size = 14 }) => (
   <svg
@@ -137,20 +138,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
   const isAdmin = currentRole === 'SCM_ADMIN';
 
   const getStandardPort = (rawPort) => {
-    if (!rawPort) return '';
-    const trimmed = String(rawPort).trim();
-    const p = trimmed.toLowerCase();
-    if (Array.isArray(portCodes) && portCodes.length > 0) {
-      const exactMatch = portCodes.find(item => String(item.port_code || '').toLowerCase() === p);
-      if (exactMatch) return exactMatch.port_code;
-      const startsMatch = portCodes.find(item => String(item.port_code || '').toLowerCase().startsWith(p));
-      if (startsMatch) return startsMatch.port_code;
-    }
-    if (p.includes('hamburg') || p.includes('ham')) return 'Hamburg';
-    if (p.includes('rotterdam') || p.includes('rot')) return 'Rotterdam';
-    if (p.includes('istanbul') || p.includes('ist')) return 'Istanbul';
-    if (p.includes('antwerp') || p.includes('ant')) return 'Antwerp';
-    return trimmed;
+    return matchStandardPort(rawPort, portCodes);
   };
 
   const formatRentalPeriod = (startDate, endDate) => {
@@ -323,14 +311,12 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
 
   const handleEditClick = (order) => {
     setEditingOrder(order);
-    const initialWarehouse = order.warehouse || order.vessel || '';
+    const initialWarehouse = matchWarehouseOption(order.warehouse || order.vessel || '');
     const initialEtd = formatDateForInput(order.etd || order.shipment?.etd);
     const initialEta = formatDateForInput(order.eta || order.shipment?.eta);
-    const rawNc = String(order.nc || '').trim();
-    const matchedNc = ncCodes.find(item => String(item.nc_code || '').toLowerCase() === rawNc.toLowerCase())?.nc_code || rawNc;
-    const rawIncoterm = String(order.incoterms || '').trim();
-    const matchedIncoterm = incotermCodes.find(item => String(item.incoterm_code || '').toLowerCase() === rawIncoterm.toLowerCase())?.incoterm_code || rawIncoterm;
-    const matchedPort = order.destination_port ? getStandardPort(order.destination_port) : '';
+    const matchedNc = matchMasterCode(order.nc, ncCodes, 'nc_code');
+    const matchedIncoterm = matchMasterCode(order.incoterms, incotermCodes, 'incoterm_code');
+    const matchedPort = matchStandardPort(order.destination_port, portCodes);
 
     setEditForm({
       product_model_id: order.product_model_id || '',
@@ -1155,6 +1141,9 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                       style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
                     >
                       <option value="">{t('menu1.edit_modal.warehouse_placeholder', '창고 선택')}</option>
+                      {editForm.warehouse && !['Hamburg', 'Istanbul', 'Rotterdam'].includes(editForm.warehouse) && (
+                        <option value={editForm.warehouse}>{editForm.warehouse}</option>
+                      )}
                       <option value="Hamburg">Hamburg (Germany)</option>
                       <option value="Istanbul">Istanbul (Turkey)</option>
                       <option value="Rotterdam">Rotterdam (Netherlands)</option>

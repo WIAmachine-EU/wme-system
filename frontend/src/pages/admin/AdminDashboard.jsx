@@ -5,6 +5,7 @@ import DealerVesselTrackingModal from '../../components/DealerVesselTrackingModa
 import BulkInStockModal from '../../components/BulkInStockModal';
 import CopyableField from '../../components/CopyableField';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
+import { matchMasterCode, matchStandardPort } from '../../utils/masterCodeMatcher';
 import { useTranslation } from 'react-i18next';
 
 const renderTrafficLight = (reqDateStr) => {
@@ -142,36 +143,28 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
   }, []);
 
   const getStandardPort = (rawPort) => {
-    if (!rawPort) return '-';
-    if (!portCodes || portCodes.length === 0) return rawPort;
-    const lowerRaw = rawPort.toLowerCase().trim();
-    
-    // 1. Exact match
-    const exactMatch = portCodes.find(p => p.port_code.toLowerCase() === lowerRaw);
-    if (exactMatch) return exactMatch.port_code;
-    
-    // 2. Starts with match (e.g. "ham" -> "Hamburg")
-    const startsMatch = portCodes.find(p => p.port_code.toLowerCase().startsWith(lowerRaw));
-    if (startsMatch) return startsMatch.port_code;
-
-    return rawPort;
+    return matchStandardPort(rawPort, portCodes) || '-';
   };
 
   const handleEditClick = (order) => {
     setEditingOrder(order);
+    const matchedNc = matchMasterCode(order.nc, ncCodes, 'nc_code');
+    const matchedIncoterm = matchMasterCode(order.incoterms, incotermCodes, 'incoterm_code');
+    const matchedPort = matchStandardPort(order.destination_port, portCodes);
+
     setEditForm({
       product_model_id: order.product_model_id || '',
       reference_no: order.reference_no || '',
-      nc: order.nc || '',
+      nc: matchedNc,
       dealer_company_id: order.dealer_company_id || '',
       dealer_order_no: order.dealer_order_no || '',
       dealer_order_date: order.dealer_order_date ? order.dealer_order_date.substring(0, 10) : '',
       serial_number: order.serial_number || '',
       so_no: order.so_no || '',
       price: order.price || '',
-      destination_port: order.destination_port || '',
+      destination_port: matchedPort,
       detail_spec: order.detail_spec || '',
-      incoterms: order.incoterms || '',
+      incoterms: matchedIncoterm,
       delivery_request_date: order.delivery_request_date || '',
       remark: order.remark || ''
     });
@@ -974,6 +967,9 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                     style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
                   >
                     <option value="">-- NC 선택 --</option>
+                    {editForm.nc && !ncCodes.some(nc => nc.nc_code === editForm.nc) && (
+                      <option value={editForm.nc}>{editForm.nc}</option>
+                    )}
                     {ncCodes.map(nc => (
                       <option key={nc.nc_code} value={nc.nc_code}>{nc.nc_code}</option>
                     ))}
@@ -1040,6 +1036,9 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                     style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
                   >
                     <option value="">-- Incoterms 선택 --</option>
+                    {editForm.incoterms && !incotermCodes.some(term => term.incoterm_code === editForm.incoterms) && (
+                      <option value={editForm.incoterms}>{editForm.incoterms}</option>
+                    )}
                     {incotermCodes.map(term => (
                       <option key={term.incoterm_code} value={term.incoterm_code}>{term.incoterm_code}</option>
                     ))}
@@ -1053,6 +1052,9 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                     style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
                   >
                     <option value="">-- 항구 선택 --</option>
+                    {editForm.destination_port && !portCodes.some(port => port.port_code === editForm.destination_port) && (
+                      <option value={editForm.destination_port}>{editForm.destination_port}</option>
+                    )}
                     {portCodes.map(port => (
                       <option key={port.port_code} value={port.port_code}>{port.port_code}</option>
                     ))}

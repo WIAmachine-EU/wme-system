@@ -1,5 +1,17 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-07] 장비 정보 수정 팝업 `NC` · `Port` · `Incoterms` 마스터 코드 매칭 및 미등록 값 보존 수정
+
+### 1. 공용 마스터 코드·항구 정규화 유틸리티 신설 (`frontend/src/utils/masterCodeMatcher.js`)
+* **대소문자·약어·미등록 값 불일치 해소 (`matchMasterCode`, `matchStandardPort`, `matchWarehouseOption`)**:
+  * P/O에 저장된 `NC`(예: `F0FP`, `F0IP`), `Port`(예: `HAMBURG`, `ham`, `DEHAM`, `Hamburg, Germany`), `Incoterms` 값이 마스터 코드(`nc_codes`, `port_codes`, `incoterm_codes`)의 표기·대소문자와 다르거나 마스터에 미등록된 경우에도 정보 수정 팝업 `<select>`가 공란(`-- NC 선택 --` / `-- 항구 선택 --`)으로 비어 보이지 않도록 표준화 및 원본 값 보존 폴백 적용.
+
+### 2. 전체 장비 정보 수정 팝업 `NC` · `Port` · `Incoterms` · `위치` 표기 동기화 (`AdminDashboard.jsx`, `AdminSalesArchive.jsx`, `AdminDispatch.jsx`)
+* **`[주문 / 배송현황]` (`AdminDashboard.jsx`) & `[판매 목록]` (`AdminSalesArchive.jsx`)**:
+  * 수정 팝업 열기 시 리스트와 동일한 `matchStandardPort` / `matchMasterCode` 규칙으로 초기값을 매칭하고, `NC`·`Port`·`Incoterms` `<select>`에 마스터 미등록 원본 값 폴백 `<option>`을 추가해 P/O 기준 정보가 동일하게 표시되도록 수정.
+* **`[WIA 창고]` (`AdminDispatch.jsx`)**:
+  * 기존 개별 정규화 로직을 공용 `masterCodeMatcher.js`로 통합하고, 창고 위치(`warehouse`) `<select>`에도 미등록 값 폴백 `<option>` 보강.
+
 ## [2026-12-06] 주요 리스트 페이지 엑셀식 틀 고정(Sticky Freeze Pane) 적용, 사이드바 메뉴 UI·하단 법적 고지 동일 페이지 전환 수정 및 `[WIA 창고]` 딜러 컬럼 추가
 
 ### 1. 상단 네비게이션 금색 라인 하단 수량·검색 바 및 테이블 헤더 틀 고정 (`useStickyTableHeader.js`, `index.css`, 관리자·RSM 5개 페이지, 딜러 4개 페이지)
