@@ -213,10 +213,10 @@ h6 {
   gap: 14px;
   padding: 8px 16px;
   border-radius: 12px;
-  color: var(--text-secondary);
+  color: #6E7073;
   text-decoration: none;
   font-weight: 500;
-  transition: color 0.2s ease;
+  transition: color 0.18s ease, transform 0.18s ease;
   cursor: pointer;
   background: transparent;
   border: none;
@@ -225,10 +225,32 @@ h6 {
   font-size: 0.95rem;
 }
 
-.nav-item:hover {
+.nav-item svg {
+  flex-shrink: 0;
+  transition: color 0.18s ease, stroke 0.18s ease, stroke-width 0.18s ease, transform 0.18s ease;
+}
+
+.nav-item:not(.active) svg {
+  stroke-width: 1.85;
+}
+
+.nav-item:hover,
+.nav-item:hover span {
   color: rgb(10, 28, 143);
+}
+
+.nav-item:hover {
+  font-weight: 700;
   background: transparent;
   border-left: none;
+  transform: translateX(3px);
+}
+
+.nav-item:not(.active):hover svg {
+  color: rgb(10, 28, 143);
+  stroke: rgb(10, 28, 143);
+  stroke-width: 2.35;
+  transform: scale(1.08);
 }
 
 .nav-item.active {
@@ -236,6 +258,10 @@ h6 {
   font-weight: 700;
   background: transparent;
   border-left: none;
+}
+
+.nav-item.active:hover {
+  transform: none;
 }
 
 /* Top Navbar */

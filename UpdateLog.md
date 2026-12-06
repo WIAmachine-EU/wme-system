@@ -17,9 +17,11 @@
 * 고정 헤더 각 `<th>` 셀에 개별 적용되어 항목 사이 세로 구분선처럼 보이던 `box-shadow` 및 `border-top`을 제거(`box-shadow: none; border-left: none; border-right: none;`)해 기존처럼 깔끔하게 하나로 이어진 리스트 항목 바 디자인을 유지.
 
 ### 3. 사이드바 메뉴 마우스오버·활성화 UI 개편 및 멀티컬러 활성 아이콘 적용 (`SidebarColorIcons.jsx`, `Sidebar.jsx`, `index.css`)
-* **마우스오버·활성화 스타일 단순화 (`index.css`)**:
+* **마우스오버·활성화 스타일 단순화 및 시인성 강화 (`index.css`)**:
   * 기존 회색 배경(`var(--bg-secondary)`)과 아이콘 왼쪽 `(` 괄호 형태 테두리(`border-left: 3px solid ...`)를 제거하고 투명 배경 유지.
-  * 마우스 오버(`.nav-item:hover`) 시 아이콘·텍스트 모두 **`rgb(10, 28, 143)`** 색상으로 전환, 활성화(`.nav-item.active`) 시 텍스트 **`rgb(10, 28, 143)`** (`font-weight: 700`) 적용.
+  * 비활성 기본 색상(`#434243`)과 호버 색상(`rgb(10, 28, 143)`) 간 명도 차이가 작아 호버 효과가 체감되지 않던 문제를 해결하기 위해 비활성 기본 색상을 중성 회색(**`#6E7073`**, 아이콘 선 굵기 `1.85`)으로 조정.
+  * 마우스 오버(`.nav-item:hover`) 시 텍스트·아이콘 모두 **`rgb(10, 28, 143)`** 색상으로 전환하고, 텍스트 **`font-weight: 700`**·우측 슬라이드(`translateX(3px)`) 및 비활성 아이콘 선 굵기 강조(`stroke-width: 2.35`, `scale(1.08)`)를 적용해 배경 없이도 즉각적인 호버 피드백 제공.
+  * 활성화(`.nav-item.active`) 시 텍스트 **`rgb(10, 28, 143)`** (`font-weight: 700`)을 유지하며, `.nav-item:not(.active)` 가드와 `.nav-item.active:hover { transform: none; }`으로 활성 페이지의 멀티컬러 SVG 아이콘 색상·위치가 호버로 변형되지 않도록 보호.
 * **활성 페이지 전용 멀티컬러 SVG 아이콘 12종 신설 (`SidebarColorIcons.jsx`, `Sidebar.jsx`)**:
   * 관리자·RSM·딜러 포털 전 메뉴에 대해 비활성 상태에서는 기존 흑백 선 아이콘을 유지하고, 활성화된 현재 페이지 메뉴는 **컬러 SVG 아이콘**으로 전환되도록 적용.
 
