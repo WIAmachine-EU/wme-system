@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-06] 주요 리스트 페이지 엑셀식 틀 고정(Sticky Freeze Pane) 적용, 사이드바 메뉴 UI·컬러 아이콘 개편 및 하단 법적 고지 동일 페이지 전환 수정
+## [2026-12-06] 주요 리스트 페이지 엑셀식 틀 고정(Sticky Freeze Pane) 적용, 사이드바 메뉴 UI·하단 법적 고지 동일 페이지 전환 수정 및 `[WIA 창고]` 딜러 컬럼 추가
 
 ### 1. 상단 네비게이션 금색 라인 하단 수량·검색 바 및 테이블 헤더 틀 고정 (`useStickyTableHeader.js`, `index.css`, 관리자·RSM 5개 페이지, 딜러 4개 페이지)
 * **동적 높이 동기화 훅 신설 (`frontend/src/hooks/useStickyTableHeader.js`)**:
@@ -31,6 +31,13 @@
   * 로그인 화면(`Login.jsx`)과 동일하게 클릭 시 `onOpenLegal('/privacy')` / `onOpenLegal('/impressum')`으로 현재 탭 내에서 즉시 정책 페이지로 이동(모바일 드로어 자동 닫힘 포함)하며, **Back to WMEINS** 또는 브라우저 뒤로가기 시 로그인 세션과 기존 활성 메뉴 탭을 유지한 채 복귀하도록 정비.
 * **동일 경로 중복 히스토리 방지 (`frontend/src/App.jsx`)**:
   * `navigateLegal` 및 `closeLegalPage`에서 현재 경로와 동일할 때 불필요한 `window.history.pushState`가 중복 적재되지 않도록 가드 추가.
+
+### 5. `[WIA 창고]` 입고된 장비 목록 테이블 `딜러` 항목 추가 및 검색·정렬 연동 (`AdminDispatch.jsx`, `ko/en translation.json`)
+* **리스트 컬럼 구성 확장 및 순서 재정렬 (`frontend/src/pages/admin/AdminDispatch.jsx`)**:
+  * `P/O`와 `상태` 사이에 **`딜러`** 항목(`order.dealer_company?.name || order.dealer?.name || '-'`)을 신설하고 컬럼 폭 및 `colSpan`(`10` → `11`)을 일괄 조정(`* - 모델 - NC - S/N - P/O - 딜러 - 상태 - 위치 - 에이징 - 화물정보 - 진행`).
+  * 모바일 카드 뷰(`mobile-order-meta`)에도 해당 P/O 주문 딜러 정보를 함께 표기하도록 반영.
+* **검색·정렬 및 다국어 키 확장 (`AdminDispatch.jsx`, `ko/en translation.json`)**:
+  * 상단 검색창 필터 대상에 딜러명을 추가하고, 헤더 클릭 정렬 및 우측 정렬 드롭다운(`딜러 ▲` / `딜러 ▼`, `Dealer ▲` / `Dealer ▼`)과 한/영 번역 키(`dispatch.header_dealer`, `sort_dealer_asc`, `sort_dealer_desc`)를 추가.
 
 ## [2026-12-05] `[선적 트래킹]` 도착 완료 선적 제외 처리, `"해상 운송 지연율"` 오늘 날짜 표기, `[WIA 창고]` 버튼 호버, 영문 상단 타이틀 복구 및 검색·수량 바 통합 UI 개편
 

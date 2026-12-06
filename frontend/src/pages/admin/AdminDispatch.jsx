@@ -422,8 +422,9 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
     const mn = o.product_model && o.product_model.model_name ? o.product_model.model_name.toLowerCase() : '';
     const po = o.reference_no ? o.reference_no.toLowerCase() : '';
     const nc = o.nc ? o.nc.toLowerCase() : '';
+    const dealerName = (o.dealer_company?.name || o.dealer?.name || '').toLowerCase();
     const wh = (o.warehouse || o.vessel || '').toLowerCase();
-    const matchesSearch = sn.includes(s) || mn.includes(s) || po.includes(s) || nc.includes(s) || wh.includes(s);
+    const matchesSearch = sn.includes(s) || mn.includes(s) || po.includes(s) || nc.includes(s) || dealerName.includes(s) || wh.includes(s);
     if (!matchesSearch) return false;
 
     if (agingFilter === 'LONG_DEAD') {
@@ -472,6 +473,10 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
       case 'po':
         valA = a.reference_no || '';
         valB = b.reference_no || '';
+        break;
+      case 'dealer':
+        valA = a.dealer_company?.name || a.dealer?.name || '';
+        valB = b.dealer_company?.name || b.dealer?.name || '';
         break;
       case 'stock_type':
       case 'status':
@@ -665,6 +670,8 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
               <option value="sn_desc">{t('dispatch.sort_sn_desc', 'S/N ▼')}</option>
               <option value="po_asc">{t('dispatch.sort_po_asc', 'P/O ▲')}</option>
               <option value="po_desc">{t('dispatch.sort_po_desc', 'P/O ▼')}</option>
+              <option value="dealer_asc">{t('dispatch.sort_dealer_asc', '딜러 ▲')}</option>
+              <option value="dealer_desc">{t('dispatch.sort_dealer_desc', '딜러 ▼')}</option>
               <option value="stock_type_asc">{t('dispatch.sort_status_asc', '상태 ▲')}</option>
               <option value="stock_type_desc">{t('dispatch.sort_status_desc', '상태 ▼')}</option>
               <option value="warehouse_asc">{t('dispatch.sort_location_asc', '위치 ▲ (오름차순)')}</option>
@@ -698,9 +705,10 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                         {order.reference_no || '-'}
                       </div>
                     </div>
-                    <div className="mobile-order-meta">
+                    <div className="mobile-order-meta" style={{ flexWrap: 'wrap', gap: '6px 12px' }}>
                       <span>{t('dispatch.header_nc', 'NC')}: <strong style={{ color: 'var(--text-primary)' }}>{order.nc || '-'}</strong></span>
                       <span>{t('dispatch.header_sn', 'S/N')}: <strong style={{ color: 'var(--text-primary)' }}>{order.serial_number || '-'}</strong></span>
+                      <span>{t('dispatch.header_dealer', '딜러')}: <strong style={{ color: 'var(--text-primary)' }}>{order.dealer_company?.name || order.dealer?.name || '-'}</strong></span>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                         {t('dispatch.header_status', '상태')}: 
                         <span style={{
@@ -814,28 +822,29 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
               <thead>
                 <tr>
                   <th 
-                    style={{ width: '4%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
+                    style={{ width: '3%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
                     onClick={() => setSortConfig({ key: null, direction: 'asc' })}
                     title={t('dispatch.sort_reset', '기본 순서로 리셋')}
                   >
                     {t('dispatch.header_no', '*')}
                   </th>
-                  {renderSortHeader('model', t('dispatch.header_model', '모델'), '12%', 'center')}
-                  {renderSortHeader('nc', t('dispatch.header_nc', 'NC'), '8%', 'center')}
-                  {renderSortHeader('sn', t('dispatch.header_sn', 'S/N'), '11%')}
-                  {renderSortHeader('po', t('dispatch.header_po', 'P/O'), '10%')}
+                  {renderSortHeader('model', t('dispatch.header_model', '모델'), '11%', 'center')}
+                  {renderSortHeader('nc', t('dispatch.header_nc', 'NC'), '7%', 'center')}
+                  {renderSortHeader('sn', t('dispatch.header_sn', 'S/N'), '10%')}
+                  {renderSortHeader('po', t('dispatch.header_po', 'P/O'), '9%')}
+                  {renderSortHeader('dealer', t('dispatch.header_dealer', '딜러'), '11%')}
                   {renderSortHeader('stock_type', t('dispatch.header_status', '상태'), '9%')}
                   {renderSortHeader('warehouse', t('dispatch.header_location', '위치'), '9%')}
-                  {renderSortHeader('aging', t('dispatch.header_aging', '에이징'), '11%')}
+                  {renderSortHeader('aging', t('dispatch.header_aging', '에이징'), '8%')}
                   <th style={{ width: '7%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_dimension', '화물정보')}</th>
-                  <th style={{ width: '19%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_progress', '진행')}</th>
+                  <th style={{ width: '16%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_progress', '진행')}</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={10} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</td></tr>
+                  <tr><td colSpan={11} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</td></tr>
                 ) : sortedOrders.length === 0 ? (
-                  <tr><td colSpan={10} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('dispatch.no_data', '조건에 맞는 입고 장비가 없습니다.')}</td></tr>
+                  <tr><td colSpan={11} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('dispatch.no_data', '조건에 맞는 입고 장비가 없습니다.')}</td></tr>
                 ) : (
                   sortedOrders.map((order, index) => {
                     const aging = getAgingStatus(order.etd);
@@ -874,7 +883,11 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
                             <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '11px' }}>{order.reference_no || '-'}</div>
                           </td>
-                          {/* 6. 상태 */}
+                          {/* 6. 딜러 */}
+                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
+                            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>{order.dealer_company?.name || order.dealer?.name || '-'}</div>
+                          </td>
+                          {/* 7. 상태 */}
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
                             <span style={{
                               display: 'inline-flex',
@@ -895,11 +908,11 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               {stockBadge.label}
                             </span>
                           </td>
-                          {/* 7. 위치 */}
+                          {/* 8. 위치 */}
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
                             <div style={{ fontSize: '12px', fontWeight: 600 }}>{order.warehouse || order.vessel || '-'}</div>
                           </td>
-                          {/* 8. 에이징 */}
+                          {/* 9. 에이징 */}
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
                             <span
                               title={aging.statusText}
@@ -912,7 +925,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               {aging.days}{t('dispatch.days_suffix', '일')}
                             </span>
                           </td>
-                          {/* 9. 화물 */}
+                          {/* 10. 화물정보 */}
                           <td onClick={e => e.stopPropagation()} style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
                             <button
                               onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
@@ -934,7 +947,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               <CubeIcon size={13} /> {t('dispatch.btn_dimension', 'cm / kg')}
                             </button>
                           </td>
-                          {/* 10. 진행 */}
+                          {/* 11. 진행 */}
                           <td onClick={e => e.stopPropagation()} style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' }}>
                               <button
@@ -958,7 +971,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                         </tr>
                         {expandedRows.has(order.id) && (
                           <tr>
-                            <td colSpan={10} style={{ backgroundColor: 'var(--bg-card)', paddingTop: '14px', borderTop: '1px dashed var(--border-color)', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
+                            <td colSpan={11} style={{ backgroundColor: 'var(--bg-card)', paddingTop: '14px', borderTop: '1px dashed var(--border-color)', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px', paddingLeft: '16px', paddingRight: '16px' }}>
                                 {/* [왼쪽] */}
                                 <div style={{
