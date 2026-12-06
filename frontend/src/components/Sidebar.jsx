@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
 import { LayoutDashboard, BarChart3, FileSpreadsheet, Tag, Package, Truck, ShieldAlert, X, FolderOpen, RefreshCw, User, LogOut, UploadCloud, Ship, Sparkles } from 'lucide-react';
 import WiaLogo from './WiaLogo';
+import { SidebarColorIcon } from './SidebarColorIcons';
 
 export default function Sidebar({ activeTab, setActiveTab, currentRole, currentUserId, isMobileOpen, onClose, onProfileClick, onLogout }) {
   const { t } = useTranslation();
@@ -40,62 +41,74 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
     {
       id: 'admin-dashboard',
       label: t('sidebar.admin_menu.dashboard'),
-      icon: <LayoutDashboard size={20} />
+      icon: <LayoutDashboard size={20} />,
+      activeIcon: <SidebarColorIcon type="dashboard" size={20} />
     },
     {
       id: 'admin-tracking',
       label: t('sidebar.admin_menu.tracking', '선적 트래킹'),
-      icon: <Ship size={20} />
+      icon: <Ship size={20} />,
+      activeIcon: <SidebarColorIcon type="tracking" size={20} />
     },
     {
       id: 'admin-inventory',
       label: t('sidebar.admin_menu.inventory'),
-      icon: <Package size={20} />
+      icon: <Package size={20} />,
+      activeIcon: <SidebarColorIcon type="inventory" size={20} />
     },
     {
       id: 'admin-promotion',
       label: t('sidebar.admin_menu.promotion'),
-      icon: <Tag size={20} />
+      icon: <Tag size={20} />,
+      activeIcon: <SidebarColorIcon type="promotion" size={20} />
     },
     {
       id: 'admin-dispatch',
       label: t('sidebar.admin_menu.dispatch'),
-      icon: <Truck size={20} />
+      icon: <Truck size={20} />,
+      activeIcon: <SidebarColorIcon type="dispatch" size={20} />
     },
     {
       id: 'admin-sales-archive',
       label: t('sidebar.admin_menu.sales_archive'),
-      icon: <FileSpreadsheet size={20} />
+      icon: <FileSpreadsheet size={20} />,
+      activeIcon: <SidebarColorIcon type="sales-archive" size={20} />
     },
     {
       id: 'analytics',
       label: t('sidebar.admin_menu.analytics'),
-      icon: <BarChart3 size={20} />
+      icon: <BarChart3 size={20} />,
+      activeIcon: <SidebarColorIcon type="analytics" size={20} />
     },
     {
       id: 'management',
       label: t('sidebar.admin_menu.management'),
-      icon: <FileSpreadsheet size={20} />
+      icon: <FileSpreadsheet size={20} />,
+      activeIcon: <SidebarColorIcon type="management" size={20} />
     },
     {
       id: 'admin-erp-sync',
       label: t('sidebar.admin_menu.erp_sync', 'AI 엑셀 동기화'),
-      icon: <Sparkles size={20} />
+      icon: <Sparkles size={20} />,
+      activeIcon: <SidebarColorIcon type="erp-sync" size={20} />
     },
     {
       id: 'admin-shipment-upload',
       label: t('sidebar.admin_menu.shipment_upload'),
-      icon: <UploadCloud size={20} />
+      icon: <UploadCloud size={20} />,
+      activeIcon: <SidebarColorIcon type="shipment-upload" size={20} />
     },
     {
       id: 'admin-library',
       label: t('sidebar.admin_menu.library'),
-      icon: <FolderOpen size={20} />
+      icon: <FolderOpen size={20} />,
+      activeIcon: <SidebarColorIcon type="library" size={20} />
     },
     {
       id: 'admin-users',
       label: t('sidebar.admin_menu.users'),
-      icon: <ShieldAlert size={20} />
+      icon: <ShieldAlert size={20} />,
+      activeIcon: <SidebarColorIcon type="users" size={20} />
     }
   ];
 
@@ -104,32 +117,38 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
     {
       id: 'dealer-dashboard',
       label: t('sidebar.dealer_menu.dashboard'),
-      icon: <LayoutDashboard size={20} />
+      icon: <LayoutDashboard size={20} />,
+      activeIcon: <SidebarColorIcon type="dashboard" size={20} />
     },
     {
       id: 'dealer-orders',
       label: t('sidebar.dealer_menu.orders'),
-      icon: <Truck size={20} />
+      icon: <Truck size={20} />,
+      activeIcon: <SidebarColorIcon type="dispatch" size={20} />
     },
     {
       id: 'dealer-sales-archive',
       label: t('sidebar.dealer_menu.sales_archive'),
-      icon: <FileSpreadsheet size={20} />
+      icon: <FileSpreadsheet size={20} />,
+      activeIcon: <SidebarColorIcon type="sales-archive" size={20} />
     },
     {
       id: 'dealer-inventory',
       label: t('sidebar.dealer_menu.inventory'),
-      icon: <Package size={20} />
+      icon: <Package size={20} />,
+      activeIcon: <SidebarColorIcon type="inventory" size={20} />
     },
     {
       id: 'dealer-promotion',
       label: t('sidebar.dealer_menu.promotion'),
-      icon: <Tag size={20} />
+      icon: <Tag size={20} />,
+      activeIcon: <SidebarColorIcon type="promotion" size={20} />
     },
     {
       id: 'dealer-library',
       label: t('sidebar.dealer_menu.library'),
-      icon: <FolderOpen size={20} />
+      icon: <FolderOpen size={20} />,
+      activeIcon: <SidebarColorIcon type="library" size={20} />
     }
   ];
 
@@ -138,37 +157,44 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
     {
       id: 'admin-dashboard',
       label: t('sidebar.rsm_menu.admin_dashboard'),
-      icon: <LayoutDashboard size={20} />
+      icon: <LayoutDashboard size={20} />,
+      activeIcon: <SidebarColorIcon type="dashboard" size={20} />
     },
     {
       id: 'admin-inventory',
       label: t('sidebar.rsm_menu.inventory'),
-      icon: <Package size={20} />
+      icon: <Package size={20} />,
+      activeIcon: <SidebarColorIcon type="inventory" size={20} />
     },
     {
       id: 'admin-promotion',
       label: t('sidebar.rsm_menu.promotion'),
-      icon: <Tag size={20} />
+      icon: <Tag size={20} />,
+      activeIcon: <SidebarColorIcon type="promotion" size={20} />
     },
     {
       id: 'admin-dispatch',
       label: t('sidebar.rsm_menu.dispatch', 'WIA 창고'),
-      icon: <Truck size={20} />
+      icon: <Truck size={20} />,
+      activeIcon: <SidebarColorIcon type="dispatch" size={20} />
     },
     {
       id: 'admin-sales-archive',
       label: t('sidebar.rsm_menu.sales_archive'),
-      icon: <FileSpreadsheet size={20} />
+      icon: <FileSpreadsheet size={20} />,
+      activeIcon: <SidebarColorIcon type="sales-archive" size={20} />
     },
     {
       id: 'admin-tracking',
       label: t('sidebar.rsm_menu.tracking', '선적 트래킹'),
-      icon: <Ship size={20} />
+      icon: <Ship size={20} />,
+      activeIcon: <SidebarColorIcon type="tracking" size={20} />
     },
     {
       id: 'admin-library',
       label: t('sidebar.rsm_menu.library'),
-      icon: <FolderOpen size={20} />
+      icon: <FolderOpen size={20} />,
+      activeIcon: <SidebarColorIcon type="library" size={20} />
     }
     // 임시 비활성화: RSM 영업통계 대시보드 (추후 개선 후 재활성화 예정)
     // {
@@ -239,16 +265,19 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
             </div>
             <div>({currentRole === 'DEALER' ? t('sidebar.dealer_portal') : (currentRole === 'RSM' ? t('sidebar.rsm_portal', 'RSM 포털') : t('sidebar.admin_portal'))})</div>
           </div>
-          {menuItems.map(item => (
-            <button
-              key={item.id}
-              onClick={() => handleMenuClick(item.id)}
-              className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
-          ))}
+          {menuItems.map(item => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleMenuClick(item.id)}
+                className={`nav-item ${isActive ? 'active' : ''}`}
+              >
+                {isActive && item.activeIcon ? item.activeIcon : item.icon}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
 
           <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ padding: '16px', background: 'rgba(6, 182, 212, 0.1)', borderRadius: '12px', border: '1px solid var(--wia-light-gold)', fontSize: '0.8rem' }}>

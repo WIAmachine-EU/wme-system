@@ -1,6 +1,6 @@
-﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-06] 주요 리스트 페이지 엑셀식 틀 고정(Sticky Freeze Pane) 적용
+## [2026-12-06] 주요 리스트 페이지 엑셀식 틀 고정(Sticky Freeze Pane) 적용 및 사이드바 메뉴 UI·컬러 아이콘 개편
 
 ### 1. 상단 네비게이션 금색 라인 하단 수량·검색 바 및 테이블 헤더 틀 고정 (`useStickyTableHeader.js`, `index.css`, 관리자·RSM 5개 페이지, 딜러 4개 페이지)
 * **동적 높이 동기화 훅 신설 (`frontend/src/hooks/useStickyTableHeader.js`)**:
@@ -12,6 +12,16 @@
 * **전체 9개 주요 리스트 페이지 일괄 적용**:
   * **관리자 / RSM 포털 (5개)**: `[주문 / 배송현황]`(`AdminDashboard.jsx`), `[WIA 재고리스트]`(`AdminInventory.jsx`), `[WIA 창고]`(`AdminDispatch.jsx`), `[판매 목록]`(`AdminSalesArchive.jsx`), `[WIA 프로모션]`(`AdminPromotion.jsx`)
   * **딜러 포털 (4개)**: `[주문 / 배송현황]`(`DealerOrders.jsx`), `[WIA 재고리스트]`(`DealerInventory.jsx`), `[WIA 프로모션]`(`DealerPromotion.jsx`), `[내 구매 내역]`(`DealerSalesArchive.jsx`)
+
+### 2. 고정 리스트 항목 헤더(`thead th`) 칸 분할 그림자 제거 (`frontend/src/index.css`)
+* 고정 헤더 각 `<th>` 셀에 개별 적용되어 항목 사이 세로 구분선처럼 보이던 `box-shadow` 및 `border-top`을 제거(`box-shadow: none; border-left: none; border-right: none;`)해 기존처럼 깔끔하게 하나로 이어진 리스트 항목 바 디자인을 유지.
+
+### 3. 사이드바 메뉴 마우스오버·활성화 UI 개편 및 멀티컬러 활성 아이콘 적용 (`SidebarColorIcons.jsx`, `Sidebar.jsx`, `index.css`)
+* **마우스오버·활성화 스타일 단순화 (`index.css`)**:
+  * 기존 회색 배경(`var(--bg-secondary)`)과 아이콘 왼쪽 `(` 괄호 형태 테두리(`border-left: 3px solid ...`)를 제거하고 투명 배경 유지.
+  * 마우스 오버(`.nav-item:hover`) 시 아이콘·텍스트 모두 **`rgb(10, 28, 143)`** 색상으로 전환, 활성화(`.nav-item.active`) 시 텍스트 **`rgb(10, 28, 143)`** (`font-weight: 700`) 적용.
+* **활성 페이지 전용 멀티컬러 SVG 아이콘 12종 신설 (`SidebarColorIcons.jsx`, `Sidebar.jsx`)**:
+  * 관리자·RSM·딜러 포털 전 메뉴에 대해 비활성 상태에서는 기존 흑백 선 아이콘을 유지하고, 활성화된 현재 페이지 메뉴는 **컬러 SVG 아이콘**으로 전환되도록 적용.
 
 ## [2026-12-05] `[선적 트래킹]` 도착 완료 선적 제외 처리, `"해상 운송 지연율"` 오늘 날짜 표기, `[WIA 창고]` 버튼 호버, 영문 상단 타이틀 복구 및 검색·수량 바 통합 UI 개편
 

@@ -216,7 +216,7 @@ h6 {
   color: var(--text-secondary);
   text-decoration: none;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease;
   cursor: pointer;
   background: transparent;
   border: none;
@@ -225,11 +225,17 @@ h6 {
   font-size: 0.95rem;
 }
 
-.nav-item:hover,
+.nav-item:hover {
+  color: rgb(10, 28, 143);
+  background: transparent;
+  border-left: none;
+}
+
 .nav-item.active {
-  color: var(--wia-blue);
-  background: var(--bg-secondary);
-  border-left: 3px solid var(--wia-blue);
+  color: rgb(10, 28, 143);
+  font-weight: 700;
+  background: transparent;
+  border-left: none;
 }
 
 /* Top Navbar */
