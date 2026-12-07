@@ -116,10 +116,10 @@ export function matchStandardPort(rawPort, portCodes) {
  */
 export const WAREHOUSE_OPTIONS = [
   { value: '-', label: '-' },
-  { value: 'Hamburg', label: 'Hamburg (Germany)' },
-  { value: 'Istanbul', label: 'Istanbul (Turkey)' },
-  { value: 'Rotterdam', label: 'Rotterdam (Netherlands)' },
-  { value: 'Russelsheim', label: 'Russelsheim (Germany)' },
+  { value: 'Hamburg', label: 'Hamburg' },
+  { value: 'Istanbul', label: 'Istanbul' },
+  { value: 'Rotterdam', label: 'Rotterdam' },
+  { value: 'Russelsheim', label: 'Russelsheim' },
 ];
 
 const WAREHOUSE_LABEL_MAP = Object.fromEntries(
@@ -221,7 +221,7 @@ export function matchWarehouseOption(rawWarehouse, rawPort = '', fallbackPort = 
 
 /**
  * 주문의 창고 위치 표시 텍스트 반환
- * 예: 'Hamburg (Germany)', 'Istanbul (Turkey)', 'Rotterdam (Netherlands)', 'Russelsheim (Germany)', '-'
+ * 예: 'Hamburg', 'Istanbul', 'Rotterdam', 'Russelsheim', '-'
  */
 export function formatWarehouseLocation(rawWarehouse, rawPort = '', fallbackPort = '') {
   const code = matchWarehouseOption(rawWarehouse, rawPort, fallbackPort);

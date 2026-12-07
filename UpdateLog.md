@@ -25,8 +25,8 @@
 * **선박명 폴백 및 `vessel` 덮어쓰기 제거 (`AdminDispatch.jsx`)**:
   * 테이블·모바일 카드의 `위치` 표기, 검색 필터, 컬럼 정렬, 상세 패널 `항구` 표기에서 `order.vessel` 폴백을 제거하고 `formatWarehouseLocation()`으로 일원화(`위치` 컬럼 폭 `9%` → `12%` 보정).
   * 수정 팝업 저장(`PATCH /api/orders/{id}`) 시 `vessel` 필드를 함께 전송하지 않도록 분리해 창고 위치 수정이 선박명 데이터를 덮어쓰지 않도록 수정.
-* **수정 팝업 `위치` 드롭다운 5곳 구성 (`masterCodeMatcher.js`, `AdminDispatch.jsx`)**:
-  * 기존 3개 창고에 **`-`** 와 **`Russelsheim (Germany)`** 를 추가하여 드롭다운을 총 5개 항목(`-`, `Hamburg (Germany)`, `Istanbul (Turkey)`, `Rotterdam (Netherlands)`, `Russelsheim (Germany)`)으로 정비.
+* **수정 팝업 `위치` 드롭다운 5곳 구성 및 도시명 간결 표기 적용 (`masterCodeMatcher.js`, `AdminDispatch.jsx`, `warehouse_utils.py`)**:
+  * 기존 3개 창고에 **`-`** 와 **`Russelsheim`** 을 추가해 총 5개 항목으로 정비하고, 리스트 `위치` 컬럼·수정 팝업 드롭다운·백엔드 미리보기 표기에서 국가명 괄호를 제거해 **`-`**, **`Hamburg`**, **`Istanbul`**, **`Rotterdam`**, **`Russelsheim`** 으로 간결하게 통일(기존 국가명 포함 문자열의 정규화 호환은 유지).
 
 ## [2026-12-06] 주요 리스트 페이지 엑셀식 틀 고정(Sticky Freeze Pane) 적용, 사이드바 메뉴 UI·하단 법적 고지 동일 페이지 전환 수정 및 `[WIA 창고]` 딜러 컬럼 추가
 

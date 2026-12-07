@@ -4,14 +4,14 @@ WIA 창고 위치(warehouse) 정규화 및 도착항(destination_port) 기반 �
 규칙:
 - 공식 관리 창고 4곳 + 값없음('-') 총 5종만 유효 창고 값으로 인정합니다.
   1) '-'          : 미지정 / 현지 관리 창고 없음 (추후 관리자 수동 지정)
-  2) 'Hamburg'    : Hamburg (Germany)
-  3) 'Istanbul'   : Istanbul (Turkey)
-  4) 'Rotterdam'  : Rotterdam (Netherlands)
-  5) 'Russelsheim': Russelsheim (Germany)
+  2) 'Hamburg'    : Hamburg
+  3) 'Istanbul'   : Istanbul
+  4) 'Rotterdam'  : Rotterdam
+  5) 'Russelsheim': Russelsheim
 - 도착항(Port) 자동 매핑 대상은 현지 관리 창고가 있는 3개 항구만 적용합니다:
-  * Hamburg   -> Hamburg (Germany)
-  * Istanbul  -> Istanbul (Turkey)
-  * Rotterdam -> Rotterdam (Netherlands)
+  * Hamburg   -> Hamburg
+  * Istanbul  -> Istanbul
+  * Rotterdam -> Rotterdam
   * 그 외 항구(Barcelona, Le Havre 등) -> None (화면 표기 '-')
 - 선박명(vessel), 숫자('1', '0' 등), 엑셀 오류('#N/A') 등 비유효 값은 모두 배제합니다.
 """
@@ -26,10 +26,10 @@ from typing import Dict, Optional
 EXPLICIT_EMPTY_WAREHOUSE = "-"
 
 CANONICAL_WAREHOUSE_LABELS: Dict[str, str] = {
-    "Hamburg": "Hamburg (Germany)",
-    "Istanbul": "Istanbul (Turkey)",
-    "Rotterdam": "Rotterdam (Netherlands)",
-    "Russelsheim": "Russelsheim (Germany)",
+    "Hamburg": "Hamburg",
+    "Istanbul": "Istanbul",
+    "Rotterdam": "Rotterdam",
+    "Russelsheim": "Russelsheim",
 }
 
 _WAREHOUSE_TOKEN_MAP: Dict[str, str] = {
