@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-07] 장비 정보 수정 팝업 `NC` · `Port` · `Incoterms` 마스터 코드 매칭 및 미등록 값 보존 수정
+## [2026-12-07] 장비 정보 수정 팝업 마스터 코드 매칭 및 `[WIA 창고]` 위치 정규화·오염 데이터 자동 정화·5개 창고 드롭다운 개편
 
 ### 1. 공용 마스터 코드·항구 정규화 유틸리티 신설 (`frontend/src/utils/masterCodeMatcher.js`)
 * **대소문자·약어·미등록 값 불일치 해소 (`matchMasterCode`, `matchStandardPort`, `matchWarehouseOption`)**:
@@ -11,6 +11,22 @@
   * 수정 팝업 열기 시 리스트와 동일한 `matchStandardPort` / `matchMasterCode` 규칙으로 초기값을 매칭하고, `NC`·`Port`·`Incoterms` `<select>`에 마스터 미등록 원본 값 폴백 `<option>`을 추가해 P/O 기준 정보가 동일하게 표시되도록 수정.
 * **`[WIA 창고]` (`AdminDispatch.jsx`)**:
   * 기존 개별 정규화 로직을 공용 `masterCodeMatcher.js`로 통합하고, 창고 위치(`warehouse`) `<select>`에도 미등록 값 폴백 `<option>` 보강.
+
+### 3. `[WIA 창고]` `위치` 항목 선박명·숫자(`'1'`) 오염 원인 제거 및 도착항 기준 자동 매핑 (`backend/utils/warehouse_utils.py`, `backend/main.py`, `backend/schemas.py`, `backend/add_column.py`, `frontend/src/components/BulkInStockModal.jsx`)
+* **공용 백엔드 창고 위치 정규화 유틸리티 신설 (`backend/utils/warehouse_utils.py`)**:
+  * 공식 관리 창고 4곳(`Hamburg (Germany)`, `Istanbul (Turkey)`, `Rotterdam (Netherlands)`, `Russelsheim (Germany)`)과 값없음(`-`) 총 5종만 유효 창고 값으로 허용하고, 선박명(`vessel`), 숫자(`1`, `0` 등), 엑셀 오류(`#N/A`) 등 비유효 값은 배제.
+  * 도착항(`destination_port` / `shipment.pod`) 기반 자동 매핑은 현지 관리 창고가 있는 3개 항구(`Hamburg` → `Hamburg (Germany)`, `Istanbul` → `Istanbul (Turkey)`, `Rotterdam` → `Rotterdam (Netherlands)`)에만 적용하고, 그 외 항구(`Barcelona`, `Le Havre` 등)는 `-`(추후 관리자 수동 지정)로 표기.
+* **기존 오염 데이터 자동 정화 및 재유입 원천 차단 (`main.py`, `schemas.py`, `add_column.py`, `BulkInStockModal.jsx`)**:
+  * 서버 기동(`on_startup`) 및 `add_column.py`에 남아 있던 레거시 `UPDATE orders SET warehouse = vessel` 쿼리를 제거하고, 기존 DB의 선박명·숫자(`'1'`)·비창고 항구명 데이터를 멱등하게 자동 정화·정규화하도록 교체(관리자가 수동 설정한 공식 4개 창고 및 명시적 `-` 보존, `vessel` 컬럼 비훼손).
+  * `PATCH /api/orders/{order_id}`에서 허용 5종 외 비유효 창고 값 저장 시 HTTP 400 차단, 단건(`PATCH /api/orders/{order_id}/status`)·일괄(`POST /api/orders/bulk-in-stock/preview|apply`) `IN_STOCK` 전환 시 `Hamburg`/`Istanbul`/`Rotterdam`만 자동 매핑하고 `fill_warehouse_from_port` 기본값을 `True`로 전환.
+  * `POST /api/upload/stock-status`에서 헤더 열 밀림 등으로 `LOCATION` 열에 숫자(`1` 등)가 유입되면 DB 저장을 차단하고 경고 메시지를 반환하도록 보강.
+
+### 4. `[WIA 창고]` 리스트 `위치` 표기 통일 및 수정 팝업 5개 창고 드롭다운 적용 (`frontend/src/utils/masterCodeMatcher.js`, `frontend/src/pages/admin/AdminDispatch.jsx`)
+* **선박명 폴백 및 `vessel` 덮어쓰기 제거 (`AdminDispatch.jsx`)**:
+  * 테이블·모바일 카드의 `위치` 표기, 검색 필터, 컬럼 정렬, 상세 패널 `항구` 표기에서 `order.vessel` 폴백을 제거하고 `formatWarehouseLocation()`으로 일원화(`위치` 컬럼 폭 `9%` → `12%` 보정).
+  * 수정 팝업 저장(`PATCH /api/orders/{id}`) 시 `vessel` 필드를 함께 전송하지 않도록 분리해 창고 위치 수정이 선박명 데이터를 덮어쓰지 않도록 수정.
+* **수정 팝업 `위치` 드롭다운 5곳 구성 (`masterCodeMatcher.js`, `AdminDispatch.jsx`)**:
+  * 기존 3개 창고에 **`-`** 와 **`Russelsheim (Germany)`** 를 추가하여 드롭다운을 총 5개 항목(`-`, `Hamburg (Germany)`, `Istanbul (Turkey)`, `Rotterdam (Netherlands)`, `Russelsheim (Germany)`)으로 정비.
 
 ## [2026-12-06] 주요 리스트 페이지 엑셀식 틀 고정(Sticky Freeze Pane) 적용, 사이드바 메뉴 UI·하단 법적 고지 동일 페이지 전환 수정 및 `[WIA 창고]` 딜러 컬럼 추가
 

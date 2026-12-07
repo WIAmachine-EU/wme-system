@@ -349,7 +349,7 @@ class BulkInStockApplyRequest(BaseModel):
     order_ids: List[int]
     mark_timeline_completed: bool = False
     use_eta_as_inbound_date: bool = True
-    fill_warehouse_from_port: bool = False
+    fill_warehouse_from_port: bool = True
     reason: Optional[str] = None
 
 class OrderAssignDealerUpdate(BaseModel):

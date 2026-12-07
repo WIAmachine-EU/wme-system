@@ -112,21 +112,118 @@ export function matchStandardPort(rawPort, portCodes) {
 }
 
 /**
- * 창고 위치 선택값 정규화 (대소문자 불일치 보정 + 미등록 값 유지)
+ * WIA 창고 위치 공식 5종 옵션 (드롭다운 및 리스트 공통 기준)
  */
-export function matchWarehouseOption(rawWarehouse, options = ['Hamburg', 'Istanbul', 'Rotterdam']) {
-  const trimmed = String(rawWarehouse ?? '').trim();
+export const WAREHOUSE_OPTIONS = [
+  { value: '-', label: '-' },
+  { value: 'Hamburg', label: 'Hamburg (Germany)' },
+  { value: 'Istanbul', label: 'Istanbul (Turkey)' },
+  { value: 'Rotterdam', label: 'Rotterdam (Netherlands)' },
+  { value: 'Russelsheim', label: 'Russelsheim (Germany)' },
+];
+
+const WAREHOUSE_LABEL_MAP = Object.fromEntries(
+  WAREHOUSE_OPTIONS.map((opt) => [opt.value, opt.label])
+);
+
+const WAREHOUSE_TOKEN_MAP = {
+  hamburg: 'Hamburg',
+  deham: 'Hamburg',
+  ham: 'Hamburg',
+  hamburggermany: 'Hamburg',
+  hamburgde: 'Hamburg',
+  istanbul: 'Istanbul',
+  trist: 'Istanbul',
+  ist: 'Istanbul',
+  turkey: 'Istanbul',
+  turkiye: 'Istanbul',
+  istanbulturkey: 'Istanbul',
+  istanbulturkiye: 'Istanbul',
+  istanbultr: 'Istanbul',
+  rotterdam: 'Rotterdam',
+  nlrtm: 'Rotterdam',
+  rtm: 'Rotterdam',
+  rotterdamnetherlands: 'Rotterdam',
+  rotterdamholland: 'Rotterdam',
+  rotterdamnl: 'Rotterdam',
+  russelsheim: 'Russelsheim',
+  ruesselsheim: 'Russelsheim',
+  russelsheimgermany: 'Russelsheim',
+  ruesselsheimgermany: 'Russelsheim',
+  russelsheimde: 'Russelsheim',
+  ruesselsheimde: 'Russelsheim',
+};
+
+const PORT_TO_WAREHOUSE_TOKEN_MAP = {
+  hamburg: 'Hamburg',
+  deham: 'Hamburg',
+  ham: 'Hamburg',
+  hamburggermany: 'Hamburg',
+  hamburgde: 'Hamburg',
+  istanbul: 'Istanbul',
+  trist: 'Istanbul',
+  ist: 'Istanbul',
+  istanbulturkey: 'Istanbul',
+  istanbulturkiye: 'Istanbul',
+  istanbultr: 'Istanbul',
+  rotterdam: 'Rotterdam',
+  nlrtm: 'Rotterdam',
+  rtm: 'Rotterdam',
+  rotterdamnetherlands: 'Rotterdam',
+  rotterdamholland: 'Rotterdam',
+  rotterdamnl: 'Rotterdam',
+};
+
+function compactAsciiKey(raw) {
+  const trimmed = String(raw ?? '').trim();
   if (!trimmed) return '';
+  return trimmed
+    .replace(/ß|ẞ/g, 'ss')
+    .replace(/İ/g, 'I')
+    .replace(/ı/g, 'i')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
 
-  const lower = trimmed.toLowerCase();
-  const matched = options.find((opt) => opt.toLowerCase() === lower);
-  if (matched) return matched;
+/**
+ * 도착항 문자열에서 현지 관리 창고(Hamburg / Istanbul / Rotterdam)만 도출합니다.
+ * Barcelona, Le Havre 등 현지 창고가 없는 항구는 빈 문자열('')을 반환합니다.
+ */
+export function deriveWarehouseFromPort(rawPort) {
+  const key = compactAsciiKey(rawPort);
+  if (!key) return '';
+  return PORT_TO_WAREHOUSE_TOKEN_MAP[key] || '';
+}
 
-  const alias = PORT_ALIAS_MAP[lower];
-  if (alias) {
-    const aliasMatched = options.find((opt) => opt.toLowerCase() === alias.toLowerCase());
-    if (aliasMatched) return aliasMatched;
+/**
+ * 창고 위치 선택값 정규화
+ * - 공식 5종('-', 'Hamburg', 'Istanbul', 'Rotterdam', 'Russelsheim') 중 하나를 항상 반환합니다.
+ * - 선박명, 숫자('1' 등), 타 항구명 등 비유효 값은 무시하고 도착항 기준 3개 창고 또는 '-'로 보정합니다.
+ */
+export function matchWarehouseOption(rawWarehouse, rawPort = '', fallbackPort = '') {
+  const trimmed = String(rawWarehouse ?? '').trim();
+  if (trimmed === '-') return '-';
+
+  if (trimmed) {
+    const key = compactAsciiKey(trimmed);
+    if (key && WAREHOUSE_TOKEN_MAP[key]) {
+      return WAREHOUSE_TOKEN_MAP[key];
+    }
   }
 
-  return trimmed;
+  const fromPort = deriveWarehouseFromPort(rawPort) || deriveWarehouseFromPort(fallbackPort);
+  if (fromPort) return fromPort;
+
+  return '-';
+}
+
+/**
+ * 주문의 창고 위치 표시 텍스트 반환
+ * 예: 'Hamburg (Germany)', 'Istanbul (Turkey)', 'Rotterdam (Netherlands)', 'Russelsheim (Germany)', '-'
+ */
+export function formatWarehouseLocation(rawWarehouse, rawPort = '', fallbackPort = '') {
+  const code = matchWarehouseOption(rawWarehouse, rawPort, fallbackPort);
+  return WAREHOUSE_LABEL_MAP[code] || '-';
 }

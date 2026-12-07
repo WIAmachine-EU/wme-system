@@ -40,7 +40,7 @@ export default function BulkInStockModal({ isOpen, onClose, onSuccess }) {
   // 전환 옵션
   const [markTimelineCompleted, setMarkTimelineCompleted] = useState(false);
   const [useEtaAsInboundDate, setUseEtaAsInboundDate] = useState(true);
-  const [fillWarehouseFromPort, setFillWarehouseFromPort] = useState(false);
+  const [fillWarehouseFromPort, setFillWarehouseFromPort] = useState(true);
   const [reason, setReason] = useState('ETA 기준 과거 도착 주문 일괄 입고(IN_STOCK) 전환');
 
   // 실행 상태
@@ -778,7 +778,7 @@ export default function BulkInStockModal({ isOpen, onClose, onSuccess }) {
                             <td style={{ padding: '8px' }}>
                               <div>{row.destination_port || '-'}</div>
                               <div style={{ fontSize: '0.7rem', color: row.warehouse ? '#047857' : '#94a3b8' }}>
-                                {row.warehouse || (isKo ? '(창고 미기입)' : '(No warehouse)')}
+                                {row.warehouse || (isKo ? '- (미지정)' : '- (Unassigned)')}
                               </div>
                             </td>
                             <td style={{ padding: '8px', maxWidth: '280px' }}>
@@ -870,7 +870,11 @@ export default function BulkInStockModal({ isOpen, onClose, onSuccess }) {
                       onChange={(e) => setFillWarehouseFromPort(e.target.checked)}
                     />
                     <span>
-                      <strong>{isKo ? '창고 위치(warehouse) 공란 시 도착항(Port) 값 자동 채우기' : 'Fill blank warehouse from Destination Port'}</strong>
+                      <strong>
+                        {isKo
+                          ? "창고 위치 공란 시 도착항 기준 자동 매핑 (Hamburg / Istanbul / Rotterdam만 적용, 그 외 항구는 '-')"
+                          : "Auto-map blank warehouse from Port (Hamburg / Istanbul / Rotterdam only; others '-')"}
+                      </strong>
                     </span>
                   </label>
                 </div>

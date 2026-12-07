@@ -37,6 +37,13 @@ from utils.mbl_utils import (
     is_shipment_completed_or_arrived,
     merge_duplicate_shipments,
 )
+from utils.warehouse_utils import (
+    EXPLICIT_EMPTY_WAREHOUSE,
+    derive_warehouse_from_port,
+    format_warehouse_label,
+    normalize_warehouse_value,
+    resolve_order_warehouse,
+)
 
 app = FastAPI(
     title="공작기계 글로벌 SCM 재고 관리 ERP API (V5)",
@@ -399,10 +406,45 @@ def on_startup():
             print("Error seeding v3.0 route data:", e)
             db.rollback()
 
+        # [창고 위치(warehouse) 정규화 및 오염 데이터(선박명·숫자 '1'·비창고 항구명) 자동 정화]
+        # - 기존 'SET warehouse = vessel' 마이그레이션 및 헤더 밀림 엑셀 업로드로 유입된 비유효 값을 정리합니다.
+        # - IN_STOCK/출고 주문은 도착항(Hamburg/Istanbul/Rotterdam) 기준으로 공식 창고를 자동 매핑하며,
+        #   그 외 항구(Barcelona, Le Havre 등)는 공란(화면 표기 '-')으로 유지합니다.
+        # - 관리자가 수동 설정한 공식 창고(Hamburg/Istanbul/Rotterdam/Russelsheim) 및 명시적 '-'는 보존합니다.
         try:
-            db.execute(text("UPDATE orders SET warehouse = vessel WHERE (warehouse IS NULL OR warehouse = '') AND vessel IS NOT NULL AND vessel != ''"))
-            db.commit()
-        except Exception:
+            shipment_pod_map = {
+                sid: pod
+                for sid, pod in db.query(models.Shipment.id, models.Shipment.pod).all()
+                if pod
+            }
+            all_orders_for_wh = db.query(models.Order).all()
+            wh_changed = 0
+            for ord_obj in all_orders_for_wh:
+                normalized_wh = normalize_warehouse_value(ord_obj.warehouse)
+                if normalized_wh is not None:
+                    target_wh = normalized_wh
+                elif ord_obj.current_status in (
+                    models.OrderStatus.IN_STOCK,
+                    models.OrderStatus.DISPATCHED,
+                    models.OrderStatus.SOLD,
+                ):
+                    fallback_pod = shipment_pod_map.get(ord_obj.shipment_id) if ord_obj.shipment_id else None
+                    target_wh = (
+                        derive_warehouse_from_port(ord_obj.destination_port)
+                        or derive_warehouse_from_port(fallback_pod)
+                    )
+                else:
+                    # 아직 입고 전 주문의 오염된 warehouse(선박명·숫자 등)만 제거하고 공란 유지
+                    target_wh = None
+
+                if ord_obj.warehouse != target_wh:
+                    ord_obj.warehouse = target_wh
+                    wh_changed += 1
+            if wh_changed > 0:
+                db.commit()
+                logger.info(f"[Startup] Cleaned/normalized warehouse location for {wh_changed} orders.")
+        except Exception as e:
+            logger.error(f"Error normalizing order warehouse locations: {e}")
             db.rollback()
 
         # [P/O 타입 정규화]
@@ -1328,6 +1370,7 @@ def create_order(
         nc=payload.nc,
         incoterms=payload.incoterms,
         destination_port=payload.destination_port,
+        warehouse=normalize_warehouse_value(payload.warehouse),
         detail_spec=payload.detail_spec,
         price=payload.price,
         sales_price=effective_sales_price,
@@ -1420,7 +1463,17 @@ def update_order_info(
     if payload.vessel is not None:
         order.vessel = payload.vessel
     if hasattr(payload, 'warehouse') and payload.warehouse is not None:
-        order.warehouse = payload.warehouse
+        raw_wh = payload.warehouse.strip()
+        if raw_wh == "" or raw_wh == EXPLICIT_EMPTY_WAREHOUSE:
+            order.warehouse = EXPLICIT_EMPTY_WAREHOUSE
+        else:
+            normalized_wh = normalize_warehouse_value(raw_wh)
+            if normalized_wh is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail="유효하지 않은 창고 위치입니다. (-, Hamburg, Istanbul, Rotterdam, Russelsheim 중 선택해 주세요.)",
+                )
+            order.warehouse = normalized_wh
     if payload.remark is not None:
         order.remark = payload.remark
     if "sales_price" in payload.model_fields_set:
@@ -1499,6 +1552,15 @@ def update_order_status(
     # 1. 상태 업데이트
     order.current_status = payload.to_status
     order.current_status_changed_at = datetime.utcnow()
+
+    # 입고(IN_STOCK) 전환 시 창고 위치 정규화 및 도착항(Hamburg/Istanbul/Rotterdam) 자동 매핑
+    if payload.to_status == models.OrderStatus.IN_STOCK:
+        fallback_pod = order.shipment.pod if order.shipment else None
+        order.warehouse = resolve_order_warehouse(
+            order.warehouse,
+            order.destination_port,
+            fallback_port=fallback_pod,
+        )
     
     # 판매완료(SOLD) 전환 시 출고/픽업 및 매출월 기본값 보정 (선매출이 아닌 일반 출고완료인 경우)
     if payload.to_status == models.OrderStatus.SOLD:
@@ -1688,8 +1750,10 @@ def preview_bulk_in_stock_transition(
                 f"매출월({order.sales_month}) 기등록 — 이미 출고(SOLD) 완료 여부 확인 권장"
             )
 
-        if not (order.warehouse or "").strip():
-            warnings.append("창고 위치(warehouse) 미기입 — WIA 창고에 선박명 또는 '-'로 표시됨")
+        fallback_pod = order.shipment.pod if order.shipment else None
+        effective_wh = resolve_order_warehouse(order.warehouse, order.destination_port, fallback_port=fallback_pod)
+        if not effective_wh or effective_wh == EXPLICIT_EMPTY_WAREHOUSE:
+            warnings.append("창고 위치 미지정 — WIA 창고에 '-'로 표시되며 추후 수동 설정 필요")
 
         aging_days = None
         if effective_etd is not None:
@@ -1726,7 +1790,7 @@ def preview_bulk_in_stock_transition(
             "eta": effective_eta.strftime("%Y-%m-%d"),
             "eta_source": "order" if order.eta else "shipment",
             "destination_port": order.destination_port,
-            "warehouse": order.warehouse,
+            "warehouse": format_warehouse_label(effective_wh) if (effective_wh and effective_wh != EXPLICIT_EMPTY_WAREHOUSE) else None,
             "vessel": order.vessel or (order.shipment.vessel if order.shipment else None),
             "pickup_date": order.pickup_date.strftime("%Y-%m-%d") if order.pickup_date else None,
             "sales_month": order.sales_month,
@@ -1815,8 +1879,17 @@ def apply_bulk_in_stock_transition(
             if payload.mark_timeline_completed:
                 order.is_timeline_completed = True
 
-            if payload.fill_warehouse_from_port and not (order.warehouse or "").strip() and (order.destination_port or "").strip():
-                order.warehouse = order.destination_port.strip()
+            cleaned_existing_wh = normalize_warehouse_value(order.warehouse)
+            if cleaned_existing_wh is not None:
+                order.warehouse = cleaned_existing_wh
+            elif payload.fill_warehouse_from_port:
+                fallback_pod = order.shipment.pod if order.shipment else None
+                order.warehouse = (
+                    derive_warehouse_from_port(order.destination_port)
+                    or derive_warehouse_from_port(fallback_pod)
+                )
+            else:
+                order.warehouse = None
 
             history = models.OrderStatusHistory(
                 order_id=order.id,
@@ -2677,6 +2750,11 @@ async def upload_stock_status_excel(
             
         location_val = str(sheet.cell(r, col_map.get('location', 0)).value or '').strip() if 'location' in col_map else None
         location_val = location_val if location_val and location_val.lower() != 'none' else None
+        normalized_location = normalize_warehouse_value(location_val)
+        if location_val and normalized_location is None and location_val.replace('.', '', 1).isdigit():
+            errors.append(
+                f"{r}행: LOCATION 열에 숫자 '{location_val}'가 감지되어 창고 위치 반영을 건너뛰었습니다. (엑셀 템플릿 헤더 열 밀림 확인 필요)"
+            )
         
         rental_dealer_str = str(sheet.cell(r, col_map.get('rental_dealer', 0)).value or '').strip() if 'rental_dealer' in col_map else ''
         remarks_val = str(sheet.cell(r, col_map.get('remarks', 0)).value or '').strip() if 'remarks' in col_map else None
@@ -2706,8 +2784,14 @@ async def upload_stock_status_excel(
             if option_val:
                 existing_order.detail_spec = option_val
             existing_order.stock_type = stock_type
-            if location_val:
-                existing_order.warehouse = location_val
+            if normalized_location is not None:
+                existing_order.warehouse = normalized_location
+            else:
+                existing_order.warehouse = resolve_order_warehouse(
+                    existing_order.warehouse,
+                    existing_order.destination_port,
+                    fallback_port=existing_order.shipment.pod if existing_order.shipment else None,
+                )
             if dealer_obj:
                 existing_order.dealer_company_id = dealer_obj.id
             if po_date:
@@ -2738,7 +2822,7 @@ async def upload_stock_status_excel(
                 stock_type=stock_type,
                 nc=nc_val,
                 detail_spec=option_val,
-                warehouse=location_val,
+                warehouse=normalized_location,
                 price=price_val,
                 dealer_order_date=po_date,
                 rental_start_date=start_date,

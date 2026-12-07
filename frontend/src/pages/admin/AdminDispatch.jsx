@@ -3,7 +3,13 @@ import { Search, Package, CheckCircle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import CopyableField from '../../components/CopyableField';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
-import { matchMasterCode, matchStandardPort, matchWarehouseOption } from '../../utils/masterCodeMatcher';
+import {
+  WAREHOUSE_OPTIONS,
+  formatWarehouseLocation,
+  matchMasterCode,
+  matchStandardPort,
+  matchWarehouseOption,
+} from '../../utils/masterCodeMatcher';
 
 const CubeIcon = ({ size = 14 }) => (
   <svg
@@ -141,6 +147,10 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
     return matchStandardPort(rawPort, portCodes);
   };
 
+  const getWarehouseDisplay = (order) => {
+    return formatWarehouseLocation(order?.warehouse, order?.destination_port, order?.shipment?.pod);
+  };
+
   const formatRentalPeriod = (startDate, endDate) => {
     if (!startDate && !endDate) return '-';
     const startStr = startDate ? new Date(startDate).toLocaleDateString() : '';
@@ -235,8 +245,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
     destination_port: '',
     detail_spec: '',
     incoterms: '',
-    warehouse: '',
-    vessel: '',
+    warehouse: '-',
     etd: '',
     eta: '',
     remark: '',
@@ -311,7 +320,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
 
   const handleEditClick = (order) => {
     setEditingOrder(order);
-    const initialWarehouse = matchWarehouseOption(order.warehouse || order.vessel || '');
+    const initialWarehouse = matchWarehouseOption(order.warehouse, order.destination_port, order.shipment?.pod);
     const initialEtd = formatDateForInput(order.etd || order.shipment?.etd);
     const initialEta = formatDateForInput(order.eta || order.shipment?.eta);
     const matchedNc = matchMasterCode(order.nc, ncCodes, 'nc_code');
@@ -330,7 +339,6 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
       detail_spec: order.detail_spec || '',
       incoterms: matchedIncoterm,
       warehouse: initialWarehouse,
-      vessel: initialWarehouse,
       etd: initialEtd,
       eta: initialEta,
       remark: order.remark || '',
@@ -356,8 +364,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
           destination_port: editForm.destination_port,
           detail_spec: editForm.detail_spec,
           incoterms: editForm.incoterms,
-          warehouse: editForm.warehouse,
-          vessel: editForm.warehouse,
+          warehouse: editForm.warehouse || '-',
           etd: editForm.etd ? `${editForm.etd}T00:00:00` : null,
           eta: editForm.eta ? `${editForm.eta}T00:00:00` : null,
           remark: editForm.remark,
@@ -409,7 +416,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
     const po = o.reference_no ? o.reference_no.toLowerCase() : '';
     const nc = o.nc ? o.nc.toLowerCase() : '';
     const dealerName = (o.dealer_company?.name || o.dealer?.name || '').toLowerCase();
-    const wh = (o.warehouse || o.vessel || '').toLowerCase();
+    const wh = getWarehouseDisplay(o).toLowerCase();
     const matchesSearch = sn.includes(s) || mn.includes(s) || po.includes(s) || nc.includes(s) || dealerName.includes(s) || wh.includes(s);
     if (!matchesSearch) return false;
 
@@ -471,8 +478,8 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
         break;
       case 'warehouse':
       case 'location':
-        valA = a.warehouse || a.vessel || '';
-        valB = b.warehouse || b.vessel || '';
+        valA = getWarehouseDisplay(a);
+        valB = getWarehouseDisplay(b);
         break;
       case 'aging': {
         const daysA = getAgingStatus(a.etd).days;
@@ -716,7 +723,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                           {stockBadge.label}
                         </span>
                       </span>
-                      <span>{t('dispatch.header_location', '위치')}: <strong style={{ color: 'var(--text-primary)' }}>{order.warehouse || order.vessel || '-'}</strong></span>
+                      <span>{t('dispatch.header_location', '위치')}: <strong style={{ color: 'var(--text-primary)' }}>{getWarehouseDisplay(order)}</strong></span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', paddingBottom: '8px', borderBottom: '1px dashed var(--border-color)' }}>
@@ -781,7 +788,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_etd', 'ETD')}:</strong> <span>{order.etd ? new Date(order.etd).toLocaleDateString() : '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_eta', 'ETA')}:</strong> <span>{order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_inbound_date', '입고일자')}:</strong> <span>{order.current_status_changed_at ? new Date(order.current_status_changed_at).toLocaleDateString() : '-'}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_port', '항구')}:</strong> <span>{getStandardPort(order.destination_port) || order.warehouse || order.vessel || '-'}</span></div>
+                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_port', '항구')}:</strong> <span>{getStandardPort(order.destination_port || order.shipment?.pod) || '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_so', 'S/O')}:</strong> <span>{order.so_no || '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_option', '옵션')}:</strong> <span>{order.detail_spec || '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_buying', '구매가')}:</strong> <span>{order.price ? (!isNaN(order.price) ? `€ ${Number(order.price).toLocaleString()}` : order.price) : '-'}</span></div>
@@ -814,16 +821,16 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                   >
                     {t('dispatch.header_no', '*')}
                   </th>
-                  {renderSortHeader('model', t('dispatch.header_model', '모델'), '11%', 'center')}
+                  {renderSortHeader('model', t('dispatch.header_model', '모델'), '10%', 'center')}
                   {renderSortHeader('nc', t('dispatch.header_nc', 'NC'), '7%', 'center')}
                   {renderSortHeader('sn', t('dispatch.header_sn', 'S/N'), '10%')}
                   {renderSortHeader('po', t('dispatch.header_po', 'P/O'), '9%')}
                   {renderSortHeader('dealer', t('dispatch.header_dealer', '딜러'), '11%')}
-                  {renderSortHeader('stock_type', t('dispatch.header_status', '상태'), '9%')}
-                  {renderSortHeader('warehouse', t('dispatch.header_location', '위치'), '9%')}
+                  {renderSortHeader('stock_type', t('dispatch.header_status', '상태'), '8%')}
+                  {renderSortHeader('warehouse', t('dispatch.header_location', '위치'), '12%')}
                   {renderSortHeader('aging', t('dispatch.header_aging', '에이징'), '8%')}
                   <th style={{ width: '7%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_dimension', '화물정보')}</th>
-                  <th style={{ width: '16%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_progress', '진행')}</th>
+                  <th style={{ width: '15%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_progress', '진행')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -896,7 +903,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                           </td>
                           {/* 8. 위치 */}
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
-                            <div style={{ fontSize: '12px', fontWeight: 600 }}>{order.warehouse || order.vessel || '-'}</div>
+                            <div style={{ fontSize: '12px', fontWeight: 600 }}>{getWarehouseDisplay(order)}</div>
                           </td>
                           {/* 9. 에이징 */}
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
@@ -968,7 +975,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_etd', 'ETD')}:</span> {order.etd ? new Date(order.etd).toLocaleDateString() : '-'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_eta', 'ETA')}:</span> {order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_inbound_date', '입고일자')}:</span> {order.current_status_changed_at ? new Date(order.current_status_changed_at).toLocaleDateString() : '-'}</div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_port', '항구')}:</span> {getStandardPort(order.destination_port) || order.warehouse || order.vessel || '-'}</div>
+                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_port', '항구')}:</span> {getStandardPort(order.destination_port || order.shipment?.pod) || '-'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_so', 'S/O')}:</span> {order.so_no || '-'}</div>
                                 </div>
                                 {/* [오른쪽] */}
@@ -1136,17 +1143,13 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>{t('dispatch.header_location', '위치')}</label>
                     <select
-                      value={editForm.warehouse || ''}
-                      onChange={e => setEditForm({ ...editForm, warehouse: e.target.value, vessel: e.target.value })}
+                      value={editForm.warehouse || '-'}
+                      onChange={e => setEditForm({ ...editForm, warehouse: e.target.value })}
                       style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
                     >
-                      <option value="">{t('menu1.edit_modal.warehouse_placeholder', '창고 선택')}</option>
-                      {editForm.warehouse && !['Hamburg', 'Istanbul', 'Rotterdam'].includes(editForm.warehouse) && (
-                        <option value={editForm.warehouse}>{editForm.warehouse}</option>
-                      )}
-                      <option value="Hamburg">Hamburg (Germany)</option>
-                      <option value="Istanbul">Istanbul (Turkey)</option>
-                      <option value="Rotterdam">Rotterdam (Netherlands)</option>
+                      {WAREHOUSE_OPTIONS.map(opt => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
                     </select>
                   </div>
                   <div>
