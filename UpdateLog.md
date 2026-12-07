@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-07] 장비 정보 수정 팝업 마스터 코드 매칭 및 `[WIA 창고]` 위치 정규화·오염 데이터 자동 정화·5개 창고 드롭다운 개편
+## [2026-12-07] 장비 정보 수정 팝업 마스터 코드 매칭, `[WIA 창고]` 위치 정규화·간결 표기 개편 및 딜러 `[내 구매 내역]` 통관 항목 UI 신설
 
 ### 1. 공용 마스터 코드·항구 정규화 유틸리티 신설 (`frontend/src/utils/masterCodeMatcher.js`)
 * **대소문자·약어·미등록 값 불일치 해소 (`matchMasterCode`, `matchStandardPort`, `matchWarehouseOption`)**:
@@ -27,6 +27,13 @@
   * 수정 팝업 저장(`PATCH /api/orders/{id}`) 시 `vessel` 필드를 함께 전송하지 않도록 분리해 창고 위치 수정이 선박명 데이터를 덮어쓰지 않도록 수정.
 * **수정 팝업 `위치` 드롭다운 5곳 구성 및 도시명 간결 표기 적용 (`masterCodeMatcher.js`, `AdminDispatch.jsx`, `warehouse_utils.py`)**:
   * 기존 3개 창고에 **`-`** 와 **`Russelsheim`** 을 추가해 총 5개 항목으로 정비하고, 리스트 `위치` 컬럼·수정 팝업 드롭다운·백엔드 미리보기 표기에서 국가명 괄호를 제거해 **`-`**, **`Hamburg`**, **`Istanbul`**, **`Rotterdam`**, **`Russelsheim`** 으로 간결하게 통일(기존 국가명 포함 문자열의 정규화 호환은 유지).
+
+### 5. 딜러 포털 `[내 구매 내역]` `통관` (`CUSTOMS`) 컬럼·SVG 아이콘 버튼 및 완료 일자 팝업 UI 신설 (`DealerSalesArchive.jsx`, `ko/en translation.json`)
+* **`CARGO`–`PICKUP` 사이 `통관` 항목 및 SVG 아이콘 버튼 배치 (`frontend/src/pages/dealer/DealerSalesArchive.jsx`)**:
+  * 데스크톱 리스트(`CARGO`와 `PICKUP` 사이, 총 12개 컬럼 합계 100%, `colSpan="12"`, CSV 내보내기 포함)와 모바일 카드 뷰 하단 액션 바에 **`통관` (`CUSTOMS`)** 컬럼 및 인라인 SVG 아이콘(`CustomsIcon`) 버튼을 신설.
+  * 수입통관 완료 데이터(`order.customs_clearance_date` / `customs_completed_at`) 연동 전에는 비활성(`disabled`, `opacity: 0.45`, 툴팁: `수입통관 대기 중`) 상태로 표시되며, 추후 데이터 업데이트 시 자동으로 WIA Blue(`rgb(10, 28, 143)`) 활성 버튼으로 전환되도록 구성.
+* **통관 완료 일자 팝업 모달 및 다국어 키 추가 (`DealerSalesArchive.jsx`, `ko/en translation.json`)**:
+  * 활성 버튼 클릭 시 해당 P/O의 모델·P/O·S/N과 **통관 완료 일자**를 간결하게 안내하는 `CustomsClearanceModal`을 구현하고, `ko`/`en` `translation.json`에 `dealer_sales_archive` 다국어 키를 추가.
 
 ## [2026-12-06] 주요 리스트 페이지 엑셀식 틀 고정(Sticky Freeze Pane) 적용, 사이드바 메뉴 UI·하단 법적 고지 동일 페이지 전환 수정 및 `[WIA 창고]` 딜러 컬럼 추가
 

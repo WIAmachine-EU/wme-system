@@ -573,6 +573,15 @@
     "detail_rental_dealer": "Rental to",
     "detail_rental_period": "Rental Period"
   },
+  "dealer_sales_archive": {
+    "list_title": "My Order List",
+    "header_customs": "CUSTOMS",
+    "customs_pending": "Customs Clearance Pending",
+    "customs_completed": "Cleared",
+    "customs_modal_title": "Import Customs Clearance",
+    "customs_clearance_date": "Customs Clearance Date",
+    "customs_btn_tooltip": "View Customs Clearance Date"
+  },
   "common": {
     "sort_by": "Sort by",
     "sort_default": "Default Sort",

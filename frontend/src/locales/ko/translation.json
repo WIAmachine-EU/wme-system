@@ -573,6 +573,15 @@
     "detail_rental_dealer": "임대 딜러",
     "detail_rental_period": "임대 기간"
   },
+  "dealer_sales_archive": {
+    "list_title": "내 구매 내역",
+    "header_customs": "통관",
+    "customs_pending": "수입통관 대기 중",
+    "customs_completed": "통관 완료",
+    "customs_modal_title": "수입통관 완료 정보",
+    "customs_clearance_date": "통관 완료 일자",
+    "customs_btn_tooltip": "통관 완료 일자 확인"
+  },
   "common": {
     "sort_by": "정렬 기준",
     "sort_default": "기본 정렬",

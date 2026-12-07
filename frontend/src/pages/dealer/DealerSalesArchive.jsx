@@ -22,6 +22,109 @@ const CubeIcon = ({ size = 14 }) => (
   </svg>
 );
 
+const CustomsIcon = ({ size = 15 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    style={{ flexShrink: 0, display: 'block' }}
+    aria-hidden="true"
+  >
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M4 0H13.414L21 7.586V10H19V9H12V2H4C3.448 2 3 2.448 3 3V22H14.5C14.88 22.78 15.38 23.45 16 24H1V3C1 1.343 2.343 0 4 0ZM14 3.414V7H17.586L14 3.414Z"
+    />
+    <rect x="5" y="5" width="5" height="2" />
+    <rect x="5" y="9" width="5" height="2" />
+    <path d="M5 13H15C14.5 13.65 14.15 14.3 13.95 15H7V18H14V20H5V13Z" />
+    <path d="M21 13.17V12H19V13.17C17.27 13.56 16 14.88 16 16.5C16 18.43 17.57 19.25 20 19.25C21.38 19.25 22 19.7 22 20.25C22 20.8 21.38 21.25 20 21.25C18.8 21.25 18.1 20.83 17.9 20.25H16C16.22 21.82 17.43 22.92 19 23.25V24H21V23.25C22.7 22.88 24 21.62 24 20.15C24 18.22 22.43 17.25 20 17.25C18.62 17.25 18 16.8 18 16.25C18 15.7 18.62 15.25 20 15.25C21.1 15.25 21.8 15.65 22 16.25H24C23.78 14.78 22.6 13.54 21 13.17Z" />
+  </svg>
+);
+
+function CustomsClearanceModal({ isOpen, onClose, order, clearanceDate }) {
+  const { t } = useTranslation();
+  if (!isOpen || !order) return null;
+
+  const formatDate = (val) => {
+    if (!val) return '-';
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return String(val);
+    return d.toLocaleDateString();
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+        backgroundColor: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(4px)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999
+      }}
+    >
+      <div
+        className="glass-card"
+        onClick={(e) => e.stopPropagation()}
+        style={{ width: '90%', maxWidth: '460px', padding: '24px', position: 'relative', boxShadow: '0 10px 25px rgba(0,0,0,0.2)' }}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          style={{ position: 'absolute', top: '16px', right: '16px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-primary)' }}
+        >
+          <X size={20} />
+        </button>
+
+        <h2 style={{ margin: '0 0 18px 0', fontSize: '1.15rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ color: 'rgb(10, 28, 143)', display: 'inline-flex' }}>
+            <CustomsIcon size={18} />
+          </span>
+          {t('dealer_sales_archive.customs_modal_title', '수입통관 완료 정보')}
+        </h2>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '12px', display: 'flex', flexWrap: 'wrap', gap: '14px' }}>
+            <span>• {order.product_model?.model_name || '-'}</span>
+            <span>• P/O : <span style={{ color: 'var(--accent-cyan)' }}>{order.reference_no || '-'}</span></span>
+            {order.serial_number && <span>• S/N : {order.serial_number}</span>}
+          </div>
+
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '16px 18px',
+            borderRadius: '10px',
+            backgroundColor: 'var(--bg-secondary)',
+            border: '1px solid var(--border-color)'
+          }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                {t('dealer_sales_archive.customs_clearance_date', '통관 완료 일자')}
+              </span>
+              <span style={{ fontSize: '1.15rem', fontWeight: 700, color: 'rgb(10, 28, 143)' }}>
+                {formatDate(clearanceDate)}
+              </span>
+            </div>
+            <span style={{
+              padding: '4px 10px',
+              borderRadius: '999px',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              backgroundColor: 'rgba(16, 185, 129, 0.14)',
+              color: '#059669',
+              border: '1px solid rgba(16, 185, 129, 0.35)'
+            }}>
+              {t('dealer_sales_archive.customs_completed', '통관 완료')}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CargoDetailModal({ isOpen, onClose, serialNumber, modelName }) {
   const { t } = useTranslation();
   const [data, setData] = useState(null);
@@ -156,6 +259,13 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
   const [selectedSN, setSelectedSN] = useState(null);
   const [selectedModel, setSelectedModel] = useState(null);
 
+  const [customsModalOpen, setCustomsModalOpen] = useState(false);
+  const [selectedCustomsOrder, setSelectedCustomsOrder] = useState(null);
+  const [selectedCustomsDate, setSelectedCustomsDate] = useState(null);
+
+  const getCustomsClearanceDate = (order) =>
+    order?.customs_clearance_date || order?.customs_completed_at || null;
+
   const fetchSoldOrders = async () => {
     setLoading(true);
     try {
@@ -238,20 +348,24 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
   const handleExportCSV = () => {
     if (sortedOrders.length === 0) return;
 
-    const headers = ['DATE', 'ORDER NO', 'MODEL', 'NC', 'S/N', 'P/O', 'STATUS', 'PORT', 'CARGO', 'PICKUP'];
+    const headers = ['DATE', 'ORDER NO', 'MODEL', 'NC', 'S/N', 'P/O', 'STATUS', 'PORT', 'CARGO', 'CUSTOMS', 'PICKUP'];
     const escapeCsv = (val) => `"${String(val ?? '-').replace(/"/g, '""')}"`;
-    const rows = sortedOrders.map(order => [
-      escapeCsv(order.dealer_order_date || order.created_at ? new Date(order.dealer_order_date || order.created_at).toLocaleDateString() : '-'),
-      escapeCsv(order.dealer_order_no || '-'),
-      escapeCsv(order.product_model ? order.product_model.model_name : '-'),
-      escapeCsv(order.nc || '-'),
-      escapeCsv(order.serial_number || '-'),
-      escapeCsv(order.reference_no || '-'),
-      escapeCsv(getStatusLabel(order.current_status)),
-      escapeCsv(getOrderPort(order)),
-      escapeCsv(order.serial_number && order.has_cargo_detail ? 'cm / kg' : '-'),
-      escapeCsv(order.current_status === 'SOLD' ? 'Picked Up' : '-')
-    ]);
+    const rows = sortedOrders.map(order => {
+      const clearanceDate = getCustomsClearanceDate(order);
+      return [
+        escapeCsv(order.dealer_order_date || order.created_at ? new Date(order.dealer_order_date || order.created_at).toLocaleDateString() : '-'),
+        escapeCsv(order.dealer_order_no || '-'),
+        escapeCsv(order.product_model ? order.product_model.model_name : '-'),
+        escapeCsv(order.nc || '-'),
+        escapeCsv(order.serial_number || '-'),
+        escapeCsv(order.reference_no || '-'),
+        escapeCsv(getStatusLabel(order.current_status)),
+        escapeCsv(getOrderPort(order)),
+        escapeCsv(order.serial_number && order.has_cargo_detail ? 'cm / kg' : '-'),
+        escapeCsv(clearanceDate ? new Date(clearanceDate).toLocaleDateString() : '-'),
+        escapeCsv(order.current_status === 'SOLD' ? 'Picked Up' : '-')
+      ];
+    });
 
     let csvContent = "data:text/csv;charset=utf-8,\uFEFF"
       + headers.join(",") + "\n"
@@ -385,6 +499,13 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
     setModalOpen(true);
   };
 
+  const openCustomsModal = (order, clearanceDate) => {
+    if (!order || !clearanceDate) return;
+    setSelectedCustomsOrder(order);
+    setSelectedCustomsDate(clearanceDate);
+    setCustomsModalOpen(true);
+  };
+
   return (
     <div className="page-body">
       <CargoDetailModal
@@ -392,6 +513,12 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
         onClose={() => setModalOpen(false)}
         serialNumber={selectedSN}
         modelName={selectedModel}
+      />
+      <CustomsClearanceModal
+        isOpen={customsModalOpen}
+        onClose={() => setCustomsModalOpen(false)}
+        order={selectedCustomsOrder}
+        clearanceDate={selectedCustomsDate}
       />
 
       <div style={{ marginBottom: '24px', paddingTop: '4px', paddingLeft: '28px' }}>
@@ -476,6 +603,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                   const statusColor = getStatusColor(order.current_status);
                   const isPickedUp = order.current_status === 'SOLD';
                   const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
+                  const customsClearanceDate = getCustomsClearanceDate(order);
+                  const isCustomsCleared = Boolean(customsClearanceDate);
                   return (
                     <div key={order.id} style={{ 
                       background: 'var(--bg-card, #ffffff)', 
@@ -513,11 +642,12 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                         </div>
                       </div>
                       
-                      <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
+                      <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '16px', display: 'flex', gap: '8px' }}>
                         <button
                           onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
                           disabled={!hasCargo}
                           style={{
+                            flex: 1,
                             background: hasCargo ? 'rgb(10, 28, 143)' : 'transparent',
                             border: `1px solid ${hasCargo ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
                             color: hasCargo ? '#ffffff' : 'var(--text-muted)',
@@ -527,11 +657,36 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                             padding: '10px', borderRadius: '8px', fontSize: '14px',
                             cursor: hasCargo ? 'pointer' : 'not-allowed',
                             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                            width: '100%',
                             transition: 'all 0.2s'
                           }}
                         >
                           <CubeIcon size={14} /> {t('dispatch.btn_dimension', 'cm / kg')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => isCustomsCleared && openCustomsModal(order, customsClearanceDate)}
+                          disabled={!isCustomsCleared}
+                          className={isCustomsCleared ? 'btn-wia-gold-hover' : undefined}
+                          title={
+                            isCustomsCleared
+                              ? t('dealer_sales_archive.customs_btn_tooltip', '통관 완료 일자 확인')
+                              : t('dealer_sales_archive.customs_pending', '수입통관 대기 중')
+                          }
+                          style={{
+                            flex: 1,
+                            background: isCustomsCleared ? 'rgb(10, 28, 143)' : 'transparent',
+                            border: `1px solid ${isCustomsCleared ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
+                            color: isCustomsCleared ? '#ffffff' : 'var(--text-muted)',
+                            fontFamily: 'SUITE, sans-serif',
+                            fontWeight: isCustomsCleared ? 600 : 400,
+                            opacity: isCustomsCleared ? 1 : 0.45,
+                            padding: '10px', borderRadius: '8px', fontSize: '14px',
+                            cursor: isCustomsCleared ? 'pointer' : 'not-allowed',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          <CustomsIcon size={15} /> {t('dealer_sales_archive.header_customs', '통관')}
                         </button>
                       </div>
                     </div>
@@ -548,21 +703,22 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
               <thead>
                 <tr>
                   <th 
-                    style={{ width: '4%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
+                    style={{ width: '3%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
                     onClick={() => setSortConfig({ key: null, direction: 'asc' })}
                     title="기본 순서로 리셋"
                   >
                     *
                   </th>
-                  {renderSortHeader('order_date', 'DATE', '9%', 'center')}
-                  {renderSortHeader('order_no', 'ORDER NO', '10%', 'center')}
+                  {renderSortHeader('order_date', 'DATE', '8%', 'center')}
+                  {renderSortHeader('order_no', 'ORDER NO', '9%', 'center')}
                   {renderSortHeader('model', 'MODEL', '11%', 'center')}
-                  {renderSortHeader('nc', 'NC', '7%', 'center')}
-                  {renderSortHeader('sn', 'S/N', '10%', 'center')}
-                  {renderSortHeader('po', 'P/O', '10%', 'center')}
+                  {renderSortHeader('nc', 'NC', '6%', 'center')}
+                  {renderSortHeader('sn', 'S/N', '9%', 'center')}
+                  {renderSortHeader('po', 'P/O', '9%', 'center')}
                   {renderSortHeader('status', 'STATUS', '10%', 'center')}
-                  {renderSortHeader('port', 'PORT', '10%', 'center')}
-                  <th style={{ width: '10%', textAlign: 'center' }}>CARGO</th>
+                  {renderSortHeader('port', 'PORT', '9%', 'center')}
+                  <th style={{ width: '9%', textAlign: 'center' }}>CARGO</th>
+                  <th style={{ width: '8%', textAlign: 'center' }}>{t('dealer_sales_archive.header_customs', '통관')}</th>
                   {renderSortHeader('pickup', 'PICKUP', '9%', 'center')}
                 </tr>
               </thead>
@@ -572,6 +728,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                     const statusColor = getStatusColor(order.current_status);
                     const isPickedUp = order.current_status === 'SOLD';
                     const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
+                    const customsClearanceDate = getCustomsClearanceDate(order);
+                    const isCustomsCleared = Boolean(customsClearanceDate);
 
                     return (
                       <tr key={order.id}>
@@ -631,6 +789,34 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                           </button>
                         </td>
                         <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                          <button
+                            type="button"
+                            onClick={() => isCustomsCleared && openCustomsModal(order, customsClearanceDate)}
+                            disabled={!isCustomsCleared}
+                            className={isCustomsCleared ? 'btn-wia-gold-hover' : undefined}
+                            title={
+                              isCustomsCleared
+                                ? t('dealer_sales_archive.customs_btn_tooltip', '통관 완료 일자 확인')
+                                : t('dealer_sales_archive.customs_pending', '수입통관 대기 중')
+                            }
+                            aria-label={t('dealer_sales_archive.header_customs', '통관')}
+                            style={{
+                              background: isCustomsCleared ? 'rgb(10, 28, 143)' : 'transparent',
+                              border: `1px solid ${isCustomsCleared ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
+                              color: isCustomsCleared ? '#ffffff' : 'var(--text-muted)',
+                              fontFamily: 'SUITE, sans-serif',
+                              fontWeight: isCustomsCleared ? 600 : 400,
+                              opacity: isCustomsCleared ? 1 : 0.45,
+                              padding: '5px 10px', borderRadius: '6px', fontSize: '11px',
+                              cursor: isCustomsCleared ? 'pointer' : 'not-allowed',
+                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                              transition: 'all 0.2s'
+                            }}
+                          >
+                            <CustomsIcon size={15} />
+                          </button>
+                        </td>
+                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
                           {isPickedUp ? (
                             <span style={{ color: 'var(--success-color)', fontWeight: 600 }}>Picked Up</span>
                           ) : (
@@ -642,7 +828,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                   })
                 ) : (
                   <tr>
-                    <td colSpan="11" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                    <td colSpan="12" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
                       내역이 존재하지 않습니다.
                     </td>
                   </tr>
