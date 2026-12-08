@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import io
 import logging
+import re
 import secrets
 from typing import List, Optional
 import jwt
@@ -356,6 +357,7 @@ def on_startup():
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}reservation_expiry_date {timestamp_type}",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}reservation_expiry_alert_sent BOOLEAN DEFAULT FALSE",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}sales_price VARCHAR",
+            f"ALTER TABLE orders ADD COLUMN {if_not_exists}order_month VARCHAR",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}sales_month VARCHAR",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}pickup_date {timestamp_type}",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}dealer_order_no VARCHAR",
@@ -1324,6 +1326,29 @@ def get_orders(
         order_dtos = [schemas.OrderOut.model_validate(o) for o in orders_result]
     return _attach_cargo_detail_flags(order_dtos, db)
 
+def _normalize_order_month(raw_val: Optional[str]) -> Optional[str]:
+    """ORDER MONTH 입력값을 연도/월('YYYY.MM') 형식으로 정규화합니다. (일/날짜 제외)"""
+    if raw_val is None:
+        return None
+    cleaned = str(raw_val).strip()
+    if not cleaned or cleaned == "-":
+        return None
+    m = re.match(r"^(20\d{2})[-./](\d{1,2})(?:[-./]\d{1,2})?$", cleaned)
+    if not m:
+        raise HTTPException(
+            status_code=400,
+            detail="ORDER MONTH는 연도/월 형식(예: 2026-12 또는 2026.12)으로 입력해 주세요.",
+        )
+    year_num = int(m.group(1))
+    month_num = int(m.group(2))
+    if not (2000 <= year_num <= 2100 and 1 <= month_num <= 12):
+        raise HTTPException(
+            status_code=400,
+            detail="ORDER MONTH의 연도 또는 월 범위가 올바르지 않습니다.",
+        )
+    return f"{year_num:04d}.{month_num:02d}"
+
+
 @app.post("/api/orders", response_model=schemas.OrderOut, status_code=status.HTTP_201_CREATED)
 def create_order(
     payload: schemas.OrderCreate,
@@ -1374,6 +1399,8 @@ def create_order(
         detail_spec=payload.detail_spec,
         price=payload.price,
         sales_price=effective_sales_price,
+        order_month=_normalize_order_month(payload.order_month),
+        sales_month=payload.sales_month,
         dealer_order_date=payload.dealer_order_date,
         dealer_order_no=payload.dealer_order_no,
         delivery_request_date=payload.delivery_request_date
@@ -1478,6 +1505,8 @@ def update_order_info(
         order.remark = payload.remark
     if "sales_price" in payload.model_fields_set:
         order.sales_price = payload.sales_price
+    if "order_month" in payload.model_fields_set:
+        order.order_month = _normalize_order_month(payload.order_month)
     if "sales_month" in payload.model_fields_set:
         order.sales_month = payload.sales_month
     if "pickup_date" in payload.model_fields_set:

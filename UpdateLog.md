@@ -1,5 +1,20 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-08] `[Sales List]` `ORDER MONTH` 항목 신설, `INVOICE` 명칭 변경 및 12개 컬럼 순서 개편
+
+### 1. 백엔드 `order_month` 컬럼 신설 및 연도/월 전용 정규화 검증 (`backend/models.py`, `backend/database.py`, `backend/schemas.py`, `backend/main.py`)
+* **`orders.order_month` 스키마·자동 마이그레이션 추가**:
+  * SQLAlchemy 모델(`Order.order_month`), Pydantic 스키마(`OrderBase`, `OrderCreate`, `OrderUpdate`), SQLite(`database.py`) 및 서버 기동(`main.py` `on_startup`) PostgreSQL/SQLite 공용 `ALTER TABLE` 마이그레이션을 추가해 기존 DB에도 무중단으로 `order_month` 컬럼을 반영.
+* **날짜(일) 제외 연도/월(`YYYY.MM`) 전용 정규화(`_normalize_order_month`)**:
+  * 주문 생성(`POST /api/orders`) 및 수정(`PATCH /api/orders/{order_id}`) 시 `ORDER MONTH` 입력값을 `YYYY.MM` 형식(예: `2026.12`)으로 정규화·검증하며, 기존 주문은 자동 채움 없이 빈 값(`-`)으로 유지해 관리자가 월별 판매 주문 기준으로 직접 관리할 수 있도록 구성.
+
+### 2. `[Sales List]` 한/영 동일 12개 컬럼명 통일 및 순서·수정 팝업 개편 (`ko/en translation.json`, `AdminSalesArchive.jsx`)
+* **한국어/영어 동일 컬럼 헤더 및 신규 순서 적용**:
+  * `ko/translation.json` 및 `en/translation.json`의 `menu4` 테이블 헤더를 한/영 동일 표기로 통일하고 기존 `MONTH`를 `INVOICE`로 변경 (`* - ORDER MONTH - DEALER - ORDER DATE - MODEL - S/N - P/O - NC - SELLING - BUYING - INVOICE - PICKUP`).
+* **테이블·정렬·검색·모바일 카드·CSV 및 수정 팝업(`ORDER MONTH`) UI 반영 (`AdminSalesArchive.jsx`)**:
+  * 데스크톱 테이블 12개 컬럼 순서/너비(`colSpan={12}`), 모바일 카드 뷰, 검색 필터(`ORDER MONTH` 포함), 정렬 드롭다운 및 CSV(`Excel Export`) 열 구성을 새 순서와 명칭으로 일괄 동기화.
+  * 정보 수정 모달에 날짜 없이 년도/월만 입력·선택하는 `<input type="month">` 기반 **`ORDER MONTH`** 필드와 **`이번 달` · `초기화`** 빠른 버튼을 추가하고, 기존 `MONTH` 라벨을 `INVOICE (인보이스 발행월)`로 변경.
+
 ## [2026-12-07] 장비 정보 수정 팝업 마스터 코드 매칭, `[WIA 창고]` 위치 정규화·간결 표기 개편 및 딜러 `[내 구매 내역]` 통관 항목 UI 신설
 
 ### 1. 공용 마스터 코드·항구 정규화 유틸리티 신설 (`frontend/src/utils/masterCodeMatcher.js`)
