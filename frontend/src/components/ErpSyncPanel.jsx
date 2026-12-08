@@ -822,7 +822,7 @@ export default function ErpSyncPanel({
             </div>
             <div className="erp-sync-mode-tab-desc">
               {isKo
-                ? "딜러 주문 리스트 엑셀(P/O 기준)으로 기등록 A·F 발주의 빈 칸(ORDER NO·SELLING·MONTH 등)만 안전 보충"
+                ? "딜러 주문 리스트 엑셀(P/O 기준)으로 기등록 A·F 발주의 빈 칸(Order Month·ORDER NO·Selling·Buying·Invoice 등)만 안전 보충"
                 : "Fill empty ('-') fields of existing A & F orders by P/O without overwriting existing values"}
             </div>
           </div>

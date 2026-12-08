@@ -1784,6 +1784,7 @@ def _build_preview_excel(preview_data: Dict[str, Any]) -> bytes:
 # =============================================================================
 
 ENRICH_TARGET_FIELDS: List[Dict[str, str]] = [
+    {"field": "order_month", "label": "ORDER MONTH", "type": "str"},
     {"field": "dealer_order_date", "label": "ORDER DATE", "type": "datetime"},
     {"field": "dealer_order_no", "label": "ORDER NO", "type": "str"},
     {"field": "serial_number", "label": "S/N", "type": "str"},
@@ -1793,24 +1794,29 @@ ENRICH_TARGET_FIELDS: List[Dict[str, str]] = [
     {"field": "etd", "label": "ETD", "type": "datetime"},
     {"field": "eta", "label": "ETA", "type": "datetime"},
     {"field": "sales_price", "label": "SELLING", "type": "str"},
-    {"field": "sales_month", "label": "MONTH", "type": "str"},
+    {"field": "price", "label": "BUYING", "type": "str"},
+    {"field": "sales_month", "label": "INVOICE", "type": "str"},
     {"field": "so_no", "label": "S/O", "type": "str"},
 ]
 
 ENRICH_FIELD_MAP: Dict[str, Dict[str, str]] = {f["field"]: f for f in ENRICH_TARGET_FIELDS}
 
 ENRICH_HEADER_DISPLAY_COLUMNS: List[Dict[str, Optional[str]]] = [
-    {"header": "P/O", "field": "reference_no"},
+    {"header": "Order Month", "field": "order_month"},
+    {"header": "Dealer", "field": "dealer"},
     {"header": "DEALER Order Date", "field": "dealer_order_date"},
     {"header": "DEALER Order no", "field": "dealer_order_no"},
-    {"header": "SerialNo", "field": "serial_number"},
+    {"header": "Model", "field": "model"},
+    {"header": "S/N", "field": "serial_number"},
     {"header": "NC", "field": "nc"},
-    {"header": "Shipment Type", "field": "incoterms"},
-    {"header": "ArrivalPort", "field": "destination_port"},
+    {"header": "P/O", "field": "reference_no"},
+    {"header": "Incoterms", "field": "incoterms"},
+    {"header": "Port", "field": "destination_port"},
     {"header": "ETD", "field": "etd"},
     {"header": "ETA", "field": "eta"},
-    {"header": "selling", "field": "sales_price"},
-    {"header": "Sales month", "field": "sales_month"},
+    {"header": "Selling", "field": "sales_price"},
+    {"header": "Buying", "field": "price"},
+    {"header": "Invoice", "field": "sales_month"},
     {"header": "S/O", "field": "so_no"},
 ]
 
@@ -1821,14 +1827,15 @@ ENRICH_COLUMN_ALIASES: Dict[str, List[str]] = {
     "dealer_order_date": ["dealerorderdate", "orderdate", "podate", "주문일자", "딜러주문일", "발주일"],
     "dealer_order_no": ["dealerorderno", "orderno", "dealerpo", "딜러주문번호", "주문번호"],
     "model": ["model", "modelname", "modelcode", "기종"],
-    "serial_number": ["serialno", "s/n", "sn", "serialnumber", "serial", "호기"],
+    "serial_number": ["s/n", "serialno", "sn", "serialnumber", "serial", "호기"],
     "nc": ["nc", "nccode", "cnc", "controller"],
-    "incoterms": ["shipmenttype", "incoterms", "incoterm", "선적조건", "인코텀즈"],
-    "destination_port": ["arrivalport", "port", "pod", "destport", "destinationport", "도착항"],
+    "incoterms": ["incoterms", "incoterm", "shipmenttype", "선적조건", "인코텀즈"],
+    "destination_port": ["port", "arrivalport", "pod", "destport", "destinationport", "도착항"],
     "etd": ["etd", "etdpol", "b/ldate", "bldate", "출항예정일"],
     "eta": ["eta", "etapod", "etadate", "arrivaldate", "도착예정일"],
     "sales_price": ["selling", "salesprice", "sellingprice", "판매가"],
-    "sales_month": ["salesmonth", "invoicemonth", "month", "매출월"],
+    "price": ["buying", "buyingprice", "구매가", "매입가"],
+    "sales_month": ["invoice", "invoicemonth", "salesmonth", "month", "매출월", "인보이스", "인보이스월"],
     "so_no": ["s/o", "so", "sono", "s/ono", "salesorder"],
 }
 
@@ -1877,34 +1884,49 @@ def clean_enrich_serial_number(val: Any) -> Tuple[Optional[str], Optional[str]]:
     return raw.upper(), None
 
 
-def clean_enrich_sales_price(val: Any) -> Tuple[Optional[str], Optional[str]]:
-    """보충용 판매가(selling) 정제: 괄호 음수 '(121,470)', 음수, 0, 비숫자는 None 제외."""
+def clean_enrich_price(val: Any, label: str = "판매가") -> Tuple[Optional[str], Optional[str]]:
+    """보충용 금액(Selling/Buying) 정제: 괄호 음수 '(121,470)', 음수, 0, 비숫자는 None 제외."""
     raw = _strip_control_chars(val)
     if not raw or raw.lower() in ENRICH_EMPTY_TOKENS:
         return None, None
     if "?" in raw or raw.lower() == "x":
-        return None, f"비정상 판매가 '{raw}' 제외"
+        return None, f"비정상 {label} '{raw}' 제외"
     # 회계 음수 표기 '(121,470)' 또는 음수 '-121470' 차단
     if (raw.startswith("(") and raw.endswith(")")) or raw.startswith("-"):
-        return None, f"음수/반품 판매가 '{raw}' 제외"
+        return None, f"음수/반품 {label} '{raw}' 제외"
     num_str = re.sub(r"[€$£₩,\s]", "", raw)
     num_str = re.sub(r"(?i)eur$", "", num_str).strip()
     try:
         fv = float(num_str)
     except ValueError:
-        return None, f"숫자 형식 오류 판매가 '{raw}' 제외"
+        return None, f"숫자 형식 오류 {label} '{raw}' 제외"
     if fv <= 0:
-        return None, f"0 이하 판매가 '{raw}' 제외"
+        return None, f"0 이하 {label} '{raw}' 제외"
     return (str(int(fv)) if fv.is_integer() else f"{fv:.2f}"), None
 
 
-def clean_enrich_sales_month(val: Any, default_year: int = 2026) -> Tuple[Optional[str], Optional[str]]:
+def clean_enrich_sales_price(val: Any) -> Tuple[Optional[str], Optional[str]]:
+    """보충용 판매가(Selling) 정제."""
+    return clean_enrich_price(val, label="판매가")
+
+
+def clean_enrich_buying_price(val: Any) -> Tuple[Optional[str], Optional[str]]:
+    """보충용 구매가(Buying) 정제."""
+    return clean_enrich_price(val, label="구매가")
+
+
+def _clean_enrich_year_month(
+    val: Any,
+    default_year: int = 2026,
+    label: str = "INVOICE",
+) -> Tuple[Optional[str], Optional[str]]:
     """
-    보충용 Sales month 정규화 (표준 출력: 'YYYY.MM'):
+    연도/월('YYYY.MM') 전용 정규화 (날짜/일 단위 제외):
     - '?' 포함 ('12 ???', '11 ?') -> 월 미확정 -> None 제외
     - 연도만 단독 표기 ('2026', '2027') -> 월 미정 -> None 제외
+    - 엑셀 날짜 객체 또는 'YYYY-MM-DD' -> 날짜(일) 제외하고 'YYYY.MM'만 추출
     - 단일 월 (1~12) -> '{default_year}.{MM:02d}'
-    - '27.01', '27.3', '2026.11', '2026-11' -> 'YYYY.MM'
+    - '27.01', '27.3', '2026.11', '2026-11', '2026년 11월' -> 'YYYY.MM'
     """
     if val is None or (isinstance(val, float) and pd.isna(val)):
         return None, None
@@ -1913,28 +1935,36 @@ def clean_enrich_sales_month(val: Any, default_year: int = 2026) -> Tuple[Option
         dt = parse_excel_datetime(val)
         if dt and 2000 <= dt.year <= 2100:
             return f"{dt.year:04d}.{dt.month:02d}", None
-        return None, f"비정상 매출월 날짜 '{val}' 제외"
+        return None, f"비정상 {label} 날짜 '{val}' 제외"
 
     raw = _strip_control_chars(val)
     if not raw or raw.lower() in ENRICH_EMPTY_TOKENS:
         return None, None
 
     if "?" in raw:
-        return None, f"월 미확정 '{raw}' 제외"
-    if raw.lower() == "x":
-        return None, f"비정상 매출월 '{raw}' 제외"
+        return None, f"월 미확정 {label} '{raw}' 제외"
+    if raw.lower() == "x" or raw in ("0", "0.0"):
+        return None, f"비정상 {label} '{raw}' 제외"
 
     # 연도 단독 표기 ('2026', '2027', '2026.0', '2027.0') -> 월 미정 제외
     if re.match(r"^(20\d{2})(?:\.0+)?$", raw):
-        return None, f"월 미정 연도 표기 '{raw}' 제외"
+        return None, f"월 미정 연도 표기 {label} '{raw}' 제외"
 
-    # YYYY.MM / YYYY-MM / YYYY/MM
-    m_full = re.match(r"^(20\d{2})[-./](\d{1,2})$", raw)
+    # YYYY.MM / YYYY-MM / YYYY/MM (뒤에 날짜 '-DD' 또는 시간이 붙어도 년도/월만 추출)
+    m_full = re.match(r"^(20\d{2})[-./](\d{1,2})(?:[-./]\d{1,2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?)?$", raw)
     if m_full:
         yy, mm = int(m_full.group(1)), int(m_full.group(2))
         if 1 <= mm <= 12:
             return f"{yy:04d}.{mm:02d}", None
-        return None, f"범위 초과 매출월 '{raw}' 제외"
+        return None, f"범위 초과 {label} '{raw}' 제외"
+
+    # 한국어 'YYYY년 MM월'
+    m_kr = re.match(r"^(20\d{2})\s*년\s*(\d{1,2})\s*월?$", raw)
+    if m_kr:
+        yy, mm = int(m_kr.group(1)), int(m_kr.group(2))
+        if 1 <= mm <= 12:
+            return f"{yy:04d}.{mm:02d}", None
+        return None, f"범위 초과 {label} '{raw}' 제외"
 
     # YY.MM / YY.M / YY-MM (예: '27.01', '27.03', '27.3', '26.11')
     m_short = re.match(r"^(\d{2})[-./](\d{1,2})$", raw)
@@ -1942,7 +1972,7 @@ def clean_enrich_sales_month(val: Any, default_year: int = 2026) -> Tuple[Option
         yy_short, mm = int(m_short.group(1)), int(m_short.group(2))
         if 20 <= yy_short <= 49 and 1 <= mm <= 12:
             return f"{2000 + yy_short:04d}.{mm:02d}", None
-        return None, f"비정상 매출월 '{raw}' 제외"
+        return None, f"비정상 {label} '{raw}' 제외"
 
     # 단일 월 숫자 (1~12, '1.0'~'12.0', '11월')
     m_mon = re.match(r"^(\d{1,2})(?:\.0+)?월?$", raw)
@@ -1950,9 +1980,19 @@ def clean_enrich_sales_month(val: Any, default_year: int = 2026) -> Tuple[Option
         mm = int(m_mon.group(1))
         if 1 <= mm <= 12:
             return f"{default_year:04d}.{mm:02d}", None
-        return None, f"범위 초과 월 숫자 '{raw}' 제외"
+        return None, f"범위 초과 월 숫자 {label} '{raw}' 제외"
 
-    return None, f"해석 불가 매출월 '{raw}' 제외"
+    return None, f"해석 불가 {label} '{raw}' 제외"
+
+
+def clean_enrich_order_month(val: Any, default_year: int = 2026) -> Tuple[Optional[str], Optional[str]]:
+    """보충용 Order Month 정규화 ('YYYY.MM', 날짜 제외)."""
+    return _clean_enrich_year_month(val, default_year=default_year, label="ORDER MONTH")
+
+
+def clean_enrich_sales_month(val: Any, default_year: int = 2026) -> Tuple[Optional[str], Optional[str]]:
+    """보충용 Invoice(Sales month) 정규화 ('YYYY.MM')."""
+    return _clean_enrich_year_month(val, default_year=default_year, label="INVOICE")
 
 
 def clean_enrich_so_no(val: Any) -> Tuple[Optional[str], Optional[str]]:
@@ -2116,6 +2156,7 @@ def parse_order_enrichment_excel_bytes(
             return val_out
 
         values = {
+            "order_month": _track("order_month", clean_enrich_order_month(_get(r, "order_month"), default_year=sales_month_year)),
             "dealer_order_date": _track("dealer_order_date", clean_enrich_date(_get(r, "dealer_order_date"), "ORDER DATE")),
             "dealer_order_no": _track("dealer_order_no", clean_enrich_dealer_order_no(_get(r, "dealer_order_no"))),
             "serial_number": _track("serial_number", clean_enrich_serial_number(_get(r, "serial_number"))),
@@ -2125,6 +2166,7 @@ def parse_order_enrichment_excel_bytes(
             "etd": _track("etd", clean_enrich_date(_get(r, "etd"), "ETD")),
             "eta": _track("eta", clean_enrich_date(_get(r, "eta"), "ETA")),
             "sales_price": _track("sales_price", clean_enrich_sales_price(_get(r, "sales_price"))),
+            "price": _track("price", clean_enrich_buying_price(_get(r, "price"))),
             "sales_month": _track("sales_month", clean_enrich_sales_month(_get(r, "sales_month"), default_year=sales_month_year)),
             "so_no": _track("so_no", clean_enrich_so_no(_get(r, "so_no"))),
         }
@@ -2230,8 +2272,10 @@ def _compute_enrichment_preview(
                 "po_type": "F" if ref_no.startswith("F") else ("A" if ref_no.startswith("A") else "OTHER"),
                 "dealer_raw": row["dealer_raw"],
                 "model_raw": row["model_raw"],
+                "order_month": row["values"].get("order_month"),
                 "dealer_order_no": row["values"].get("dealer_order_no"),
                 "sales_price": row["values"].get("sales_price"),
+                "price": row["values"].get("price"),
                 "sales_month": row["values"].get("sales_month"),
             })
             continue
@@ -2419,7 +2463,9 @@ def _execute_atomic_enrichment(req: ApplyEnrichRequest, db: Session) -> Dict[str
                 # 서버단 2차 정제 방어
                 cleaned_val: Any = None
                 anomaly_msg: Optional[str] = None
-                if f_name in ("dealer_order_date", "etd", "eta"):
+                if f_name == "order_month":
+                    cleaned_val, anomaly_msg = clean_enrich_order_month(raw_val, default_year=req.sales_month_year)
+                elif f_name in ("dealer_order_date", "etd", "eta"):
                     cleaned_val, anomaly_msg = clean_enrich_date(raw_val, ENRICH_FIELD_MAP[f_name]["label"])
                 elif f_name == "dealer_order_no":
                     cleaned_val, anomaly_msg = clean_enrich_dealer_order_no(raw_val)
@@ -2441,6 +2487,8 @@ def _execute_atomic_enrichment(req: ApplyEnrichRequest, db: Session) -> Dict[str
                             claimed_sns.add(sn_key)
                 elif f_name == "sales_price":
                     cleaned_val, anomaly_msg = clean_enrich_sales_price(raw_val)
+                elif f_name == "price":
+                    cleaned_val, anomaly_msg = clean_enrich_buying_price(raw_val)
                 elif f_name == "sales_month":
                     cleaned_val, anomaly_msg = clean_enrich_sales_month(raw_val, default_year=req.sales_month_year)
                 elif f_name == "so_no":
@@ -2506,8 +2554,8 @@ def _build_enrich_preview_excel(preview_data: Dict[str, Any]) -> bytes:
 
     headers = [
         "엑셀행", "P/O", "구분", "DB 딜러", "DB 모델", "보충 셀 수",
-        "ORDER DATE", "ORDER NO", "S/N", "NC", "INCOTERMS", "PORT",
-        "ETD", "ETA", "SELLING", "MONTH", "S/O", "제외된 비정상/미정 값",
+        "ORDER MONTH", "ORDER DATE", "ORDER NO", "S/N", "NC", "INCOTERMS", "PORT",
+        "ETD", "ETA", "SELLING", "BUYING", "INVOICE", "S/O", "제외된 비정상/미정 값",
     ]
     ws.row_dimensions[1].height = 24
     for idx, h in enumerate(headers, 1):
@@ -2516,9 +2564,9 @@ def _build_enrich_preview_excel(preview_data: Dict[str, Any]) -> bytes:
         c.alignment = Alignment(horizontal="center", vertical="center")
 
     field_keys = [
-        "dealer_order_date", "dealer_order_no", "serial_number", "nc",
+        "order_month", "dealer_order_date", "dealer_order_no", "serial_number", "nc",
         "incoterms", "destination_port", "etd", "eta",
-        "sales_price", "sales_month", "so_no",
+        "sales_price", "price", "sales_month", "so_no",
     ]
     for r_i, row in enumerate(preview_data.get("enrich_rows", []), 2):
         fd = row.get("fill_display") or {}
@@ -2536,17 +2584,17 @@ def _build_enrich_preview_excel(preview_data: Dict[str, Any]) -> bytes:
         for c_i, v in enumerate(vals, 1):
             cell = ws.cell(r_i, c_i, v)
             cell.font, cell.border = data_font, border
-            if 7 <= c_i <= 17 and v != "":
+            if 7 <= c_i <= 19 and v != "":
                 cell.fill = green_fill
-            elif c_i == 18 and v != "":
+            elif c_i == 20 and v != "":
                 cell.fill = yellow_fill
             cell.alignment = Alignment(
-                horizontal="center" if c_i in (1, 2, 3, 6, 7, 10, 11, 13, 14, 16, 17) else "left",
+                horizontal="center" if c_i in (1, 2, 3, 6, 7, 8, 11, 12, 14, 15, 18, 19) else "left",
                 vertical="center",
                 wrap_text=True,
             )
 
-    for idx, w in enumerate([8, 14, 6, 16, 16, 10, 13, 20, 15, 10, 11, 14, 13, 13, 13, 11, 12, 34], 1):
+    for idx, w in enumerate([8, 14, 6, 16, 16, 10, 13, 13, 20, 15, 10, 11, 14, 13, 13, 13, 13, 11, 12, 34], 1):
         ws.column_dimensions[get_column_letter(idx)].width = w
     ws.freeze_panes = "A2"
 

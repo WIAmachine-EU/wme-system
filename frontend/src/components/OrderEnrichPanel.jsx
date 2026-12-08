@@ -14,21 +14,26 @@ import {
 import "./ErpSyncPanel.css";
 
 const ENRICH_HEADER_COLUMNS = [
-  { header: "P/O", field: "reference_no" },
+  { header: "Order Month", field: "order_month" },
+  { header: "Dealer", field: "dealer" },
   { header: "DEALER Order Date", field: "dealer_order_date" },
   { header: "DEALER Order no", field: "dealer_order_no" },
-  { header: "SerialNo", field: "serial_number" },
+  { header: "Model", field: "model" },
+  { header: "S/N", field: "serial_number" },
   { header: "NC", field: "nc" },
-  { header: "Shipment Type", field: "incoterms" },
-  { header: "ArrivalPort", field: "destination_port" },
+  { header: "P/O", field: "reference_no" },
+  { header: "Incoterms", field: "incoterms" },
+  { header: "Port", field: "destination_port" },
   { header: "ETD", field: "etd" },
   { header: "ETA", field: "eta" },
-  { header: "selling", field: "sales_price" },
-  { header: "Sales month", field: "sales_month" },
+  { header: "Selling", field: "sales_price" },
+  { header: "Buying", field: "price" },
+  { header: "Invoice", field: "sales_month" },
   { header: "S/O", field: "so_no" },
 ];
 
 const FIELD_LABELS = {
+  order_month: "ORDER MONTH",
   dealer_order_date: "ORDER DATE",
   dealer_order_no: "ORDER NO",
   serial_number: "S/N",
@@ -38,13 +43,14 @@ const FIELD_LABELS = {
   etd: "ETD",
   eta: "ETA",
   sales_price: "SELLING",
-  sales_month: "MONTH",
+  price: "BUYING",
+  sales_month: "INVOICE",
   so_no: "S/O",
 };
 
 function formatPreviewValue(fieldKey, val) {
   if (val === null || val === undefined || val === "") return "-";
-  if (fieldKey === "sales_price") {
+  if (fieldKey === "sales_price" || fieldKey === "price") {
     const num = Number(val);
     if (!Number.isNaN(num)) return `€ ${num.toLocaleString()}`;
   }
@@ -174,9 +180,11 @@ export default function OrderEnrichPanel({
         row.db_dealer,
         row.excel_dealer,
         row.db_model,
+        fd.order_month?.new,
         fd.dealer_order_no?.new,
         fd.serial_number?.new,
         fd.so_no?.new,
+        fd.price?.new,
         fd.sales_month?.new,
         fd.destination_port?.new,
       ]
@@ -335,12 +343,14 @@ export default function OrderEnrichPanel({
             {isKo ? "중복 P/O · 비정상 값(0, x, 음수 등) 자동 제외" : "Auto-Exclude Duplicate P/Os & Invalid Values"}
           </span>
           <span className="erp-enrich-rule-pill">
-            {isKo ? "월 미정 Sales month(2026/2027/???) 보충 제외" : "Exclude Undecided Sales Month (Year-only / ???)"}
+            {isKo
+              ? "월 미정 Order Month · Invoice(2026/2027/???) 보충 제외"
+              : "Exclude Undecided Order Month / Invoice (Year-only / ???)"}
           </span>
           <span className="erp-enrich-rule-pill highlight">
             {isKo
-              ? "기등록 F 발주 포함 (SELLING · ORDER NO · MONTH 보충)"
-              : "Includes Existing F Orders (SELLING · ORDER NO · MONTH)"}
+              ? "기등록 F 발주 포함 (Order Month · Selling · Buying · Invoice 보충)"
+              : "Includes Existing F Orders (Order Month · Selling · Buying · Invoice)"}
           </span>
         </div>
 
@@ -409,10 +419,10 @@ export default function OrderEnrichPanel({
           </div>
         </div>
 
-        {/* 보충 대상 12개 헤더 매핑 현황 스트립 */}
+        {/* 보충 대상 16개 헤더 매핑 현황 스트립 */}
         <div className="erp-sync-schema-bar">
           <span className="erp-sync-schema-title">
-            {isKo ? "보충 대상 헤더 (12):" : "Target Enrichment Headers (12):"}
+            {isKo ? "보충 대상 헤더 (16):" : "Target Enrichment Headers (16):"}
           </span>
           {ENRICH_HEADER_COLUMNS.map((col, idx) => {
             const colMap = previewData?.parse_meta?.column_mapping;
@@ -668,8 +678,8 @@ export default function OrderEnrichPanel({
                   onChange={(e) => setSearchText(e.target.value)}
                   placeholder={
                     isKo
-                      ? "P/O, ORDER NO, S/N, 딜러, 모델 검색..."
-                      : "Search P/O, ORDER NO, S/N, Dealer, Model..."
+                      ? "P/O, Order Month, ORDER NO, S/N, 딜러, 모델 검색..."
+                      : "Search P/O, Order Month, ORDER NO, S/N, Dealer, Model..."
                   }
                   className="erp-sync-text-input"
                   style={{ width: "260px", paddingLeft: "30px" }}

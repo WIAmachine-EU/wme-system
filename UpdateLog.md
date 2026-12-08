@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-08] `[Sales List]` `ORDER MONTH` 항목 신설, `INVOICE` 명칭 변경 및 12개 컬럼 순서 개편
+## [2026-12-08] `[Sales List]` 12개 컬럼 개편 및 `[AI 엑셀 동기화]` 주문 정보 일괄 보충 16개 대상 헤더 확장·개편
 
 ### 1. 백엔드 `order_month` 컬럼 신설 및 연도/월 전용 정규화 검증 (`backend/models.py`, `backend/database.py`, `backend/schemas.py`, `backend/main.py`)
 * **`orders.order_month` 스키마·자동 마이그레이션 추가**:
@@ -14,6 +14,14 @@
 * **테이블·정렬·검색·모바일 카드·CSV 및 수정 팝업(`ORDER MONTH`) UI 반영 (`AdminSalesArchive.jsx`)**:
   * 데스크톱 테이블 12개 컬럼 순서/너비(`colSpan={12}`), 모바일 카드 뷰, 검색 필터(`ORDER MONTH` 포함), 정렬 드롭다운 및 CSV(`Excel Export`) 열 구성을 새 순서와 명칭으로 일괄 동기화.
   * 정보 수정 모달에 날짜 없이 년도/월만 입력·선택하는 `<input type="month">` 기반 **`ORDER MONTH`** 필드와 **`이번 달` · `초기화`** 빠른 버튼을 추가하고, 기존 `MONTH` 라벨을 `INVOICE (인보이스 발행월)`로 변경.
+
+### 3. `[AI 엑셀 동기화]` `"P/O 기준 주문 정보 일괄 보충 (DB 빈 칸 '-' 채우기 전용)"` 16개 대상 헤더 개편 (`backend/erp_upload_router.py`, `OrderEnrichPanel.jsx`, `ErpSyncPanel.jsx`)
+* **보충 대상 헤더 16종 순서·명칭 개편 및 하위호환 유지**:
+  * 신규 **`Order Month`**(`order_month`) 및 **`Buying`**(`price`) 추가와 함께 `Dealer`·`Model`을 포함한 16개 헤더 순서(`Order Month - Dealer - DEALER Order Date - DEALER Order no - Model - S/N - NC - P/O - Incoterms - Port - ETD - ETA - Selling - Buying - Invoice - S/O`)를 백엔드·프론트엔드(`보충 대상 헤더 (16)` / `Target Enrichment Headers (16)`)에 일괄 적용.
+  * 4개 변경 헤더(`SerialNo` → `S/N`, `Shipment Type` → `Incoterms`, `ArrivalPort` → `Port`, `Sales month` → `Invoice`)를 최우선 정확 매칭(`exact`)으로 승격하면서도 기존 양식 별칭 하위호환을 유지.
+* **신규 `Order Month`(연도/월 전용) · `Buying` 정제 및 검수 리포트 확장 (`erp_upload_router.py`, `OrderEnrichPanel.jsx`)**:
+  * `clean_enrich_order_month`로 엑셀 날짜·`YYYY-MM-DD`·`YYYY.MM`·단일 월(1~12) 입력에서 날짜(일)를 제외하고 `YYYY.MM` 단위로만 보충하며, `clean_enrich_buying_price`로 `Buying` 금액 정제(0·음수·괄호 음수 차단) 후 DB 빈 칸(`-`/NULL)에만 원자적 반영(기존 DB 값 100% 보존).
+  * 미리보기 검수 `.xlsx` 리포트(20열: `ORDER MONTH`, `BUYING`, `INVOICE` 포함), UI 금액 포맷(`€`), 검색 필터 및 탭 안내 문구(`ErpSyncPanel.jsx`)를 함께 동기화.
 
 ## [2026-12-07] 장비 정보 수정 팝업 마스터 코드 매칭, `[WIA 창고]` 위치 정규화·간결 표기 개편 및 딜러 `[내 구매 내역]` 통관 항목 UI 신설
 
