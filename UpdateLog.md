@@ -1,4 +1,4 @@
-﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
 ## [2026-12-09] 창고 출고증 이메일 자동 수집(Cloudflare Worker · R2 · Gemini OCR) 파이프라인 구축 및 `[WIA 창고]` `픽업` 항목·출고증 다운로드 기능 신설
 
@@ -12,8 +12,9 @@
   * **창고 5종 정규화 정책 보호**: `confirm-pickup` 시 창고 운영사명(`TCO`, `rollbo` 등)은 `order_documents.detected_warehouse`에만 보관하고 `orders.warehouse`에는 공식 4개 창고만 반영되도록 보호하며, `DISPATCHED` 상태 전환 시 `OrderStatusHistory` 감사 이력을 자동 기록.
   * **인증 다운로드 401 방지 및 R2 버킷 호환 (`GET /api/warehouse/documents/{doc_id}/download`)**: 프론트엔드 Bearer 인증 `fetch()`용 `?mode=url`(5분 R2 Presigned URL JSON 응답)과 `?mode=presigned`(307), `?mode=stream`(PDF 스트리밍)을 모두 지원하며, `R2_PICKUP_BUCKET_NAME` → 기존 `R2_BUCKET_NAME`(`wmeins`) 순으로 인식해 기존 스토리지 설정과 충돌 없이 동작.
 
-### 2. Cloudflare Email Worker 풀 패키지 추가 (`cloudflare-pickup-worker/`)
-* `package.json`, `wrangler.toml`, `worker.js`, `README.md`를 추가하여 Outlook 자동 전달 규칙(`pickup@wmeins.eu`) 수신 → 발신자 화이트리스트 검증 → `postal-mime` MIME 파싱 및 인라인 서명 이미지(GIF/PNG) 제외 → 순수 PDF만 Cloudflare R2(`warehouse/pickup/YYYY/MM/...`) 직접 저장 → Render FastAPI 경량 Webhook 호출 → 장애 시 백업 메일 자동 포워딩 파이프라인 구성.
+### 2. Cloudflare Email Worker 풀 패키지 추가 및 운영 엔드포인트·R2 버킷 연동 정렬 (`cloudflare-pickup-worker/`)
+* `package.json`, `package-lock.json`, `wrangler.toml`, `worker.js`, `README.md`를 추가하여 Outlook 자동 전달 규칙(`pickup@wmeins.eu`) 수신 → 발신자 화이트리스트 검증 → `postal-mime` MIME 파싱 및 인라인 서명 이미지(GIF/PNG) 제외 → 순수 PDF만 Cloudflare R2(`warehouse/pickup/YYYY/MM/...`) 직접 저장 → Render FastAPI 경량 Webhook 호출 → 장애 시 백업 메일 자동 포워딩 파이프라인 구성.
+* `wrangler.toml`의 `WMEINS_R2` 바인딩 버킷명을 현재 운영 R2 버킷인 **`wmeins`** 으로 일치시키고, `RENDER_WEBHOOK_URL`을 실제 운영 Render 백엔드 주소(**`https://wme-system-backend.onrender.com/api/warehouse/inbound-pickup`**)로 설정 완료.
 
 ### 3. `[WIA 창고]` `픽업` 항목(트럭 아이콘 버튼), 픽업 상세·출고증 다운로드 팝업 및 검수 함 UI 구축 (`AdminDispatch.jsx`, `ko/en translation.json`)
 * **`화물정보`–`진행` 사이 `픽업` (`Pickup`) 컬럼 및 트럭 아이콘 버튼 배치**:
