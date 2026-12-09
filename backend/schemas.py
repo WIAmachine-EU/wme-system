@@ -291,6 +291,13 @@ class OrderOut(OrderBase):
     current_status_changed_at: datetime
     created_at: datetime
     has_cargo_detail: bool = False
+    has_pickup_slip: bool = False
+    pickup_doc_id: Optional[int] = None
+    pickup_doc_count: int = 0
+    pickup_doc_date: Optional[str] = None
+    pickup_doc_warehouse: Optional[str] = None
+    pickup_doc_filename: Optional[str] = None
+    pickup_doc_status: Optional[str] = None
     product_model: Optional[ProductModelOut] = None
     dealer_company: Optional[DealerCompanyOut] = None
     reserved_dealer: Optional[DealerCompanyOut] = None

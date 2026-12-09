@@ -1,4 +1,28 @@
-# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+
+## [2026-12-09] 창고 출고증 이메일 자동 수집(Cloudflare Worker · R2 · Gemini OCR) 파이프라인 구축 및 `[WIA 창고]` `픽업` 항목·출고증 다운로드 기능 신설
+
+### 1. 창고 출고증(`OrderDocument`) DB 모델·마이그레이션 및 R2·Gemini OCR 연동 API 구축 (`backend/models.py`, `backend/schemas.py`, `backend/warehouse_inbound_router.py`, `backend/main.py`, `backend/requirements.txt`, `backend/migrations/add_order_documents.sql`)
+* **`order_documents` 테이블·Enum 신설 및 SQLite/PostgreSQL 자동 마이그레이션**:
+  * `models.py`에 `DocumentType`(`PICKUP_SLIP`, `PACKING_LIST`, `POD`, `CUSTOMS`, `OTHER`), `DocumentMatchStatus`(`AUTO_MATCHED`, `NEEDS_REVIEW`, `CONFIRMED`, `REJECTED`), `OrderDocument` 모델 및 `Order.documents` 관계를 추가하고, `main.py` `on_startup()`에서 SQLite/PostgreSQL 공용 인덱스(PostgreSQL 부분 유니크 중복 방지 인덱스 포함)가 자동 생성되도록 구성. Render PostgreSQL 수동 실행용 Idempotent DDL(`backend/migrations/add_order_documents.sql`) 함께 제공.
+  * `schemas.py` `OrderOut`에 픽업 요약 필드(`has_pickup_slip`, `pickup_doc_id`, `pickup_doc_count`, `pickup_doc_date`, `pickup_doc_warehouse`, `pickup_doc_filename`, `pickup_doc_status`)를 추가하고, `GET /api/orders`에서 `_attach_pickup_document_flags()` 1회 배치 조회로 N+1 쿼리 없이 부착(딜러 계정 비노출 격리 유지).
+* **창고 출고증 수신·OCR·검수·보안 다운로드 라우터 신설 (`backend/warehouse_inbound_router.py`)**:
+  * `POST /api/warehouse/inbound-pickup`: `X-Inbound-Secret` 상수시간 HMAC 검증 → `(email_message_id, file_sha256)` 멱등 중복 차단 → R2 PDF 조회 → Gemini 멀티모달 OCR(`google-genai` 우선, `google-generativeai` 자동 폴백, `requirements.txt`에 `google-genai>=1.0.0` 추가) → S/N 정규화 및 **Model + S/N 교차 검증**(모델 불일치 시 오매칭 방지를 위해 `NEEDS_REVIEW` 자동 분기 및 후보 주문 안내) → `Auslieferquittung_{Model}_{SN}_{YYYY-MM-DD}.pdf` 표준 파일명 생성.
+  * `GET /api/warehouse/orders/{order_id}/documents`, `GET /api/warehouse/documents/review-queue`, `POST /api/warehouse/documents/{doc_id}/confirm-pickup`, `POST /api/warehouse/documents/{doc_id}/reject` 엔드포인트 구성.
+  * **창고 5종 정규화 정책 보호**: `confirm-pickup` 시 창고 운영사명(`TCO`, `rollbo` 등)은 `order_documents.detected_warehouse`에만 보관하고 `orders.warehouse`에는 공식 4개 창고만 반영되도록 보호하며, `DISPATCHED` 상태 전환 시 `OrderStatusHistory` 감사 이력을 자동 기록.
+  * **인증 다운로드 401 방지 및 R2 버킷 호환 (`GET /api/warehouse/documents/{doc_id}/download`)**: 프론트엔드 Bearer 인증 `fetch()`용 `?mode=url`(5분 R2 Presigned URL JSON 응답)과 `?mode=presigned`(307), `?mode=stream`(PDF 스트리밍)을 모두 지원하며, `R2_PICKUP_BUCKET_NAME` → 기존 `R2_BUCKET_NAME`(`wmeins`) 순으로 인식해 기존 스토리지 설정과 충돌 없이 동작.
+
+### 2. Cloudflare Email Worker 풀 패키지 추가 (`cloudflare-pickup-worker/`)
+* `package.json`, `wrangler.toml`, `worker.js`, `README.md`를 추가하여 Outlook 자동 전달 규칙(`pickup@wmeins.eu`) 수신 → 발신자 화이트리스트 검증 → `postal-mime` MIME 파싱 및 인라인 서명 이미지(GIF/PNG) 제외 → 순수 PDF만 Cloudflare R2(`warehouse/pickup/YYYY/MM/...`) 직접 저장 → Render FastAPI 경량 Webhook 호출 → 장애 시 백업 메일 자동 포워딩 파이프라인 구성.
+
+### 3. `[WIA 창고]` `픽업` 항목(트럭 아이콘 버튼), 픽업 상세·출고증 다운로드 팝업 및 검수 함 UI 구축 (`AdminDispatch.jsx`, `ko/en translation.json`)
+* **`화물정보`–`진행` 사이 `픽업` (`Pickup`) 컬럼 및 트럭 아이콘 버튼 배치**:
+  * 데스크톱 테이블(총 12개 컬럼 합계 100%, `colSpan={12}`)과 모바일 카드 뷰의 `화물정보`와 `진행` 항목 사이에 `Truck` 아이콘 버튼을 추가.
+  * 픽업 완료 정보(`has_pickup_slip` 또는 `pickup_date`)가 없으면 비활성(`disabled`, `opacity: 0.45`), 정보가 있으면 WIA Blue(`rgb(10, 28, 143)`) 활성 버튼으로 표시.
+* **픽업 정보 및 창고 출고증 다운로드 팝업 (`PickupDetailModal`)**:
+  * 활성 트럭 버튼 클릭 시 **픽업 날짜(시간 정보 제외 `YYYY-MM-DD`)**, **창고 위치**, **S/N**, **모델**, **딜러 이름** 5개 핵심 정보를 표시하고, 해당 Model·S/N과 일치하는 R2 저장 창고 출고증 PDF를 인증 헤더 기반 Presigned URL(또는 스트림 폴백)로 즉시 다운로드 및 선택적 픽업일 확정 반영 지원.
+* **상단 `출고증 검수 함` 배지 및 검수 모달 (`PickupReviewQueueModal`)**:
+  * 미매칭(`NEEDS_REVIEW`) 및 미확정(`AUTO_MATCHED`) 출고증 건수를 헤더 배지로 안내하고, 팝업에서 PDF 미리 다운로드, 대상 장비(`P/O / S/N / 모델`) 수동 연결, 픽업일 보정·확정(기본 `[WIA 창고]` 유지, 체크 시 `DISPATCHED` 동시 전환) 및 무관 문서 제외 처리를 지원하며, `ko`/`en` `translation.json` 다국어 키를 동기화.
 
 ## [2026-12-08] `[Sales List]` 12개 컬럼 개편 및 `[AI 엑셀 동기화]` 주문 정보 일괄 보충 16개 대상 헤더 확장·개편
 

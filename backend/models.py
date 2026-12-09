@@ -27,6 +27,19 @@ class OrderDirection(str, enum.Enum):
     FORWARD = "FORWARD"
     BACKWARD = "BACKWARD"
 
+class DocumentType(str, enum.Enum):
+    PICKUP_SLIP = "PICKUP_SLIP"       # 창고 출고증 (Auslieferquittung)
+    PACKING_LIST = "PACKING_LIST"     # 패킹리스트
+    POD = "POD"                       # 인수증 (Proof of Delivery)
+    CUSTOMS = "CUSTOMS"               # 통관/ATB 서류
+    OTHER = "OTHER"
+
+class DocumentMatchStatus(str, enum.Enum):
+    AUTO_MATCHED = "AUTO_MATCHED"     # AI 추출 S/N(+모델)으로 orders 자동 매칭 완료
+    NEEDS_REVIEW = "NEEDS_REVIEW"     # S/N 미인식, DB 미등록 또는 모델 불일치 (수동 검수 대기)
+    CONFIRMED = "CONFIRMED"           # 관리자 검수 및 출고일/연결 확정
+    REJECTED = "REJECTED"             # 무관 문서/중복 등으로 제외 처리
+
 class DealerCompany(Base):
     __tablename__ = "dealer_companies"
 
@@ -239,6 +252,7 @@ class Order(Base):
     
     history = relationship("OrderStatusHistory", back_populates="order", cascade="all, delete-orphan")
     promotion = relationship("PromotionInventory", back_populates="order", uselist=False, cascade="all, delete-orphan")
+    documents = relationship("OrderDocument", back_populates="order")
 
 class OrderStatusHistory(Base):
     __tablename__ = "order_status_history"
@@ -315,3 +329,40 @@ class CargoDetail(Base):
     gross_weight = Column(String, nullable=True)
     cbm = Column(String, nullable=True)
     packages_count = Column(Integer, nullable=True)
+
+class OrderDocument(Base):
+    __tablename__ = "order_documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    # 미매칭 문서도 유실 없이 보관하기 위해 nullable=True 허용
+    order_id = Column(Integer, ForeignKey("orders.id", ondelete="SET NULL"), nullable=True, index=True)
+    doc_type = Column(Enum(DocumentType), default=DocumentType.PICKUP_SLIP, nullable=False)
+    match_status = Column(Enum(DocumentMatchStatus), default=DocumentMatchStatus.NEEDS_REVIEW, nullable=False, index=True)
+
+    # R2 스토리지 메타데이터
+    storage_key = Column(String, nullable=False, index=True)
+    original_filename = Column(String, nullable=False)
+    display_filename = Column(String, nullable=True)  # 예: Auslieferquittung_L5100L_G1112-0028_2026-11-30.pdf
+    file_size = Column(Integer, nullable=True)
+    mime_type = Column(String, default="application/pdf", nullable=False)
+    file_sha256 = Column(String(64), nullable=True, index=True)
+
+    # 이메일 추적 및 중복 방지(Idempotency) 메타데이터
+    email_message_id = Column(String, nullable=True, index=True)
+    sender_email = Column(String, nullable=True)
+    email_subject = Column(String, nullable=True)
+
+    # AI(Gemini) OCR 판독 결과 핵심 필드
+    detected_serial_number = Column(String, nullable=True, index=True)
+    detected_model = Column(String, nullable=True)
+    detected_pickup_date = Column(DateTime, nullable=True)
+    detected_warehouse = Column(String, nullable=True)  # 예: 'TCO', 'rollbo'
+    document_no = Column(String, nullable=True)         # 예: TCO Auslagerung 번호 '783547'
+    extracted_json = Column(JSON, nullable=True)        # 전체 OCR 추출 JSON (차량번호, 기사명, ATB번호, 중량, CBM 등)
+
+    # 출고일/상태 적용 이력
+    pickup_applied_to_order = Column(Boolean, default=False, nullable=False)
+    pickup_applied_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    order = relationship("Order", back_populates="documents")

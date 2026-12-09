@@ -1,0 +1,977 @@
+"""
+WMEINS Warehouse Inbound Email & Document Download Router
+=========================================================
+Cloudflare Email Worker -> R2 -> Render FastAPI(Gemini OCR) -> PostgreSQL(order_documents)
+연동 모듈입니다.
+"""
+
+from __future__ import annotations
+
+import datetime
+import hmac
+import io
+import json
+import logging
+import os
+import re
+from typing import Any, Callable, Dict, List, Optional
+from urllib.parse import quote
+
+import boto3
+from botocore.config import Config as BotoConfig
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, joinedload
+
+import models
+from database import get_db
+from utils.warehouse_utils import EXPLICIT_EMPTY_WAREHOUSE, normalize_warehouse_value
+
+logger = logging.getLogger(__name__)
+
+
+# =============================================================================
+# 1. Pydantic 스키마
+# =============================================================================
+class InboundAttachmentMeta(BaseModel):
+    storage_key: str
+    original_filename: str
+    file_size: int = 0
+    mime_type: str = "application/pdf"
+    file_sha256: str
+
+
+class InboundPickupEmailPayload(BaseModel):
+    email_message_id: str
+    envelope_from: str
+    envelope_to: Optional[str] = None
+    header_from: Optional[str] = None
+    subject: str = ""
+    body_text: str = ""
+    received_at: Optional[str] = None
+    attachments: List[InboundAttachmentMeta] = Field(default_factory=list)
+
+
+class ConfirmPickupRequest(BaseModel):
+    order_id: Optional[int] = Field(None, description="미매칭 문서 수동 연결 시 대상 orders.id")
+    pickup_date: Optional[str] = Field(None, description="수동 보정 출고일 (YYYY-MM-DD), 미입력 시 AI 판독일 사용")
+    update_order_status: bool = Field(True, description="True 시 주문 상태를 DISPATCHED로 전환 (이미 SOLD면 유지)")
+
+
+class RejectDocumentRequest(BaseModel):
+    reason: Optional[str] = Field(None, description="제외 처리 사유 (선택)")
+
+
+# =============================================================================
+# 2. Cloudflare R2 클라이언트 유틸리티 (boto3 S3 호환 + 로컬 개발 폴백)
+# =============================================================================
+def _has_r2_config() -> bool:
+    return all([
+        os.getenv("R2_ENDPOINT_URL"),
+        os.getenv("R2_ACCESS_KEY_ID"),
+        os.getenv("R2_SECRET_ACCESS_KEY"),
+    ])
+
+
+def _get_r2_client():
+    endpoint_url = os.getenv("R2_ENDPOINT_URL")
+    access_key = os.getenv("R2_ACCESS_KEY_ID")
+    secret_key = os.getenv("R2_SECRET_ACCESS_KEY")
+    if not all([endpoint_url, access_key, secret_key]):
+        raise RuntimeError(
+            "R2 환경변수(R2_ENDPOINT_URL, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)가 누락되었습니다."
+        )
+    return boto3.client(
+        "s3",
+        endpoint_url=endpoint_url,
+        aws_access_key_id=access_key,
+        aws_secret_access_key=secret_key,
+        region_name="auto",
+        config=BotoConfig(signature_version="s3v4"),
+    )
+
+
+def _get_r2_bucket() -> str:
+    # 전용 버킷(R2_PICKUP_BUCKET_NAME)이 지정되면 우선 사용하고,
+    # 없으면 기존 storage.py의 R2_BUCKET_NAME을 그대로 재사용하여 설정 충돌을 방지합니다.
+    return (
+        os.getenv("R2_PICKUP_BUCKET_NAME")
+        or os.getenv("R2_BUCKET_NAME")
+        or "wmeins-documents"
+    )
+
+
+def _resolve_local_storage_path(storage_key: str) -> Optional[str]:
+    base_dir = os.path.realpath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "documents")
+    )
+    normalized_key = storage_key.lstrip("/\\")
+    candidate = os.path.realpath(os.path.join(base_dir, normalized_key))
+    if candidate.startswith(base_dir + os.sep) and os.path.isfile(candidate):
+        return candidate
+    flat_candidate = os.path.realpath(os.path.join(base_dir, os.path.basename(normalized_key)))
+    if flat_candidate.startswith(base_dir + os.sep) and os.path.isfile(flat_candidate):
+        return flat_candidate
+    return None
+
+
+def download_r2_bytes(storage_key: str) -> bytes:
+    if _has_r2_config():
+        client = _get_r2_client()
+        obj = client.get_object(Bucket=_get_r2_bucket(), Key=storage_key)
+        return obj["Body"].read()
+
+    local_path = _resolve_local_storage_path(storage_key)
+    if local_path:
+        with open(local_path, "rb") as f:
+            return f.read()
+
+    raise RuntimeError(
+        "R2 환경변수(R2_ENDPOINT_URL, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)가 설정되지 않았고 로컬 문서도 찾을 수 없습니다."
+    )
+
+
+def _safe_ascii_filename(download_filename: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", download_filename or "pickup_slip.pdf")
+    if not cleaned.lower().endswith(".pdf"):
+        cleaned += ".pdf"
+    return cleaned
+
+
+def generate_r2_presigned_download_url(
+    storage_key: str,
+    download_filename: str,
+    expires_in: int = 300,
+) -> str:
+    client = _get_r2_client()
+    ascii_name = _safe_ascii_filename(download_filename)
+    encoded_name = quote(download_filename)
+    disposition = f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{encoded_name}"
+    return client.generate_presigned_url(
+        ClientMethod="get_object",
+        Params={
+            "Bucket": _get_r2_bucket(),
+            "Key": storage_key,
+            "ResponseContentType": "application/pdf",
+            "ResponseContentDisposition": disposition,
+        },
+        ExpiresIn=expires_in,
+    )
+
+
+# =============================================================================
+# 3. Gemini 멀티모달 출고증(Auslieferquittung) OCR 및 구조화 추출
+# =============================================================================
+EXTRACTION_PROMPT = """
+You are a logistics document extraction specialist for WIA Machine Tools Europe GmbH.
+Analyze the attached German warehouse pickup slip PDF (e.g., TCO-AUSLIEFERQUITTUNG or Rollbo release document) together with the email subject/body context.
+Extract the following fields strictly as JSON:
+{
+  "warehouse_name": "Short normalized code such as 'TCO' or 'rollbo', or raw warehouse name",
+  "document_no": "Release/Auslagerung number (e.g., '783547')",
+  "pickup_date": "Actual pickup/Auslieferung date formatted strictly as YYYY-MM-DD (convert DD.MM.YYYY like 30.11.2026 -> 2026-11-30)",
+  "pickup_time": "Time string if present (e.g., '14:15')",
+  "recipient": "Empfaenger / Dealer name (e.g., 'ATON MI ltd')",
+  "truck_plates": ["List of LKW Kennzeichen strings"],
+  "driver_name": "LKW Fahrer Name if present",
+  "machines": [
+    {
+      "serial_number": "Equipment S/N from Referenz-Nr. or S/No. (e.g., 'G1112-0028', uppercase, deduplicated per machine even if listed across box 1/2 and 2/2)",
+      "model": "Base machine model without (C/C) suffix (e.g., 'L5100L')"
+    }
+  ],
+  "total_packages": 2,
+  "total_gross_weight_kg": 17000,
+  "total_volume_cbm": 85,
+  "vessel": "ex Schiff if present (e.g., 'ONE TRIBUTE')",
+  "container_nos": ["ex Ctr. No. list"],
+  "atb_numbers": ["ex Zoll-Nummer / ATB numbers list"],
+  "confidence": 0.98
+}
+Rules:
+- A single machine often has 2 boxes (C/No. 1/2 Main machine + C/No. 2/2 Chip Conveyor C/C) with the SAME S/N. Deduplicate machines by serial_number.
+- If a single PDF genuinely covers multiple distinct S/Ns, list each distinct machine in "machines".
+- Read S/N carefully from the PDF first; use email subject only to disambiguate blurred characters.
+- Return ONLY valid JSON without markdown fences.
+"""
+
+
+def _parse_json_object_text(raw_text: str) -> Dict[str, Any]:
+    cleaned = (raw_text or "").strip()
+    if cleaned.startswith("```json"):
+        cleaned = cleaned[7:]
+    elif cleaned.startswith("```"):
+        cleaned = cleaned[3:]
+    if cleaned.endswith("```"):
+        cleaned = cleaned[:-3]
+    cleaned = cleaned.strip()
+
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            return parsed
+        return {"machines": [], "raw_response": raw_text}
+    except json.JSONDecodeError:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end != -1 and end > start:
+            parsed = json.loads(cleaned[start : end + 1])
+            if isinstance(parsed, dict):
+                return parsed
+        raise
+
+
+def extract_pickup_slip_with_gemini(
+    pdf_bytes: bytes,
+    email_subject: str = "",
+    email_body: str = "",
+) -> Dict[str, Any]:
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        return {"error": "GEMINI_API_KEY not configured", "machines": []}
+
+    model_name = os.getenv("GEMINI_OCR_MODEL", "gemini-2.5-flash")
+    context_text = (
+        f"Email Subject: {email_subject}\n"
+        f"Email Body Snippet: {(email_body or '')[:1000]}\n"
+    )
+    full_prompt = context_text + "\n" + EXTRACTION_PROMPT
+
+    # 1) 신규 공식 SDK (google-genai) 우선 사용
+    try:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=api_key)
+        resp = client.models.generate_content(
+            model=model_name,
+            contents=[
+                types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf"),
+                full_prompt,
+            ],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.0,
+            ),
+        )
+        return _parse_json_object_text(resp.text or "")
+    except ImportError:
+        logger.info("google-genai 미설치 상태: google-generativeai 폴백으로 출고증 OCR 수행")
+
+    # 2) 기존 설치 SDK (google-generativeai) 폴백
+    import google.generativeai as legacy_genai
+
+    legacy_genai.configure(api_key=api_key)
+    model = legacy_genai.GenerativeModel(
+        model_name,
+        generation_config={
+            "temperature": 0.0,
+            "response_mime_type": "application/json",
+        },
+    )
+    resp = model.generate_content(
+        [
+            {"mime_type": "application/pdf", "data": pdf_bytes},
+            full_prompt,
+        ]
+    )
+    return _parse_json_object_text(getattr(resp, "text", "") or "")
+
+
+# =============================================================================
+# 4. 정규화 / 매칭 / 검증 유틸리티
+# =============================================================================
+def _norm_sn(sn: Optional[str]) -> Optional[str]:
+    if not sn:
+        return None
+    s = re.sub(r"\s+", "", str(sn).strip()).upper()
+    return s if len(s) >= 4 else None
+
+
+def _compact_alnum(val: Optional[str]) -> str:
+    if not val:
+        return ""
+    return re.sub(r"[^A-Z0-9]+", "", str(val).upper())
+
+
+def _normalize_model_token(val: Optional[str]) -> str:
+    if not val:
+        return ""
+    s = str(val).upper().strip()
+    # (C/C), CHIP CONVEYOR 등 부속품 표기 및 제조사 접두어 제거
+    s = re.sub(r"\(\s*C\s*/\s*C\s*\)", " ", s)
+    s = re.sub(r"\b(?:HYUNDAI|WIA|MACHINE\s*TOOLS?|CHIP\s*CONVEYOR|C/C)\b", " ", s)
+    return _compact_alnum(s)
+
+
+def _models_are_compatible(
+    detected_model: Optional[str],
+    order_model_name: Optional[str],
+    order_model_code: Optional[str] = None,
+) -> Optional[bool]:
+    """
+    AI 판독 모델명과 주문 DB 모델명(model_name / model_code)의 정합성을 교차 검증합니다.
+    - 둘 중 하나라도 비어 있으면 None (판단 유보, S/N 기준 매칭 허용)
+    - 정규화 토큰이 일치하거나 포함 관계(예: L5100L vs L5100LM)이면 True
+    - 명확히 다른 기종(예: L5100L vs KF5600)이면 False -> NEEDS_REVIEW 분기
+    """
+    det = _normalize_model_token(detected_model)
+    if not det or len(det) < 2:
+        return None
+
+    candidates = [
+        tok
+        for tok in (
+            _normalize_model_token(order_model_name),
+            _normalize_model_token(order_model_code),
+        )
+        if tok and len(tok) >= 2
+    ]
+    if not candidates:
+        return None
+
+    for cand in candidates:
+        if det == cand:
+            return True
+        if len(det) >= 3 and len(cand) >= 3 and (det in cand or cand in det):
+            return True
+    return False
+
+
+def _find_order_by_serial(db: Session, normalized_sn: str) -> Optional[models.Order]:
+    # 1차: 정확한 대문자·공백제거 S/N 일치
+    order = (
+        db.execute(
+            select(models.Order)
+            .options(joinedload(models.Order.product_model), joinedload(models.Order.dealer_company))
+            .where(func.upper(func.trim(models.Order.serial_number)) == normalized_sn)
+        )
+        .scalars()
+        .first()
+    )
+    if order is not None:
+        return order
+
+    # 2차: 하이픈 누락/오타(예: G11120028 vs G1112-0028) 보정 매칭
+    target_compact = _compact_alnum(normalized_sn)
+    if len(target_compact) < 5:
+        return None
+    candidates = (
+        db.execute(
+            select(models.Order)
+            .options(joinedload(models.Order.product_model), joinedload(models.Order.dealer_company))
+            .where(models.Order.serial_number.isnot(None))
+        )
+        .scalars()
+        .all()
+    )
+    for cand in candidates:
+        if _compact_alnum(cand.serial_number) == target_compact:
+            return cand
+    return None
+
+
+def _parse_iso_date(date_str: Optional[str]) -> Optional[datetime.datetime]:
+    """출고일(시간 정보 제외, YYYY-MM-DD 자정 고정) 파싱."""
+    if not date_str:
+        return None
+    s = str(date_str).strip()
+    m = re.match(r"^(20\d{2})[-./](\d{1,2})[-./](\d{1,2})", s)
+    if m:
+        try:
+            return datetime.datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            return None
+    m_de = re.match(r"^(\d{1,2})\.(\d{1,2})\.(20\d{2})", s)
+    if m_de:
+        try:
+            return datetime.datetime(int(m_de.group(3)), int(m_de.group(2)), int(m_de.group(1)))
+        except ValueError:
+            return None
+    return None
+
+
+def _format_date_only(dt: Optional[datetime.datetime]) -> Optional[str]:
+    if not dt:
+        return None
+    return dt.strftime("%Y-%m-%d")
+
+
+def _build_display_filename(
+    model_name: Optional[str],
+    serial_number: Optional[str],
+    pickup_dt: Optional[datetime.datetime],
+    original_filename: str,
+) -> str:
+    parts = ["Auslieferquittung"]
+    if model_name:
+        cleaned_model = re.sub(r"[^A-Za-z0-9_-]", "", str(model_name))
+        if cleaned_model:
+            parts.append(cleaned_model)
+    if serial_number:
+        cleaned_sn = re.sub(r"[^A-Za-z0-9_-]", "", str(serial_number))
+        if cleaned_sn:
+            parts.append(cleaned_sn)
+    if pickup_dt:
+        parts.append(pickup_dt.strftime("%Y-%m-%d"))
+    if len(parts) == 1:
+        return original_filename
+    return "_".join(parts) + ".pdf"
+
+
+def _verify_webhook_secret(x_inbound_secret: Optional[str]) -> None:
+    expected = os.getenv("INBOUND_WEBHOOK_SECRET", "")
+    if not expected:
+        raise HTTPException(
+            status_code=500,
+            detail="서버에 INBOUND_WEBHOOK_SECRET이 설정되지 않았습니다.",
+        )
+    if not x_inbound_secret or not hmac.compare_digest(x_inbound_secret, expected):
+        raise HTTPException(
+            status_code=401,
+            detail="유효하지 않은 Webhook 인증 헤더입니다.",
+        )
+
+
+def _extract_recipient_from_doc(doc: models.OrderDocument) -> Optional[str]:
+    if isinstance(doc.extracted_json, dict):
+        rec = doc.extracted_json.get("recipient")
+        if rec and str(rec).strip():
+            return str(rec).strip()
+    return None
+
+
+def _extract_match_meta_from_doc(doc: models.OrderDocument) -> Dict[str, Any]:
+    if isinstance(doc.extracted_json, dict):
+        meta = doc.extracted_json.get("_matching")
+        if isinstance(meta, dict):
+            return meta
+    return {}
+
+
+# =============================================================================
+# 5. FastAPI 라우터 팩토리
+# =============================================================================
+def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]] = None) -> APIRouter:
+    root_router = APIRouter(prefix="/api/warehouse", tags=["Warehouse Inbound & Documents"])
+    user_deps = [Depends(auth_dependency)] if auth_dependency is not None else []
+
+    # (1) Cloudflare Email Worker -> Render FastAPI 수신 Webhook
+    @root_router.post("/inbound-pickup")
+    async def receive_inbound_pickup_email(
+        payload: InboundPickupEmailPayload,
+        x_inbound_secret: Optional[str] = Header(None, alias="X-Inbound-Secret"),
+        db: Session = Depends(get_db),
+    ):
+        _verify_webhook_secret(x_inbound_secret)
+
+        if not payload.attachments:
+            return JSONResponse({"status": "ignored", "reason": "no_attachments"})
+
+        processed_docs: List[Dict[str, Any]] = []
+        skipped_duplicates = 0
+
+        for att in payload.attachments:
+            # 중복 수신 체크 (email_message_id + file_sha256)
+            existing_same = (
+                db.execute(
+                    select(models.OrderDocument).where(
+                        models.OrderDocument.email_message_id == payload.email_message_id,
+                        models.OrderDocument.file_sha256 == att.file_sha256,
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            if existing_same is not None:
+                skipped_duplicates += 1
+                continue
+
+            try:
+                pdf_bytes = download_r2_bytes(att.storage_key)
+                extracted = extract_pickup_slip_with_gemini(
+                    pdf_bytes=pdf_bytes,
+                    email_subject=payload.subject,
+                    email_body=payload.body_text,
+                )
+            except Exception as exc:
+                logger.exception("출고증 PDF OCR 처리 실패 (%s): %s", att.storage_key, exc)
+                extracted = {"error": str(exc), "machines": []}
+
+            if not isinstance(extracted, dict):
+                extracted = {"machines": []}
+
+            pickup_dt = _parse_iso_date(extracted.get("pickup_date"))
+            warehouse = (extracted.get("warehouse_name") or "").strip() or None
+            doc_no = str(extracted.get("document_no") or "").strip() or None
+
+            raw_machines = extracted.get("machines") or []
+            dedup_machines: List[Dict[str, Optional[str]]] = []
+            seen_sns = set()
+            for m in raw_machines:
+                if not isinstance(m, dict):
+                    continue
+                sn = _norm_sn(m.get("serial_number"))
+                if sn and sn not in seen_sns:
+                    seen_sns.add(sn)
+                    dedup_machines.append(
+                        {
+                            "serial_number": sn,
+                            "model": (m.get("model") or "").strip() or None,
+                        }
+                    )
+
+            if not dedup_machines:
+                dedup_machines = [{"serial_number": None, "model": None}]
+
+            for m_item in dedup_machines:
+                sn = m_item["serial_number"]
+                model_str = m_item["model"]
+                matched_order = _find_order_by_serial(db, sn) if sn else None
+
+                doc_extracted = dict(extracted)
+                linked_order = None
+                match_status = models.DocumentMatchStatus.NEEDS_REVIEW
+
+                if matched_order is not None:
+                    order_model_name = (
+                        matched_order.product_model.model_name
+                        if matched_order.product_model
+                        else None
+                    )
+                    order_model_code = (
+                        matched_order.product_model.model_code
+                        if matched_order.product_model
+                        else None
+                    )
+                    model_ok = _models_are_compatible(model_str, order_model_name, order_model_code)
+
+                    if model_ok is False:
+                        # S/N은 존재하나 모델명이 명백히 불일치 -> 오매칭 방지를 위해 검수 대기 분기
+                        doc_extracted["_matching"] = {
+                            "reason": "model_mismatch",
+                            "model_verified": False,
+                            "suggested_order_id": matched_order.id,
+                            "suggested_reference_no": matched_order.reference_no,
+                            "suggested_model": order_model_name,
+                            "suggested_sn": matched_order.serial_number,
+                        }
+                        linked_order = None
+                        match_status = models.DocumentMatchStatus.NEEDS_REVIEW
+                    else:
+                        doc_extracted["_matching"] = {
+                            "reason": "sn_and_model_matched" if model_ok is True else "sn_matched",
+                            "model_verified": bool(model_ok is True),
+                            "matched_model": order_model_name,
+                        }
+                        linked_order = matched_order
+                        match_status = models.DocumentMatchStatus.AUTO_MATCHED
+                else:
+                    doc_extracted["_matching"] = {
+                        "reason": "sn_not_found" if sn else "sn_unrecognized",
+                        "model_verified": False,
+                    }
+
+                effective_model = (
+                    (linked_order.product_model.model_name if linked_order and linked_order.product_model else None)
+                    or model_str
+                )
+                effective_sn = (linked_order.serial_number if linked_order and linked_order.serial_number else None) or sn
+                display_name = _build_display_filename(
+                    effective_model,
+                    effective_sn,
+                    pickup_dt,
+                    att.original_filename,
+                )
+
+                doc = models.OrderDocument(
+                    order_id=linked_order.id if linked_order else None,
+                    doc_type=models.DocumentType.PICKUP_SLIP,
+                    match_status=match_status,
+                    storage_key=att.storage_key,
+                    original_filename=att.original_filename,
+                    display_filename=display_name,
+                    file_size=att.file_size,
+                    mime_type=att.mime_type,
+                    file_sha256=att.file_sha256,
+                    email_message_id=payload.email_message_id,
+                    sender_email=payload.header_from or payload.envelope_from,
+                    email_subject=payload.subject,
+                    detected_serial_number=sn,
+                    detected_model=model_str,
+                    detected_pickup_date=pickup_dt,
+                    detected_warehouse=warehouse,
+                    document_no=doc_no,
+                    extracted_json=doc_extracted,
+                    pickup_applied_to_order=False,
+                )
+                db.add(doc)
+                db.flush()
+
+                processed_docs.append(
+                    {
+                        "doc_id": doc.id,
+                        "order_id": doc.order_id,
+                        "reference_no": linked_order.reference_no if linked_order else None,
+                        "detected_sn": sn,
+                        "detected_model": model_str,
+                        "detected_pickup_date": _format_date_only(pickup_dt),
+                        "match_status": match_status.value,
+                        "display_filename": display_name,
+                    }
+                )
+
+        db.commit()
+        return JSONResponse(
+            {
+                "status": "processed",
+                "created_documents": len(processed_docs),
+                "skipped_duplicates": skipped_duplicates,
+                "documents": processed_docs,
+            }
+        )
+
+    # (2) WIA 창고 페이지: 특정 주문(order_id)의 출고증 목록 조회
+    @root_router.get("/orders/{order_id}/documents", dependencies=user_deps)
+    async def list_order_documents(order_id: int, db: Session = Depends(get_db)):
+        order = (
+            db.execute(
+                select(models.Order)
+                .options(
+                    joinedload(models.Order.product_model),
+                    joinedload(models.Order.dealer_company),
+                )
+                .where(models.Order.id == order_id)
+            )
+            .scalars()
+            .first()
+        )
+        docs = (
+            db.execute(
+                select(models.OrderDocument)
+                .where(
+                    models.OrderDocument.order_id == order_id,
+                    models.OrderDocument.match_status != models.DocumentMatchStatus.REJECTED,
+                )
+                .order_by(models.OrderDocument.created_at.desc())
+            )
+            .scalars()
+            .all()
+        )
+
+        order_model_name = order.product_model.model_name if order and order.product_model else None
+        order_sn = order.serial_number if order else None
+        order_dealer_name = order.dealer_company.name if order and order.dealer_company else None
+
+        return [
+            {
+                "id": d.id,
+                "order_id": d.order_id,
+                "doc_type": d.doc_type.value,
+                "match_status": d.match_status.value,
+                "display_filename": d.display_filename or d.original_filename,
+                "original_filename": d.original_filename,
+                "file_size": d.file_size,
+                "document_no": d.document_no,
+                "detected_serial_number": d.detected_serial_number,
+                "detected_model": d.detected_model,
+                "detected_warehouse": d.detected_warehouse,
+                "detected_pickup_date": _format_date_only(d.detected_pickup_date),
+                "recipient": _extract_recipient_from_doc(d),
+                "order_model_name": order_model_name,
+                "order_serial_number": order_sn,
+                "order_dealer_name": order_dealer_name,
+                "model_sn_verified": bool(
+                    _extract_match_meta_from_doc(d).get("model_verified")
+                    or d.match_status == models.DocumentMatchStatus.CONFIRMED
+                ),
+                "pickup_applied_to_order": d.pickup_applied_to_order,
+                "pickup_applied_at": _format_date_only(d.pickup_applied_at),
+                "download_url": f"/api/warehouse/documents/{d.id}/download",
+                "download_url_json": f"/api/warehouse/documents/{d.id}/download?mode=url",
+                "created_at": d.created_at.isoformat() if d.created_at else None,
+            }
+            for d in docs
+        ]
+
+    # (3) WIA 창고 페이지 상단: 미매칭 및 출고일 승인 대기 출고증 목록
+    @root_router.get("/documents/review-queue", dependencies=user_deps)
+    async def list_pickup_review_queue(db: Session = Depends(get_db)):
+        docs = (
+            db.execute(
+                select(models.OrderDocument)
+                .options(
+                    joinedload(models.OrderDocument.order).joinedload(models.Order.product_model),
+                    joinedload(models.OrderDocument.order).joinedload(models.Order.dealer_company),
+                )
+                .where(
+                    models.OrderDocument.doc_type == models.DocumentType.PICKUP_SLIP,
+                    models.OrderDocument.pickup_applied_to_order == False,  # noqa: E712
+                    models.OrderDocument.match_status.in_(
+                        [
+                            models.DocumentMatchStatus.NEEDS_REVIEW,
+                            models.DocumentMatchStatus.AUTO_MATCHED,
+                        ]
+                    ),
+                )
+                .order_by(models.OrderDocument.created_at.desc())
+                .limit(100)
+            )
+            .scalars()
+            .all()
+        )
+        result = []
+        for d in docs:
+            ord_obj = d.order
+            match_meta = _extract_match_meta_from_doc(d)
+            result.append(
+                {
+                    "id": d.id,
+                    "order_id": d.order_id,
+                    "match_status": d.match_status.value,
+                    "display_filename": d.display_filename or d.original_filename,
+                    "original_filename": d.original_filename,
+                    "file_size": d.file_size,
+                    "detected_serial_number": d.detected_serial_number,
+                    "detected_model": d.detected_model,
+                    "detected_pickup_date": _format_date_only(d.detected_pickup_date),
+                    "detected_warehouse": d.detected_warehouse,
+                    "document_no": d.document_no,
+                    "recipient": _extract_recipient_from_doc(d),
+                    "email_subject": d.email_subject,
+                    "sender_email": d.sender_email,
+                    "match_reason": match_meta.get("reason"),
+                    "suggested_order_id": match_meta.get("suggested_order_id"),
+                    "suggested_reference_no": match_meta.get("suggested_reference_no"),
+                    "suggested_model": match_meta.get("suggested_model"),
+                    "order_reference_no": ord_obj.reference_no if ord_obj else None,
+                    "order_model_name": (
+                        ord_obj.product_model.model_name if ord_obj and ord_obj.product_model else None
+                    ),
+                    "order_serial_number": ord_obj.serial_number if ord_obj else None,
+                    "order_dealer_name": (
+                        ord_obj.dealer_company.name if ord_obj and ord_obj.dealer_company else None
+                    ),
+                    "order_warehouse": ord_obj.warehouse if ord_obj else None,
+                    "order_status": ord_obj.current_status.value if ord_obj and ord_obj.current_status else None,
+                    "download_url": f"/api/warehouse/documents/{d.id}/download",
+                    "download_url_json": f"/api/warehouse/documents/{d.id}/download?mode=url",
+                    "created_at": d.created_at.isoformat() if d.created_at else None,
+                }
+            )
+        return result
+
+    # (4) 출고증 검수 승인 및 orders.pickup_date / (선택) DISPATCHED 반영
+    @root_router.post("/documents/{doc_id}/confirm-pickup", dependencies=user_deps)
+    async def confirm_pickup_document(
+        doc_id: int,
+        req: ConfirmPickupRequest,
+        db: Session = Depends(get_db),
+    ):
+        doc = db.get(models.OrderDocument, doc_id)
+        if not doc:
+            raise HTTPException(status_code=404, detail="문서를 찾을 수 없습니다.")
+
+        target_order_id = req.order_id or doc.order_id
+        if not target_order_id:
+            raise HTTPException(status_code=400, detail="연결할 주문 ID(order_id)를 지정해 주세요.")
+
+        order = (
+            db.execute(
+                select(models.Order)
+                .options(
+                    joinedload(models.Order.product_model),
+                    joinedload(models.Order.dealer_company),
+                )
+                .where(models.Order.id == target_order_id)
+            )
+            .scalars()
+            .first()
+        )
+        if not order:
+            raise HTTPException(status_code=404, detail=f"주문(id={target_order_id})이 존재하지 않습니다.")
+
+        applied_dt = _parse_iso_date(req.pickup_date) or doc.detected_pickup_date
+        now = datetime.datetime.utcnow()
+
+        doc.order_id = order.id
+        doc.match_status = models.DocumentMatchStatus.CONFIRMED
+        doc.pickup_applied_to_order = True
+        doc.pickup_applied_at = now
+        if applied_dt:
+            doc.detected_pickup_date = applied_dt
+
+        # 확정된 주문의 모델·S/N·출고일 기준으로 표준 파일명 보강
+        order_model_name = order.product_model.model_name if order.product_model else doc.detected_model
+        order_sn = order.serial_number or doc.detected_serial_number
+        doc.display_filename = _build_display_filename(
+            order_model_name,
+            order_sn,
+            applied_dt,
+            doc.original_filename,
+        )
+
+        if applied_dt:
+            order.pickup_date = applied_dt
+
+        # [창고 5종 정규화 정책 보호]
+        # orders.warehouse에는 공식 창고('Hamburg', 'Istanbul', 'Rotterdam', 'Russelsheim')만 반영하며,
+        # 'TCO', 'rollbo' 등 창고 운영사명은 order_documents.detected_warehouse에만 보관합니다.
+        normalized_wh = normalize_warehouse_value(doc.detected_warehouse)
+        if (
+            normalized_wh
+            and normalized_wh != EXPLICIT_EMPTY_WAREHOUSE
+            and (not order.warehouse or order.warehouse == EXPLICIT_EMPTY_WAREHOUSE)
+        ):
+            order.warehouse = normalized_wh
+
+        if (
+            req.update_order_status
+            and order.current_status not in (models.OrderStatus.SOLD, models.OrderStatus.DISPATCHED)
+        ):
+            prev_status = order.current_status
+            order.current_status = models.OrderStatus.DISPATCHED
+            order.current_status_changed_at = now
+            admin_user = (
+                db.query(models.CustomUser)
+                .filter(models.CustomUser.role == models.UserRole.SCM_ADMIN)
+                .order_by(models.CustomUser.id.asc())
+                .first()
+            )
+            if admin_user is not None:
+                db.add(
+                    models.OrderStatusHistory(
+                        order_id=order.id,
+                        from_status=prev_status,
+                        to_status=models.OrderStatus.DISPATCHED,
+                        direction=models.OrderDirection.FORWARD,
+                        changed_by_id=admin_user.id,
+                        changed_at=now,
+                        reason=f"창고 출고증 검수 승인 ({doc.display_filename or doc.original_filename})",
+                        snapshot={
+                            "pickup_date": _format_date_only(order.pickup_date),
+                            "doc_id": doc.id,
+                            "document_no": doc.document_no,
+                        },
+                    )
+                )
+
+        db.commit()
+        return {
+            "status": "confirmed",
+            "doc_id": doc.id,
+            "order_id": order.id,
+            "reference_no": order.reference_no,
+            "serial_number": order.serial_number,
+            "model_name": order_model_name,
+            "dealer_name": order.dealer_company.name if order.dealer_company else None,
+            "pickup_date": _format_date_only(order.pickup_date),
+            "display_filename": doc.display_filename,
+            "current_status": order.current_status.value,
+        }
+
+    # (5) 검수 함 무관/중복 문서 제외 처리
+    @root_router.post("/documents/{doc_id}/reject", dependencies=user_deps)
+    async def reject_pickup_document(
+        doc_id: int,
+        req: Optional[RejectDocumentRequest] = None,
+        db: Session = Depends(get_db),
+    ):
+        doc = db.get(models.OrderDocument, doc_id)
+        if not doc:
+            raise HTTPException(status_code=404, detail="문서를 찾을 수 없습니다.")
+
+        doc.match_status = models.DocumentMatchStatus.REJECTED
+        doc.order_id = None
+        if req and req.reason:
+            meta = dict(doc.extracted_json) if isinstance(doc.extracted_json, dict) else {}
+            meta["_reject_reason"] = req.reason
+            doc.extracted_json = meta
+
+        db.commit()
+        return {"status": "rejected", "doc_id": doc.id}
+
+    # (6) 보안 PDF 다운로드 (mode=url: 인증 fetch용 JSON Presigned URL / mode=presigned: 307 / mode=stream: 스트리밍)
+    @root_router.get("/documents/{doc_id}/download", dependencies=user_deps)
+    async def download_order_document(
+        doc_id: int,
+        mode: str = Query(
+            "presigned",
+            description="'url'(프론트엔드 인증 fetch용 JSON Presigned URL), 'presigned'(307 리다이렉트), 또는 'stream'(PDF 직접 스트리밍)",
+        ),
+        db: Session = Depends(get_db),
+    ):
+        doc = db.get(models.OrderDocument, doc_id)
+        if not doc:
+            raise HTTPException(status_code=404, detail="요청한 출고증 문서를 찾을 수 없습니다.")
+
+        fname = doc.display_filename or doc.original_filename
+        ascii_name = _safe_ascii_filename(fname)
+
+        if mode == "stream":
+            try:
+                pdf_bytes = download_r2_bytes(doc.storage_key)
+            except Exception as exc:
+                logger.error("출고증 파일 읽기 실패 (doc_id=%s, key=%s): %s", doc_id, doc.storage_key, exc)
+                raise HTTPException(status_code=404, detail="스토리지에서 출고증 PDF 파일을 찾을 수 없습니다.")
+
+            encoded_name = quote(fname)
+            return StreamingResponse(
+                io.BytesIO(pdf_bytes),
+                media_type=doc.mime_type or "application/pdf",
+                headers={
+                    "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{encoded_name}"
+                },
+            )
+
+        if mode == "url":
+            if _has_r2_config():
+                signed_url = generate_r2_presigned_download_url(
+                    storage_key=doc.storage_key,
+                    download_filename=fname,
+                    expires_in=300,
+                )
+                return JSONResponse(
+                    {
+                        "download_url": signed_url,
+                        "filename": fname,
+                        "expires_in": 300,
+                        "storage_mode": "r2_presigned",
+                    }
+                )
+            # R2 미설정(로컬 개발/테스트) 시 프론트엔드가 mode=stream으로 안전하게 내려받을 수 있도록 안내
+            return JSONResponse(
+                {
+                    "download_url": None,
+                    "fallback_stream_url": f"/api/warehouse/documents/{doc.id}/download?mode=stream",
+                    "filename": fname,
+                    "expires_in": 0,
+                    "storage_mode": "local_stream",
+                }
+            )
+
+        if not _has_r2_config():
+            # 로컬 개발 시 stream으로 폴백
+            try:
+                pdf_bytes = download_r2_bytes(doc.storage_key)
+            except Exception as exc:
+                raise HTTPException(status_code=404, detail=f"출고증 PDF를 찾을 수 없습니다: {exc}")
+            encoded_name = quote(fname)
+            return StreamingResponse(
+                io.BytesIO(pdf_bytes),
+                media_type=doc.mime_type or "application/pdf",
+                headers={
+                    "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{encoded_name}"
+                },
+            )
+
+        signed_url = generate_r2_presigned_download_url(
+            storage_key=doc.storage_key,
+            download_filename=fname,
+            expires_in=300,
+        )
+        return RedirectResponse(url=signed_url, status_code=307)
+
+    return root_router

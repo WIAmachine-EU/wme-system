@@ -255,6 +255,69 @@ def _attach_cargo_detail_flags(
     ]
 
 
+def _attach_pickup_document_flags(
+    order_dtos: List[schemas.OrderOut],
+    db: Session
+) -> List[schemas.OrderOut]:
+    """
+    주문 목록의 order_id와 order_documents(PICKUP_SLIP) 테이블을 1회 일괄 대조하여
+    [WIA 창고] 픽업 버튼 활성화 및 요약 표시용 메타데이터를 부착합니다. (N+1 쿼리 방지)
+    """
+    if not order_dtos:
+        return order_dtos
+    order_ids = [dto.id for dto in order_dtos if dto.id is not None]
+    if not order_ids:
+        return order_dtos
+
+    pickup_docs = (
+        db.query(models.OrderDocument)
+        .filter(
+            models.OrderDocument.order_id.in_(order_ids),
+            models.OrderDocument.doc_type == models.DocumentType.PICKUP_SLIP,
+            models.OrderDocument.match_status != models.DocumentMatchStatus.REJECTED,
+        )
+        .order_by(models.OrderDocument.created_at.desc(), models.OrderDocument.id.desc())
+        .all()
+    )
+    if not pickup_docs:
+        return order_dtos
+
+    docs_by_order: dict[int, List[models.OrderDocument]] = {}
+    for doc in pickup_docs:
+        if doc.order_id is not None:
+            docs_by_order.setdefault(doc.order_id, []).append(doc)
+
+    enriched: List[schemas.OrderOut] = []
+    for dto in order_dtos:
+        matched_docs = docs_by_order.get(dto.id)
+        if not matched_docs:
+            enriched.append(dto)
+            continue
+        # CONFIRMED 문서를 우선 대표 문서로 선택, 없으면 가장 최신 AUTO_MATCHED/NEEDS_REVIEW 문서 선택
+        primary_doc = next(
+            (d for d in matched_docs if d.match_status == models.DocumentMatchStatus.CONFIRMED),
+            matched_docs[0],
+        )
+        enriched.append(
+            dto.model_copy(
+                update={
+                    "has_pickup_slip": True,
+                    "pickup_doc_id": primary_doc.id,
+                    "pickup_doc_count": len(matched_docs),
+                    "pickup_doc_date": (
+                        primary_doc.detected_pickup_date.strftime("%Y-%m-%d")
+                        if primary_doc.detected_pickup_date
+                        else None
+                    ),
+                    "pickup_doc_warehouse": primary_doc.detected_warehouse,
+                    "pickup_doc_filename": primary_doc.display_filename or primary_doc.original_filename,
+                    "pickup_doc_status": primary_doc.match_status.value if primary_doc.match_status else None,
+                }
+            )
+        )
+    return enriched
+
+
 @app.on_event("startup")
 def on_startup():
     Base.metadata.create_all(bind=engine)
@@ -396,6 +459,25 @@ def on_startup():
         ]:
             try:
                 db.execute(text(col_def))
+                db.commit()
+            except Exception:
+                db.rollback()
+
+        # [창고 출고증 자동 수집] order_documents 인덱스 및 중복 방지 제약 보강 (SQLite / PostgreSQL 양립)
+        order_doc_indexes = [
+            "CREATE INDEX IF NOT EXISTS ix_order_documents_order_id ON order_documents(order_id)",
+            "CREATE INDEX IF NOT EXISTS ix_order_documents_match_status ON order_documents(match_status)",
+            "CREATE INDEX IF NOT EXISTS ix_order_documents_detected_sn ON order_documents(detected_serial_number)",
+        ]
+        if is_pg:
+            order_doc_indexes.append(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_order_documents_msg_sha_sn "
+                "ON order_documents (email_message_id, file_sha256, COALESCE(detected_serial_number, '')) "
+                "WHERE email_message_id IS NOT NULL AND file_sha256 IS NOT NULL"
+            )
+        for idx_sql in order_doc_indexes:
+            try:
+                db.execute(text(idx_sql))
                 db.commit()
             except Exception:
                 db.rollback()
@@ -1324,7 +1406,10 @@ def get_orders(
         ]
     else:
         order_dtos = [schemas.OrderOut.model_validate(o) for o in orders_result]
-    return _attach_cargo_detail_flags(order_dtos, db)
+    order_dtos = _attach_cargo_detail_flags(order_dtos, db)
+    if not is_dealer:
+        order_dtos = _attach_pickup_document_flags(order_dtos, db)
+    return order_dtos
 
 def _normalize_order_month(raw_val: Optional[str]) -> Optional[str]:
     """ORDER MONTH 입력값을 연도/월('YYYY.MM') 형식으로 정규화합니다. (일/날짜 제외)"""
@@ -3676,6 +3761,15 @@ from erp_upload_router import create_erp_sync_router
 
 app.include_router(
     create_erp_sync_router(auth_dependency=_require_non_dealer)
+)
+
+# ==========================================
+# 창고 출고증 이메일 자동 수집 및 R2·ERP 연동 라우터
+# ==========================================
+from warehouse_inbound_router import create_warehouse_inbound_router
+
+app.include_router(
+    create_warehouse_inbound_router(auth_dependency=_require_non_dealer)
 )
 
 
