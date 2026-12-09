@@ -10,7 +10,7 @@ binding = "WMEINS_R2"
 bucket_name = "wmeins"
 
 [vars]
-RENDER_WEBHOOK_URL = "https://api.wmeins.eu/api/warehouse/inbound-pickup"
+RENDER_WEBHOOK_URL = "https://wme-system-backend.onrender.com/api/warehouse/inbound-pickup"
 ALLOWED_FORWARDERS = "jypark@wiamachine.com,sales_eu@wiamachine.com,enis.bajrami@wiamachine.com"
 ALLOWED_WAREHOUSE_DOMAINS = "tco-transcargo.de"
 FALLBACK_BACKUP_EMAIL = "webmaster@wmeins.eu"
