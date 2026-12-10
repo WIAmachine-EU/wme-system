@@ -1,5 +1,15 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-10] Cloudflare 창고 출고증 Email Worker(`wmeins-pickup-worker`) Outlook 전달 PDF 추출 호환성 보강 및 Observability 로그 활성화
+
+### 1. Outlook 전달(`FW:`) 메일 PDF 누락 방지 및 진단 로깅 강화 (`cloudflare-pickup-worker/worker.js`, `cloudflare-pickup-worker/wrangler.toml`)
+* **`inline` PDF 허용 및 매직바이트(`%PDF-`) 감지 보강 (`worker.js`)**:
+  * Outlook/Exchange 전달 메일이 정상 PDF 첨부에 `Content-Disposition: inline`을 부여하는 경우 기존 `!isInline` 조건에 의해 스킵되던 문제를 해결(`application/pdf`·`.pdf`·`application/octet-stream`의 `%PDF-` 매직바이트 판별로 순수 PDF만 선별, 서명 GIF/PNG 로고는 자동 배제).
+* **중첩 `.eml`(`message/rfc822`) 재귀 추출 및 `winmail.dat` 경고 추가 (`worker.js`)**:
+  * Outlook "첨부 파일로 전달" 형식의 중첩 `.eml` 내부 PDF까지 최대 3단계 재귀 파싱·중복 제거(SHA-256)하여 R2(`warehouse/pickup/YYYY/MM/...`)에 자동 저장하도록 보강하고, Outlook RTF(`winmail.dat`) 수신 시 경고 로그 출력 및 `INBOUND_WEBHOOK_SECRET` 미설정 방어 가드 추가.
+* **Cloudflare Workers Observability 로그 활성화 (`wrangler.toml`, `worker.js`)**:
+  * `wrangler.toml`에 `[observability] enabled = true`를 추가하고, `[INBOUND]`·`[SKIP]`(수신 첨부파일 `filename`/`mimeType`/`disposition`/`size` 상세)·`[R2_PUT]` 로그를 기록해 Cloudflare 대시보드에서 처리 결과를 즉시 추적할 수 있도록 개선.
+
 ## [2026-12-09] 창고 출고증 이메일 자동 수집(Cloudflare Worker · R2 · Gemini OCR) 파이프라인 구축 및 `[WIA 창고]` `픽업` 항목·출고증 다운로드 기능 신설
 
 ### 1. 창고 출고증(`OrderDocument`) DB 모델·마이그레이션 및 R2·Gemini OCR 연동 API 구축 (`backend/models.py`, `backend/schemas.py`, `backend/warehouse_inbound_router.py`, `backend/main.py`, `backend/requirements.txt`, `backend/migrations/add_order_documents.sql`)

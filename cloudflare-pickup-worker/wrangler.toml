@@ -2,6 +2,13 @@ name = "wmeins-pickup-worker"
 main = "worker.js"
 compatibility_date = "2026-01-01"
 
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
 # Render 백엔드의 R2_PICKUP_BUCKET_NAME(우선) 또는 R2_BUCKET_NAME과 동일한 버킷을 지정하세요.
 # 기존 운영 버킷("wmeins")을 그대로 재사용(prefix: warehouse/pickup)하거나,
 # 별도 전용 버킷("wmeins-documents")을 생성해 Render의 R2_PICKUP_BUCKET_NAME으로 지정할 수 있습니다.
