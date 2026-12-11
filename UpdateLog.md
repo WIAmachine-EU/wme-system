@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함 `재판독`·`Deliverynote` 파일명 개편 및 Cloudflare 운영 설정 정비
+## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함·`Deliverynote` 파일명·`[WIA 창고]` 액션 버튼 UI 개편 및 Cloudflare 운영 정비
 
 ### 1. 백엔드 Gemini 기본 모델 `gemini-3.5-flash-lite` 통일 및 404 자동 폴백 (`backend/warehouse_inbound_router.py`, `backend/erp_upload_router.py`, `cloudflare-pickup-worker/README.md`)
 * **구글 API 구버전 모델 종료(`404 NOT_FOUND`) 대응**:
@@ -19,7 +19,13 @@
   * `_build_display_filename()` 파일명 접두어를 `Auslieferquittung`에서 **`Deliverynote`**로 변경(예: `Deliverynote_L5100L_G1112-0028_2026-11-30.pdf`).
   * `normalize_pickup_display_filename()` 및 `/api/orders` 응답 정규화를 추가해 기존 DB에 `Auslieferquittung_...`로 저장된 문서도 조회·다운로드 시 자동으로 `Deliverynote_...` 파일명으로 적용되도록 처리.
 
-### 4. Cloudflare Email Routing 백업 메일·운영 발신자 정비 및 종단간 검증 (`cloudflare-pickup-worker/wrangler.toml`, `cloudflare-pickup-worker/README.md`)
+### 4. `[WIA 창고]` 리스트 `화물정보`(`cm/kg`) 및 `진행`(`출고 처리` → `수정` 아이콘) 버튼 UI 개편 (`frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
+* **`화물정보` 버튼 상자 아이콘 제거 및 `cm/kg` 텍스트 통일**:
+  * `AdminDispatch.jsx` 데스크톱 테이블·모바일 카드의 화물정보 버튼에서 `CubeIcon`을 제거하고 `dispatch.btn_dimension_text` (`cm/kg`, `whiteSpace: 'nowrap'`) 텍스트만 한 줄로 표시되도록 개선(딜러 `[내 구매 내역]` `CARGO` UI는 기존 유지).
+* **`진행` 항목 `수정` 버튼 위치 이동 및 문서·연필 SVG 아이콘 버튼 전환**:
+  * `수정` 버튼 위치를 `출고 처리` 오른쪽으로 이동하고, 텍스트를 제거해 문서·연필 벡터 아이콘(`EditDocumentIcon`, 24×24 SVG)만 표시하는 아이콘 전용 버튼(`title`/`aria-label` 접근성 포함)으로 개편.
+
+### 5. Cloudflare Email Routing 백업 메일·운영 발신자 정비 및 종단간 검증 (`cloudflare-pickup-worker/wrangler.toml`, `cloudflare-pickup-worker/README.md`)
 * **백업 포워딩 주소 및 허용 발신자(`ALLOWED_FORWARDERS`) 운영 정비**:
   * Cloudflare Email Routing의 `webmaster@wmeins.eu` 포워딩 대상 및 `wmeins-pickup-worker`의 `FALLBACK_BACKUP_EMAIL`을 인증된 운영 메일(`jypark@wiamachine.com`)로 변경하고, `ALLOWED_FORWARDERS`를 최종 운영 계정(`jypark@wiamachine.com,sales_eu@wiamachine.com`)으로 정비.
   * Render 백엔드와 Cloudflare Worker 간 `INBOUND_WEBHOOK_SECRET` 연동 및 `Email Routing → Worker → R2(warehouse/pickup/) → Render FastAPI → Gemini OCR → PostgreSQL → [WIA 창고]` 전 구간 종단간 정상 작동 확인 및 중복 테스트 R2 파일 정리 완료.

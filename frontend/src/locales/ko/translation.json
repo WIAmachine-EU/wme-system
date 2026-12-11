@@ -549,6 +549,7 @@
     "header_pickup": "픽업",
     "header_progress": "진행",
     "btn_dimension": "cm / kg",
+    "btn_dimension_text": "cm/kg",
     "btn_pickup": "픽업",
     "pickup_pending": "픽업 대기 중",
     "pickup_completed_tooltip": "픽업 정보 및 창고 출고증 확인",

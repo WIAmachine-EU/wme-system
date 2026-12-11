@@ -11,22 +11,25 @@ import {
   matchWarehouseOption,
 } from '../../utils/masterCodeMatcher';
 
-const CubeIcon = ({ size = 14 }) => (
+const EditDocumentIcon = ({ size = 14 }) => (
   <svg
     width={size}
     height={size}
     viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="butt"
-    strokeLinejoin="miter"
-    style={{ flexShrink: 0 }}
+    fill="currentColor"
+    style={{ flexShrink: 0, display: 'block' }}
     aria-hidden="true"
   >
-    <path d="M12 2.5L20.23 7.25V16.75L12 21.5L3.77 16.75V7.25Z" />
-    <path d="M3.77 7.25L12 12L20.23 7.25" />
-    <path d="M12 12V21.5" />
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M16.707 0L14.707 2H3C2.448 2 2 2.448 2 3V22H16V16H22V9.293L24 7.293V19.414L19.414 24H0V3C0 1.343 1.343 0 3 0H16.707ZM18 18V22.586L22.586 18H18Z"
+    />
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M5 14.757L18.879 0.879A3 3 0 0 1 23.121 5.121L9.243 19H5V14.757ZM7 15.586V17H8.414L21.707 3.707A1 1 0 0 0 20.293 2.293L7 15.586Z"
+    />
   </svg>
 );
 
@@ -1608,10 +1611,11 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                           opacity: hasCargo ? 1 : 0.45,
                           cursor: hasCargo ? 'pointer' : 'not-allowed',
                           borderRadius: '8px',
+                          whiteSpace: 'nowrap',
                           transition: 'all 0.2s'
                         }}
                       >
-                        <CubeIcon size={14} /> {t('dispatch.btn_dimension', 'cm / kg')}
+                        {t('dispatch.btn_dimension_text', 'cm/kg')}
                       </button>
                       <button
                         type="button"
@@ -1643,22 +1647,25 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                       >
                         <Truck size={15} />
                       </button>
-                      <button
-                        onClick={() => handleEditClick(order)}
-                        className="btn btn-outline"
-                        style={{ flex: 1, padding: '8px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                      >
-                        {t('dispatch.btn_edit', '수정')}
-                      </button>
                       {isAdmin && (
                         <button
                           onClick={() => handleDispatchOrder(order.id)}
                           className="btn btn-primary btn-wia-gold-hover"
-                          style={{ flex: 2, padding: '8px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                          style={{ flex: 1, padding: '8px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                         >
                           <CheckCircle size={14} /> {t('dispatch.btn_dispatch', '출고 처리')}
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => handleEditClick(order)}
+                        className="btn btn-outline"
+                        title={t('dispatch.btn_edit', '수정')}
+                        aria-label={t('dispatch.btn_edit', '수정')}
+                        style={{ padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        <EditDocumentIcon size={15} />
+                      </button>
                     </div>
 
                     {expandedRows.has(order.id) && (
@@ -1811,13 +1818,14 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                                 fontFamily: 'SUITE, sans-serif',
                                 fontWeight: hasCargo ? 600 : 400,
                                 opacity: hasCargo ? 1 : 0.45,
-                                padding: '4px 8px', borderRadius: '6px', fontSize: '11px',
+                                padding: '5px 10px', borderRadius: '6px', fontSize: '11px',
                                 cursor: hasCargo ? 'pointer' : 'not-allowed',
-                                display: 'inline-flex', alignItems: 'center', gap: '4px',
+                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                whiteSpace: 'nowrap',
                                 transition: 'all 0.2s'
                               }}
                             >
-                              <CubeIcon size={13} /> {t('dispatch.btn_dimension', 'cm / kg')}
+                              {t('dispatch.btn_dimension_text', 'cm/kg')}
                             </button>
                           </td>
                           {/* 11. 픽업 */}
@@ -1852,13 +1860,6 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                           {/* 12. 진행 */}
                           <td onClick={e => e.stopPropagation()} style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' }}>
-                              <button
-                                onClick={() => handleEditClick(order)}
-                                className="btn btn-outline"
-                                style={{ padding: '4px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                              >
-                                {t('dispatch.btn_edit', '수정')}
-                              </button>
                               {isAdmin && (
                                 <button
                                   onClick={() => handleDispatchOrder(order.id)}
@@ -1868,6 +1869,16 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                                   <CheckCircle size={13} /> {t('dispatch.btn_dispatch', '출고 처리')}
                                 </button>
                               )}
+                              <button
+                                type="button"
+                                onClick={() => handleEditClick(order)}
+                                className="btn btn-outline"
+                                title={t('dispatch.btn_edit', '수정')}
+                                aria-label={t('dispatch.btn_edit', '수정')}
+                                style={{ padding: '6px 9px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                              >
+                                <EditDocumentIcon size={14} />
+                              </button>
                             </div>
                           </td>
                         </tr>
