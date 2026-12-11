@@ -434,13 +434,28 @@ def _format_date_only(dt: Optional[datetime.datetime]) -> Optional[str]:
     return dt.strftime("%Y-%m-%d")
 
 
+PICKUP_FILENAME_PREFIX = "Deliverynote"
+
+
+def normalize_pickup_display_filename(
+    display_filename: Optional[str],
+    original_filename: Optional[str] = None,
+) -> str:
+    fname = (display_filename or original_filename or f"{PICKUP_FILENAME_PREFIX}.pdf").strip()
+    if fname.lower().startswith("auslieferquittung_"):
+        return f"{PICKUP_FILENAME_PREFIX}_{fname[len('Auslieferquittung_'):]}"
+    if fname.lower() == "auslieferquittung.pdf":
+        return f"{PICKUP_FILENAME_PREFIX}.pdf"
+    return fname
+
+
 def _build_display_filename(
     model_name: Optional[str],
     serial_number: Optional[str],
     pickup_dt: Optional[datetime.datetime],
     original_filename: str,
 ) -> str:
-    parts = ["Auslieferquittung"]
+    parts = [PICKUP_FILENAME_PREFIX]
     if model_name:
         cleaned_model = re.sub(r"[^A-Za-z0-9_-]", "", str(model_name))
         if cleaned_model:
@@ -749,7 +764,7 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
                 "order_id": d.order_id,
                 "doc_type": d.doc_type.value,
                 "match_status": d.match_status.value,
-                "display_filename": d.display_filename or d.original_filename,
+                "display_filename": normalize_pickup_display_filename(d.display_filename, d.original_filename),
                 "original_filename": d.original_filename,
                 "file_size": d.file_size,
                 "document_no": d.document_no,
@@ -809,7 +824,7 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
                     "id": d.id,
                     "order_id": d.order_id,
                     "match_status": d.match_status.value,
-                    "display_filename": d.display_filename or d.original_filename,
+                    "display_filename": normalize_pickup_display_filename(d.display_filename, d.original_filename),
                     "original_filename": d.original_filename,
                     "file_size": d.file_size,
                     "detected_serial_number": d.detected_serial_number,
@@ -1151,7 +1166,7 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
         if not doc:
             raise HTTPException(status_code=404, detail="요청한 출고증 문서를 찾을 수 없습니다.")
 
-        fname = doc.display_filename or doc.original_filename
+        fname = normalize_pickup_display_filename(doc.display_filename, doc.original_filename)
         ascii_name = _safe_ascii_filename(fname)
 
         if mode == "stream":

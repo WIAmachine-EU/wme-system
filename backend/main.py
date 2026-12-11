@@ -298,6 +298,13 @@ def _attach_pickup_document_flags(
             (d for d in matched_docs if d.match_status == models.DocumentMatchStatus.CONFIRMED),
             matched_docs[0],
         )
+        raw_doc_fname = (primary_doc.display_filename or primary_doc.original_filename or "").strip()
+        if raw_doc_fname.lower().startswith("auslieferquittung_"):
+            normalized_doc_fname = f"Deliverynote_{raw_doc_fname[len('Auslieferquittung_'):]}"
+        elif raw_doc_fname.lower() == "auslieferquittung.pdf":
+            normalized_doc_fname = "Deliverynote.pdf"
+        else:
+            normalized_doc_fname = raw_doc_fname or None
         enriched.append(
             dto.model_copy(
                 update={
@@ -310,7 +317,7 @@ def _attach_pickup_document_flags(
                         else None
                     ),
                     "pickup_doc_warehouse": primary_doc.detected_warehouse,
-                    "pickup_doc_filename": primary_doc.display_filename or primary_doc.original_filename,
+                    "pickup_doc_filename": normalized_doc_fname,
                     "pickup_doc_status": primary_doc.match_status.value if primary_doc.match_status else None,
                 }
             )

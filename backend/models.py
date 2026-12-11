@@ -342,7 +342,7 @@ class OrderDocument(Base):
     # R2 스토리지 메타데이터
     storage_key = Column(String, nullable=False, index=True)
     original_filename = Column(String, nullable=False)
-    display_filename = Column(String, nullable=True)  # 예: Auslieferquittung_L5100L_G1112-0028_2026-11-30.pdf
+    display_filename = Column(String, nullable=True)  # 예: Deliverynote_L5100L_G1112-0028_2026-11-30.pdf
     file_size = Column(Integer, nullable=True)
     mime_type = Column(String, default="application/pdf", nullable=False)
     file_sha256 = Column(String(64), nullable=True, index=True)

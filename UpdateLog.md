@@ -1,23 +1,28 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-11] Gemini AI 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함 `AI 재판독`·실패 사유 표시 추가 및 Cloudflare 백업 메일 정비
+## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함 `재판독`·`Deliverynote` 파일명 개편 및 Cloudflare 운영 설정 정비
 
-### 1. 백엔드 Gemini AI 기본 모델 `gemini-3.5-flash-lite` 통일 및 404 자동 폴백 (`backend/warehouse_inbound_router.py`, `backend/erp_upload_router.py`, `cloudflare-pickup-worker/README.md`)
+### 1. 백엔드 Gemini 기본 모델 `gemini-3.5-flash-lite` 통일 및 404 자동 폴백 (`backend/warehouse_inbound_router.py`, `backend/erp_upload_router.py`, `cloudflare-pickup-worker/README.md`)
 * **구글 API 구버전 모델 종료(`404 NOT_FOUND`) 대응**:
   * 출고증 PDF OCR(`warehouse_inbound_router.py`) 및 엑셀 AI 헤더 추론(`erp_upload_router.py`)의 기본 모델을 기존 `gemini-2.5-flash`에서 현재 운영 중인 `ai_cargo_parser.py`와 동일한 **`gemini-3.5-flash-lite`**로 통일하고, `cloudflare-pickup-worker/README.md` 안내 예시도 함께 현행화.
   * 환경변수(`GEMINI_OCR_MODEL`)에 구버전 모델이 지정되어 `404 NOT_FOUND`가 발생하더라도 자동으로 기본 모델(`gemini-3.5-flash-lite`)로 폴백해 재시도하도록 장애 내성 보강.
 
-### 2. `[WIA 창고]` 출고증 검수 함 OCR 실패 사유 노출 및 원클릭 `AI 재판독` 기능 신설 (`backend/warehouse_inbound_router.py`, `frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
-* **출고증 OCR 재판독 API 및 실패 사유 응답 추가 (`warehouse_inbound_router.py`)**:
-  * `GET /api/warehouse/documents/review-queue` 응답에 `ocr_error` 필드를 노출해 OCR 실패 원인을 DB(`extracted_json.error`)에서 바로 확인할 수 있도록 개선.
-  * `POST /api/warehouse/documents/{doc_id}/reprocess-ocr`(`_require_non_dealer` 보호) 엔드포인트를 신설해, R2에 저장된 원본 출고증 PDF를 다시 불러와 Gemini OCR 및 S/N·모델 교차 매칭을 재수행하고 다중 장비 문서의 중복 생성 방지까지 함께 처리.
-* **검수 함 UI 및 한/영 다국어 반영 (`AdminDispatch.jsx`, `ko/en translation.json`)**:
-  * `PickupReviewQueueModal` 카드에 `AI 판독 실패` 사유 안내 배너를 표시하고, 관리자(`isAdmin`) 전용 **`AI 재판독`** 버튼을 추가해 메일 재발송 없이 기존 출고증을 원클릭 재판독·자동 매칭 갱신할 수 있도록 개선.
+### 2. `[WIA 창고]` 출고증 검수 함 실패 사유 간결 표시 및 원클릭 `재판독` 기능 신설 (`backend/warehouse_inbound_router.py`, `frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
+* **출고증 재판독 API 및 핵심 오류 코드 요약 (`warehouse_inbound_router.py`)**:
+  * `GET /api/warehouse/documents/review-queue` 응답에 `ocr_error` 필드를 추가하고 `_summarize_ocr_error()`로 장문의 JSON 덤프 대신 핵심 상태 코드(예: `404 NOT_FOUND`, `429 RESOURCE_EXHAUSTED`)만 간결하게 반환하도록 개선(DB 원본 상세 오류는 디버깅용으로 보존).
+  * `POST /api/warehouse/documents/{doc_id}/reprocess-ocr`(`_require_non_dealer` 보호) 엔드포인트를 신설해, R2에 저장된 원본 출고증 PDF를 다시 불러와 OCR 및 S/N·모델 교차 매칭을 재수행하고 다중 장비 문서의 중복 생성 방지까지 함께 처리.
+* **검수 함 UI 및 한/영 다국어 문구 정리 (`AdminDispatch.jsx`, `ko/en translation.json`)**:
+  * `PickupReviewQueueModal` 카드의 한/영 문구에서 `AI` 단어를 제거(`재판독` / `Re-read`, `판독 실패` / `Read Failed`)하고, 한 줄 인라인 경고 배지(`⚠️ 판독 실패: 404 NOT_FOUND`)와 관리자(`isAdmin`) 전용 **`재판독`** 버튼을 배치해 메일 재발송 없이 원클릭 재판독·자동 매칭 갱신이 가능하도록 개선.
 
-### 3. Cloudflare Email Routing 백업 메일 정비 및 종단간 파이프라인 검증 (`cloudflare-pickup-worker/wrangler.toml`, `cloudflare-pickup-worker/README.md`)
-* **백업 포워딩 주소 전환 (`FALLBACK_BACKUP_EMAIL`)**:
-  * Cloudflare Email Routing의 `webmaster@wmeins.eu` 포워딩 대상 및 `wmeins-pickup-worker`의 `FALLBACK_BACKUP_EMAIL`을 Cloudflare 인증된 운영 메일(`jypark@wiamachine.com`)로 변경해 장애 시 원본 메일 포워딩이 실패하지 않도록 정비.
-  * Render 백엔드와 Cloudflare Worker 간 `INBOUND_WEBHOOK_SECRET` 연동 및 `Email Routing → Worker → R2(warehouse/pickup/) → Render FastAPI → PostgreSQL → [WIA 창고]` 파이프라인 정상 수신 확인 완료.
+### 3. 출고증 PDF 다운로드 표준 파일명 `Deliverynote` 접두어 개편 (`backend/warehouse_inbound_router.py`, `backend/main.py`, `backend/models.py`)
+* **신규 생성 및 기존 DB 문서 일괄 `Deliverynote_` 표준화**:
+  * `_build_display_filename()` 파일명 접두어를 `Auslieferquittung`에서 **`Deliverynote`**로 변경(예: `Deliverynote_L5100L_G1112-0028_2026-11-30.pdf`).
+  * `normalize_pickup_display_filename()` 및 `/api/orders` 응답 정규화를 추가해 기존 DB에 `Auslieferquittung_...`로 저장된 문서도 조회·다운로드 시 자동으로 `Deliverynote_...` 파일명으로 적용되도록 처리.
+
+### 4. Cloudflare Email Routing 백업 메일·운영 발신자 정비 및 종단간 검증 (`cloudflare-pickup-worker/wrangler.toml`, `cloudflare-pickup-worker/README.md`)
+* **백업 포워딩 주소 및 허용 발신자(`ALLOWED_FORWARDERS`) 운영 정비**:
+  * Cloudflare Email Routing의 `webmaster@wmeins.eu` 포워딩 대상 및 `wmeins-pickup-worker`의 `FALLBACK_BACKUP_EMAIL`을 인증된 운영 메일(`jypark@wiamachine.com`)로 변경하고, `ALLOWED_FORWARDERS`를 최종 운영 계정(`jypark@wiamachine.com,sales_eu@wiamachine.com`)으로 정비.
+  * Render 백엔드와 Cloudflare Worker 간 `INBOUND_WEBHOOK_SECRET` 연동 및 `Email Routing → Worker → R2(warehouse/pickup/) → Render FastAPI → Gemini OCR → PostgreSQL → [WIA 창고]` 전 구간 종단간 정상 작동 확인 및 중복 테스트 R2 파일 정리 완료.
 
 ## [2026-12-10] Cloudflare 창고 출고증 Email Worker(`wmeins-pickup-worker`) Outlook 전달 PDF 추출 호환성 보강 및 Observability 로그 활성화
 
