@@ -301,9 +301,13 @@ def _attach_pickup_document_flags(
         if not matched_docs:
             enriched.append(dto)
             continue
-        # CONFIRMED 문서를 우선 대표 문서로 선택, 없으면 가장 최신 AUTO_MATCHED/NEEDS_REVIEW 문서 선택
+        # 확정/자동 반영 완료 문서를 우선 대표 문서로 선택, 없으면 가장 최신 문서 선택
         primary_doc = next(
-            (d for d in matched_docs if d.match_status == models.DocumentMatchStatus.CONFIRMED),
+            (
+                d
+                for d in matched_docs
+                if d.pickup_applied_to_order or d.match_status == models.DocumentMatchStatus.CONFIRMED
+            ),
             matched_docs[0],
         )
         raw_doc_fname = (primary_doc.display_filename or primary_doc.original_filename or "").strip()
@@ -496,6 +500,20 @@ def on_startup():
                 db.commit()
             except Exception:
                 db.rollback()
+
+        # [창고 출고증 방식 A 자동 정리] 기존 검수 함에 대기 중인 3중 검증 통과 AUTO_MATCHED 출고증을 즉시 주문에 자동 반영
+        try:
+            from warehouse_inbound_router import auto_apply_pending_matched_pickup_slips
+            auto_res = auto_apply_pending_matched_pickup_slips(db)
+            if auto_res.get("auto_applied") or auto_res.get("moved_to_review"):
+                logger.info(
+                    "[Startup] Pickup slip auto-apply normalization: auto_applied=%s, moved_to_review=%s",
+                    auto_res.get("auto_applied", 0),
+                    auto_res.get("moved_to_review", 0),
+                )
+        except Exception as e:
+            logger.error(f"Error auto-applying pending pickup slips: {e}")
+            db.rollback()
 
         # Seed/update v3.0 real route and vessel data
         try:

@@ -282,7 +282,7 @@ function PickupDetailModal({ isOpen, onClose, order, warehouseDisplay, isAdmin, 
     }
   };
 
-  const getMatchBadge = (status) => {
+  const getMatchBadge = (status, applied = false) => {
     if (status === 'CONFIRMED') {
       return {
         label: t('dispatch.pickup_doc_status_confirmed', '검수 확정'),
@@ -293,7 +293,9 @@ function PickupDetailModal({ isOpen, onClose, order, warehouseDisplay, isAdmin, 
     }
     if (status === 'AUTO_MATCHED') {
       return {
-        label: t('dispatch.pickup_doc_status_auto', '자동 매칭'),
+        label: applied
+          ? t('dispatch.pickup_doc_status_auto_applied', '자동 반영')
+          : t('dispatch.pickup_doc_status_auto', '자동 매칭'),
         color: 'rgb(10, 28, 143)',
         bg: 'rgba(10, 28, 143, 0.1)',
         border: 'rgba(10, 28, 143, 0.28)',
@@ -403,7 +405,19 @@ function PickupDetailModal({ isOpen, onClose, order, warehouseDisplay, isAdmin, 
             <span>{t('dispatch.pickup_docs_title', '연결된 창고 출고증 (PDF)')}</span>
           </div>
 
-          {errorMsg && (
+          {successMsg && (
+          <div style={{
+            marginBottom: '12px', padding: '10px 12px', borderRadius: '8px',
+            background: 'rgba(4, 154, 67, 0.1)', border: '1px solid rgba(4, 154, 67, 0.3)',
+            color: '#049a43', fontSize: '0.82rem', fontWeight: 600,
+            display: 'flex', alignItems: 'center', gap: '6px'
+          }}>
+            <CheckCircle size={15} style={{ flexShrink: 0 }} />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        {errorMsg && (
             <div style={{
               marginBottom: '10px', padding: '10px 12px', borderRadius: '8px',
               background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)',
@@ -427,7 +441,7 @@ function PickupDetailModal({ isOpen, onClose, order, warehouseDisplay, isAdmin, 
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {pickupDocs.map((doc) => {
-                const badge = getMatchBadge(doc.match_status);
+                const badge = getMatchBadge(doc.match_status, doc.pickup_applied_to_order);
                 return (
                   <div
                     key={doc.id}
@@ -521,6 +535,7 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
   const [busyDocId, setBusyDocId] = useState(null);
   const [reprocessingDocId, setReprocessingDocId] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -535,6 +550,12 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
     setAlsoDispatchMap({});
     setErrorMsg('');
   }, [isOpen, queueItems]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setSuccessMsg('');
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -621,6 +642,7 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
     setBusyDocId(item.id);
     setReprocessingDocId(item.id);
     setErrorMsg('');
+    setSuccessMsg('');
     try {
       const res = await fetch(`/api/warehouse/documents/${item.id}/reprocess-ocr`, {
         method: 'POST',
@@ -636,6 +658,18 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
           compactErr
             ? `${t('dispatch.review_queue_ocr_error_prefix', '판독 실패')}: ${compactErr}`
             : t('dispatch.review_queue_ocr_error_prefix', '판독 실패')
+        );
+      } else if (data.auto_applied) {
+        const refLabel = data.reference_no || `#${data.order_id || ''}`;
+        const snLabel = data.detected_sn || '-';
+        const dateLabel = data.detected_pickup_date || '-';
+        setSuccessMsg(
+          t('dispatch.review_queue_auto_applied_notice', {
+            po: refLabel,
+            sn: snLabel,
+            date: dateLabel,
+            defaultValue: `자동 매칭 완료: ${refLabel} (${snLabel})의 픽업일(${dateLabel})이 시스템에 즉시 반영되었습니다.`
+          })
         );
       }
       if (onRefresh) await onRefresh();
@@ -680,6 +714,18 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
           <Inbox size={20} color="rgb(10, 28, 143)" />
           <span>{t('dispatch.review_queue_title', '창고 출고증 자동 수집 검수 함')}</span>
         </h2>
+
+        {successMsg && (
+          <div style={{
+            marginBottom: '12px', padding: '10px 12px', borderRadius: '8px',
+            background: 'rgba(4, 154, 67, 0.1)', border: '1px solid rgba(4, 154, 67, 0.3)',
+            color: '#049a43', fontSize: '0.82rem', fontWeight: 600,
+            display: 'flex', alignItems: 'center', gap: '6px'
+          }}>
+            <CheckCircle size={15} style={{ flexShrink: 0 }} />
+            <span>{successMsg}</span>
+          </div>
+        )}
 
         {errorMsg && (
           <div style={{
@@ -739,9 +785,33 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                       )}
                       {item.match_reason === 'model_mismatch' && (
                         <div style={{ marginTop: '6px', fontSize: '0.76rem', color: '#d97706', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <AlertTriangle size={14} />
+                          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
                           <span>
-                            S/N 일치 주문({item.suggested_reference_no} / {item.suggested_model})과 OCR 모델명({item.detected_model})이 달라 수동 확인이 필요합니다.
+                            S/N 일치 주문({item.suggested_reference_no} / {item.suggested_model})과 판독 모델명({item.detected_model})이 달라 수동 확인이 필요합니다.
+                          </span>
+                        </div>
+                      )}
+                      {item.match_reason === 'missing_pickup_date' && (
+                        <div style={{ marginTop: '6px', fontSize: '0.76rem', color: '#d97706', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                          <span>
+                            장비({item.suggested_reference_no} / {item.suggested_model})는 일치하나 출고증에서 픽업 날짜를 인식하지 못해 수동 입력이 필요합니다.
+                          </span>
+                        </div>
+                      )}
+                      {item.match_reason === 'model_unverified' && (
+                        <div style={{ marginTop: '6px', fontSize: '0.76rem', color: '#d97706', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                          <span>
+                            S/N은 주문({item.suggested_reference_no} / {item.suggested_model})과 일치하나 출고증 모델명 교차 확인이 필요합니다.
+                          </span>
+                        </div>
+                      )}
+                      {item.match_reason === 'sn_not_found' && !item.ocr_error && (
+                        <div style={{ marginTop: '6px', fontSize: '0.76rem', color: '#d97706', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                          <span>
+                            판독된 S/N({item.detected_serial_number})과 일치하는 장비가 시스템에 없습니다. 연결 대상 장비를 직접 선택해 주세요.
                           </span>
                         </div>
                       )}

@@ -1,5 +1,20 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-12] `[WIA 창고]` 출고증 자동 매칭 즉시 반영(방식 A) 전환, 검수 함 실패·불일치 전용 분리 및 OCR 일시 오류 자동 재시도 적용
+
+### 1. 창고 출고증 3중 검증 즉시 자동 반영 및 검수 함 전용 분리 (`backend/warehouse_inbound_router.py`, `backend/main.py`)
+* **`S/N` + `모델명` + `픽업 날짜` 3중 검증 통과 시 즉시 반영 (`_match_machine_to_order`, `_apply_auto_matched_pickup_to_order`)**:
+  * 이메일 수신(`POST /api/warehouse/inbound-pickup`) 및 검수 함 `[재판독]`(`POST /api/warehouse/documents/{doc_id}/reprocess-ocr`) 시 `S/N`·`모델명`·`픽업 날짜` 3가지가 모두 일치하면 검수 함을 거치지 않고 즉시 `orders.pickup_date`에 반영(`match_status=AUTO_MATCHED`, `pickup_applied_to_order=True`)하며, `[WIA 창고]`에서 픽업 정보 확인 및 출고 처리가 가능하도록 `orders.current_status`는 기존 상태를 유지.
+  * 검수 함 API(`GET /api/warehouse/documents/review-queue`)는 **`NEEDS_REVIEW`**(OCR 오류, S/N 미인식/DB 미등록, 모델 불일치·미확인, 픽업 날짜 누락) 문서만 반환하도록 분리.
+* **일시 장애(`503 UNAVAILABLE` / `429`) 자동 재시도 및 비동기 스레드 분리 (`extract_pickup_slip_with_gemini`)**:
+  * Gemini API 일시 과부하·제한 오류 발생 시 최대 3회(`1.5s → 3.0s`) 자동 재시도하고 `asyncio.to_thread()`로 이벤트 루프 블로킹을 방지.
+* **서버 기동 기존 대기 건 자동 정리 (`auto_apply_pending_matched_pickup_slips`, `main.py`)**:
+  * `on_startup()`에서 기존에 `AUTO_MATCHED` + 미반영 상태로 검수 함에 남아 있던 3중 검증 통과 출고증을 주문에 즉시 자동 반영하고, 날짜 누락/모델 미검증 건은 `NEEDS_REVIEW`로 정규화. `_attach_pickup_document_flags()`도 자동 반영 완료 문서를 우선 대표 문서로 표시하도록 보강.
+
+### 2. `[WIA 창고]` 픽업 상세 팝업 `자동 반영` 배지 및 검수 함 사유 안내 보강 (`AdminDispatch.jsx`, `ko/en translation.json`)
+* 픽업 상세 팝업(`PickupDetailModal`)에서 자동 반영 완료 문서를 **`자동 반영`**(`Auto-Applied`) 배지로 구분 표시하고 중복 확정 버튼을 숨김 처리.
+* 검수 함(`PickupReviewQueueModal`)에서 `[재판독]`으로 즉시 자동 반영 완료 시 상단 녹색 완료 배너를 표시하고, `missing_pickup_date`·`model_unverified`·`sn_not_found` 등 검수 필요 사유별 안내 문구 및 한/영 다국어 키를 추가.
+
 ## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함·`Deliverynote`·`[WIA 창고]` 버튼·`[판매목록]` 수정 팝업 개편 및 Cloudflare 운영 정비
 
 ### 1. 백엔드 Gemini 기본 모델 `gemini-3.5-flash-lite` 통일 및 404 자동 폴백 (`backend/warehouse_inbound_router.py`, `backend/erp_upload_router.py`, `cloudflare-pickup-worker/README.md`)

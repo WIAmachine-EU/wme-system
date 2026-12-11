@@ -7,6 +7,7 @@ Cloudflare Email Worker -> R2 -> Render FastAPI(Gemini OCR) -> PostgreSQL(order_
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 import hmac
 import io
@@ -14,6 +15,7 @@ import json
 import logging
 import os
 import re
+import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
@@ -224,6 +226,24 @@ def _parse_json_object_text(raw_text: str) -> Dict[str, Any]:
 
 
 DEFAULT_GEMINI_OCR_MODEL = "gemini-3.5-flash-lite"
+TRANSIENT_OCR_RETRY_DELAYS: Tuple[float, ...] = (1.5, 3.0)
+
+
+def _is_transient_gemini_error(exc: Exception) -> bool:
+    upper = str(exc).upper()
+    return any(
+        token in upper
+        for token in (
+            "503",
+            "UNAVAILABLE",
+            "429",
+            "RESOURCE_EXHAUSTED",
+            "OVERLOADED",
+            "DEADLINE_EXCEEDED",
+            "TIMED OUT",
+            "TIMEOUT",
+        )
+    )
 
 
 def _invoke_gemini_pdf_ocr(
@@ -295,20 +315,33 @@ def extract_pickup_slip_with_gemini(
 
     last_exc: Optional[Exception] = None
     for idx, model_name in enumerate(candidate_models):
-        try:
-            return _invoke_gemini_pdf_ocr(api_key, model_name, pdf_bytes, full_prompt)
-        except Exception as exc:
-            last_exc = exc
-            err_msg = str(exc)
-            is_not_found = "404" in err_msg or "NOT_FOUND" in err_msg.upper()
-            if is_not_found and idx + 1 < len(candidate_models):
-                logger.warning(
-                    "Gemini 모델(%s) 404 NOT_FOUND 감지 -> 기본 모델(%s)로 자동 폴백 시도",
-                    model_name,
-                    candidate_models[idx + 1],
-                )
-                continue
-            raise
+        max_attempts = 1 + len(TRANSIENT_OCR_RETRY_DELAYS)
+        for attempt in range(max_attempts):
+            try:
+                return _invoke_gemini_pdf_ocr(api_key, model_name, pdf_bytes, full_prompt)
+            except Exception as exc:
+                last_exc = exc
+                err_msg = str(exc)
+                is_not_found = "404" in err_msg or "NOT_FOUND" in err_msg.upper()
+                if is_not_found and idx + 1 < len(candidate_models):
+                    logger.warning(
+                        "Gemini 모델(%s) 404 NOT_FOUND 감지 -> 기본 모델(%s)로 자동 폴백 시도",
+                        model_name,
+                        candidate_models[idx + 1],
+                    )
+                    break
+                if _is_transient_gemini_error(exc) and attempt < len(TRANSIENT_OCR_RETRY_DELAYS):
+                    delay = TRANSIENT_OCR_RETRY_DELAYS[attempt]
+                    logger.warning(
+                        "Gemini 일시 오류 감지(%s, attempt %d/%d) -> %.1f초 후 자동 재시도",
+                        _summarize_ocr_error(err_msg),
+                        attempt + 1,
+                        max_attempts,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                raise
 
     if last_exc is not None:
         raise last_exc
@@ -555,11 +588,19 @@ def _match_machine_to_order(
     sn: Optional[str],
     model_str: Optional[str],
     extracted: Dict[str, Any],
-) -> Tuple[Optional[models.Order], models.DocumentMatchStatus, Dict[str, Any]]:
+    pickup_dt: Optional[datetime.datetime] = None,
+) -> Tuple[Optional[models.Order], models.DocumentMatchStatus, Dict[str, Any], bool]:
+    """
+    추출된 S/N · 모델명 · 픽업 날짜를 DB 주문과 3중 교차 검증합니다.
+    반환: (linked_order, match_status, doc_extracted, should_auto_apply)
+    - S/N 일치 + 모델명 일치(model_ok is True) + 픽업 날짜 존재 시에만 AUTO_MATCHED & 자동 즉시 반영(True)
+    - 그 외(S/N 미발견/미인식, 모델 불일치/미확인, 픽업 날짜 누락)는 NEEDS_REVIEW로 검수 함 분기
+    """
     matched_order = _find_order_by_serial(db, sn) if sn else None
     doc_extracted = dict(extracted)
-    linked_order = None
+    linked_order: Optional[models.Order] = None
     match_status = models.DocumentMatchStatus.NEEDS_REVIEW
+    should_auto_apply = False
 
     if matched_order is not None:
         order_model_name = (
@@ -575,7 +616,7 @@ def _match_machine_to_order(
         model_ok = _models_are_compatible(model_str, order_model_name, order_model_code)
 
         if model_ok is False:
-            # S/N은 존재하나 모델명이 명백히 불일치 -> 오매칭 방지를 위해 검수 대기 분기
+            # S/N은 존재하나 모델명이 명백히 불일치 -> 오매칭 방지를 위해 검수 함 분기
             doc_extracted["_matching"] = {
                 "reason": "model_mismatch",
                 "model_verified": False,
@@ -584,23 +625,147 @@ def _match_machine_to_order(
                 "suggested_model": order_model_name,
                 "suggested_sn": matched_order.serial_number,
             }
-            linked_order = None
-            match_status = models.DocumentMatchStatus.NEEDS_REVIEW
-        else:
+        elif model_ok is None:
+            # S/N은 존재하나 PDF에서 모델명 교차 확인 불가 -> 안전하게 검수 함 분기
             doc_extracted["_matching"] = {
-                "reason": "sn_and_model_matched" if model_ok is True else "sn_matched",
-                "model_verified": bool(model_ok is True),
+                "reason": "model_unverified",
+                "model_verified": False,
+                "suggested_order_id": matched_order.id,
+                "suggested_reference_no": matched_order.reference_no,
+                "suggested_model": order_model_name,
+                "suggested_sn": matched_order.serial_number,
+            }
+        elif pickup_dt is None:
+            # S/N·모델 모두 일치하나 픽업 날짜 누락 -> 수동 입력을 위해 검수 함 분기
+            doc_extracted["_matching"] = {
+                "reason": "missing_pickup_date",
+                "model_verified": True,
+                "suggested_order_id": matched_order.id,
+                "suggested_reference_no": matched_order.reference_no,
+                "suggested_model": order_model_name,
+                "suggested_sn": matched_order.serial_number,
+            }
+        else:
+            # S/N + 모델명 + 픽업 날짜 3중 검증 통과 -> 즉시 자동 반영 대상
+            doc_extracted["_matching"] = {
+                "reason": "sn_model_and_date_matched",
+                "model_verified": True,
                 "matched_model": order_model_name,
             }
             linked_order = matched_order
             match_status = models.DocumentMatchStatus.AUTO_MATCHED
+            should_auto_apply = True
     else:
         doc_extracted["_matching"] = {
             "reason": "sn_not_found" if sn else "sn_unrecognized",
             "model_verified": False,
         }
 
-    return linked_order, match_status, doc_extracted
+    return linked_order, match_status, doc_extracted, should_auto_apply
+
+
+def _apply_auto_matched_pickup_to_order(
+    doc: models.OrderDocument,
+    order: models.Order,
+    pickup_dt: datetime.datetime,
+    now: datetime.datetime,
+) -> None:
+    """
+    방식 A (자동 매칭 즉시 반영):
+    S/N + 모델명 + 픽업 날짜 3중 검증 통과 시 orders.pickup_date에 즉시 자동 반영하고
+    검수 함 대기 대상에서 제외합니다(pickup_applied_to_order=True).
+    - orders.current_status는 [WIA 창고]에서 확인 및 출고 처리 가능하도록 기존 상태 유지.
+    - 창고 5종 정규화 정책 보호: 공식 4개 창고만 빈 칸 보완.
+    """
+    doc.order_id = order.id
+    doc.match_status = models.DocumentMatchStatus.AUTO_MATCHED
+    doc.pickup_applied_to_order = True
+    doc.pickup_applied_at = now
+    doc.detected_pickup_date = pickup_dt
+
+    order_model_name = order.product_model.model_name if order.product_model else doc.detected_model
+    order_sn = order.serial_number or doc.detected_serial_number
+    doc.display_filename = _build_display_filename(
+        order_model_name,
+        order_sn,
+        pickup_dt,
+        doc.original_filename,
+    )
+
+    order.pickup_date = pickup_dt
+
+    normalized_wh = normalize_warehouse_value(doc.detected_warehouse)
+    if (
+        normalized_wh
+        and normalized_wh != EXPLICIT_EMPTY_WAREHOUSE
+        and (not order.warehouse or order.warehouse == EXPLICIT_EMPTY_WAREHOUSE)
+    ):
+        order.warehouse = normalized_wh
+
+
+def auto_apply_pending_matched_pickup_slips(db: Session) -> Dict[str, int]:
+    """
+    서버 기동 시 기존에 AUTO_MATCHED + pickup_applied_to_order=False로 검수 함에 남아 있던
+    출고증을 방식 A 기준으로 정리합니다.
+    - S/N + 모델 일치 + 픽업 날짜 존재 -> orders.pickup_date에 즉시 자동 반영(검수 함 해제)
+    - 모델 미검증 또는 픽업 날짜 누락 -> NEEDS_REVIEW로 정규화하여 검수 함 유지
+    """
+    pending_auto_docs = (
+        db.execute(
+            select(models.OrderDocument)
+            .options(
+                joinedload(models.OrderDocument.order).joinedload(models.Order.product_model),
+            )
+            .where(
+                models.OrderDocument.doc_type == models.DocumentType.PICKUP_SLIP,
+                models.OrderDocument.pickup_applied_to_order == False,  # noqa: E712
+                models.OrderDocument.match_status == models.DocumentMatchStatus.AUTO_MATCHED,
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not pending_auto_docs:
+        return {"auto_applied": 0, "moved_to_review": 0}
+
+    now = datetime.datetime.utcnow()
+    auto_applied = 0
+    moved_to_review = 0
+
+    for doc in pending_auto_docs:
+        order = doc.order
+        if order is None:
+            doc.match_status = models.DocumentMatchStatus.NEEDS_REVIEW
+            moved_to_review += 1
+            continue
+
+        order_model_name = order.product_model.model_name if order.product_model else None
+        order_model_code = order.product_model.model_code if order.product_model else None
+        match_meta = _extract_match_meta_from_doc(doc)
+        model_ok = _models_are_compatible(doc.detected_model, order_model_name, order_model_code)
+        model_verified = bool(model_ok is True or match_meta.get("model_verified") is True)
+
+        if model_verified and doc.detected_pickup_date is not None:
+            _apply_auto_matched_pickup_to_order(doc, order, doc.detected_pickup_date, now)
+            auto_applied += 1
+        else:
+            meta = dict(doc.extracted_json) if isinstance(doc.extracted_json, dict) else {}
+            reason = "missing_pickup_date" if model_verified else ("model_mismatch" if model_ok is False else "model_unverified")
+            meta["_matching"] = {
+                "reason": reason,
+                "model_verified": model_verified,
+                "suggested_order_id": order.id,
+                "suggested_reference_no": order.reference_no,
+                "suggested_model": order_model_name,
+                "suggested_sn": order.serial_number,
+            }
+            doc.extracted_json = meta
+            doc.order_id = None
+            doc.match_status = models.DocumentMatchStatus.NEEDS_REVIEW
+            moved_to_review += 1
+
+    db.commit()
+    return {"auto_applied": auto_applied, "moved_to_review": moved_to_review}
 
 
 # =============================================================================
@@ -641,12 +806,14 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
                 skipped_duplicates += 1
                 continue
 
+            now = datetime.datetime.utcnow()
             try:
-                pdf_bytes = download_r2_bytes(att.storage_key)
-                extracted = extract_pickup_slip_with_gemini(
-                    pdf_bytes=pdf_bytes,
-                    email_subject=payload.subject,
-                    email_body=payload.body_text,
+                pdf_bytes = await asyncio.to_thread(download_r2_bytes, att.storage_key)
+                extracted = await asyncio.to_thread(
+                    extract_pickup_slip_with_gemini,
+                    pdf_bytes,
+                    payload.subject,
+                    payload.body_text,
                 )
             except Exception as exc:
                 logger.exception("출고증 PDF OCR 처리 실패 (%s): %s", att.storage_key, exc)
@@ -663,8 +830,8 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
             for m_item in dedup_machines:
                 sn = m_item["serial_number"]
                 model_str = m_item["model"]
-                linked_order, match_status, doc_extracted = _match_machine_to_order(
-                    db, sn, model_str, extracted
+                linked_order, match_status, doc_extracted, should_auto_apply = _match_machine_to_order(
+                    db, sn, model_str, extracted, pickup_dt=pickup_dt
                 )
 
                 effective_model = (
@@ -703,6 +870,9 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
                 db.add(doc)
                 db.flush()
 
+                if should_auto_apply and linked_order is not None and pickup_dt is not None:
+                    _apply_auto_matched_pickup_to_order(doc, linked_order, pickup_dt, now)
+
                 processed_docs.append(
                     {
                         "doc_id": doc.id,
@@ -711,8 +881,9 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
                         "detected_sn": sn,
                         "detected_model": model_str,
                         "detected_pickup_date": _format_date_only(pickup_dt),
-                        "match_status": match_status.value,
-                        "display_filename": display_name,
+                        "match_status": doc.match_status.value,
+                        "auto_applied": bool(doc.pickup_applied_to_order),
+                        "display_filename": doc.display_filename,
                     }
                 )
 
@@ -789,7 +960,7 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
             for d in docs
         ]
 
-    # (3) WIA 창고 페이지 상단: 미매칭 및 출고일 승인 대기 출고증 목록
+    # (3) WIA 창고 페이지 상단: 판독 실패·미매칭·모델 불일치·날짜 누락(NEEDS_REVIEW) 출고증만 노출
     @root_router.get("/documents/review-queue", dependencies=user_deps)
     async def list_pickup_review_queue(db: Session = Depends(get_db)):
         docs = (
@@ -802,12 +973,7 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
                 .where(
                     models.OrderDocument.doc_type == models.DocumentType.PICKUP_SLIP,
                     models.OrderDocument.pickup_applied_to_order == False,  # noqa: E712
-                    models.OrderDocument.match_status.in_(
-                        [
-                            models.DocumentMatchStatus.NEEDS_REVIEW,
-                            models.DocumentMatchStatus.AUTO_MATCHED,
-                        ]
-                    ),
+                    models.OrderDocument.match_status == models.DocumentMatchStatus.NEEDS_REVIEW,
                 )
                 .order_by(models.OrderDocument.created_at.desc())
                 .limit(100)
@@ -873,11 +1039,12 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
 
         now = datetime.datetime.utcnow()
         try:
-            pdf_bytes = download_r2_bytes(doc.storage_key)
-            extracted = extract_pickup_slip_with_gemini(
-                pdf_bytes=pdf_bytes,
-                email_subject=doc.email_subject or "",
-                email_body="",
+            pdf_bytes = await asyncio.to_thread(download_r2_bytes, doc.storage_key)
+            extracted = await asyncio.to_thread(
+                extract_pickup_slip_with_gemini,
+                pdf_bytes,
+                doc.email_subject or "",
+                "",
             )
         except Exception as exc:
             logger.exception("출고증 PDF OCR 재판독 실패 (doc_id=%s, key=%s): %s", doc.id, doc.storage_key, exc)
@@ -920,8 +1087,8 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
         first = dedup_machines[0]
         first_sn = first["serial_number"]
         first_model = first["model"]
-        linked_order, match_status, doc_extracted = _match_machine_to_order(
-            db, first_sn, first_model, extracted
+        linked_order, match_status, doc_extracted, should_auto_apply = _match_machine_to_order(
+            db, first_sn, first_model, extracted, pickup_dt=pickup_dt
         )
         doc_extracted.pop("error", None)
         doc_extracted["_reprocessed_at"] = now.isoformat()
@@ -948,7 +1115,11 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
         doc.display_filename = display_name
         doc.extracted_json = doc_extracted
 
+        if should_auto_apply and linked_order is not None and pickup_dt is not None:
+            _apply_auto_matched_pickup_to_order(doc, linked_order, pickup_dt, now)
+
         additional_created = 0
+        auto_applied_additional = 0
         for extra in dedup_machines[1:]:
             extra_sn = extra["serial_number"]
             extra_model = extra["model"]
@@ -962,8 +1133,8 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
             if db.execute(dup_query).scalars().first() is not None:
                 continue
 
-            extra_order, extra_status, extra_extracted = _match_machine_to_order(
-                db, extra_sn, extra_model, extracted
+            extra_order, extra_status, extra_extracted, extra_auto_apply = _match_machine_to_order(
+                db, extra_sn, extra_model, extracted, pickup_dt=pickup_dt
             )
             extra_extracted.pop("error", None)
             extra_extracted["_reprocessed_at"] = now.isoformat()
@@ -978,35 +1149,40 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
                 pickup_dt,
                 doc.original_filename,
             )
-            db.add(
-                models.OrderDocument(
-                    order_id=extra_order.id if extra_order else None,
-                    doc_type=models.DocumentType.PICKUP_SLIP,
-                    match_status=extra_status,
-                    storage_key=doc.storage_key,
-                    original_filename=doc.original_filename,
-                    display_filename=extra_display_name,
-                    file_size=doc.file_size,
-                    mime_type=doc.mime_type,
-                    file_sha256=doc.file_sha256,
-                    email_message_id=doc.email_message_id,
-                    sender_email=doc.sender_email,
-                    email_subject=doc.email_subject,
-                    detected_serial_number=extra_sn,
-                    detected_model=extra_model,
-                    detected_pickup_date=pickup_dt,
-                    detected_warehouse=warehouse,
-                    document_no=doc_no,
-                    extracted_json=extra_extracted,
-                    pickup_applied_to_order=False,
-                )
+            extra_doc = models.OrderDocument(
+                order_id=extra_order.id if extra_order else None,
+                doc_type=models.DocumentType.PICKUP_SLIP,
+                match_status=extra_status,
+                storage_key=doc.storage_key,
+                original_filename=doc.original_filename,
+                display_filename=extra_display_name,
+                file_size=doc.file_size,
+                mime_type=doc.mime_type,
+                file_sha256=doc.file_sha256,
+                email_message_id=doc.email_message_id,
+                sender_email=doc.sender_email,
+                email_subject=doc.email_subject,
+                detected_serial_number=extra_sn,
+                detected_model=extra_model,
+                detected_pickup_date=pickup_dt,
+                detected_warehouse=warehouse,
+                document_no=doc_no,
+                extracted_json=extra_extracted,
+                pickup_applied_to_order=False,
             )
+            db.add(extra_doc)
+            db.flush()
+            if extra_auto_apply and extra_order is not None and pickup_dt is not None:
+                _apply_auto_matched_pickup_to_order(extra_doc, extra_order, pickup_dt, now)
+                auto_applied_additional += 1
             additional_created += 1
 
         db.commit()
         return JSONResponse(
             {
-                "status": "reprocessed",
+                "status": "reprocessed_and_applied" if doc.pickup_applied_to_order else "reprocessed",
+                "auto_applied": bool(doc.pickup_applied_to_order),
+                "auto_applied_additional": auto_applied_additional,
                 "doc_id": doc.id,
                 "order_id": doc.order_id,
                 "reference_no": linked_order.reference_no if linked_order else None,
