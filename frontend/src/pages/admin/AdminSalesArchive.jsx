@@ -27,6 +27,7 @@ export default function AdminSalesArchive({ isMobileView }) {
     reference_no: '',
     nc: '',
     dealer_company_id: '',
+    dealer_order_no: '',
     serial_number: '',
     so_no: '',
     dealer_order_date: '',
@@ -38,6 +39,8 @@ export default function AdminSalesArchive({ isMobileView }) {
     destination_port: '',
     detail_spec: '',
     incoterms: '',
+    etd: '',
+    eta: '',
     vessel: '',
     remark: ''
   });
@@ -108,6 +111,23 @@ export default function AdminSalesArchive({ isMobileView }) {
       return `${m[1]}.${String(parseInt(m[2], 10)).padStart(2, '0')}`;
     }
     return s;
+  };
+
+  const toDateInputValue = (val) => {
+    if (!val) return '';
+    const s = String(val).trim();
+    const isoMatch = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (isoMatch) return isoMatch[1];
+    try {
+      const d = new Date(s);
+      if (isNaN(d.getTime())) return '';
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    } catch {
+      return '';
+    }
   };
 
   const toMonthInputValue = (val) => {
@@ -188,11 +208,12 @@ export default function AdminSalesArchive({ isMobileView }) {
     const mn = (o.product_model?.model_name || '').toLowerCase();
     const dn = (o.dealer_company?.name || '').toLowerCase();
     const po = (o.reference_no || '').toLowerCase();
+    const dno = (o.dealer_order_no || '').toLowerCase();
     const nc = (o.nc || '').toLowerCase();
     const om = (o.order_month || '').toLowerCase();
     const omDash = om.replace(/\./g, '-');
     const sm = (o.sales_month || '').toLowerCase();
-    return sn.includes(s) || mn.includes(s) || dn.includes(s) || po.includes(s) || nc.includes(s) || om.includes(s) || omDash.includes(s) || sm.includes(s);
+    return sn.includes(s) || mn.includes(s) || dn.includes(s) || po.includes(s) || dno.includes(s) || nc.includes(s) || om.includes(s) || omDash.includes(s) || sm.includes(s);
   });
 
   // Sorting
@@ -322,18 +343,21 @@ export default function AdminSalesArchive({ isMobileView }) {
       reference_no: order.reference_no || '',
       nc: matchedNc,
       dealer_company_id: order.dealer_company_id || '',
+      dealer_order_no: order.dealer_order_no || '',
       serial_number: order.serial_number || '',
       so_no: order.so_no || '',
-      dealer_order_date: order.dealer_order_date ? order.dealer_order_date.slice(0, 10) : '',
+      dealer_order_date: toDateInputValue(order.dealer_order_date),
       order_month: toMonthInputValue(order.order_month),
       sales_price: order.sales_price || '',
       price: order.price || '',
       sales_month: order.sales_month || '',
-      pickup_date: order.pickup_date ? order.pickup_date.slice(0, 10) : '',
+      pickup_date: toDateInputValue(order.pickup_date),
       destination_port: matchedPort,
       detail_spec: order.detail_spec || '',
       incoterms: matchedIncoterm,
-      vessel: order.vessel || '',
+      etd: toDateInputValue(order.etd || order.shipment?.etd),
+      eta: toDateInputValue(order.eta || order.shipment?.eta),
+      vessel: order.vessel || order.shipment?.vessel_name || '',
       remark: order.remark || ''
     });
   };
@@ -346,17 +370,20 @@ export default function AdminSalesArchive({ isMobileView }) {
         reference_no: editForm.reference_no,
         nc: editForm.nc,
         dealer_company_id: editForm.dealer_company_id ? parseInt(editForm.dealer_company_id, 10) : null,
+        dealer_order_no: (editForm.dealer_order_no || '').trim() || null,
         serial_number: editForm.serial_number,
         so_no: editForm.so_no,
-        dealer_order_date: editForm.dealer_order_date ? new Date(editForm.dealer_order_date).toISOString() : null,
+        dealer_order_date: editForm.dealer_order_date ? `${editForm.dealer_order_date}T00:00:00` : null,
         order_month: editForm.order_month ? formatOrderMonth(editForm.order_month) : null,
         sales_price: editForm.sales_price,
         price: editForm.price,
         sales_month: editForm.sales_month,
-        pickup_date: editForm.pickup_date ? new Date(editForm.pickup_date).toISOString() : null,
+        pickup_date: editForm.pickup_date ? `${editForm.pickup_date}T00:00:00` : null,
         destination_port: editForm.destination_port,
         detail_spec: editForm.detail_spec,
         incoterms: editForm.incoterms,
+        etd: editForm.etd ? `${editForm.etd}T00:00:00` : null,
+        eta: editForm.eta ? `${editForm.eta}T00:00:00` : null,
         vessel: editForm.vessel,
         remark: editForm.remark
       };
@@ -939,7 +966,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                 }}
               >
                 
-                {/* Section 1: 기본 주문 및 장비 사양 */}
+                {/* Section 1: 기본 주문 및 장비 정보 */}
                 <div style={{
                   backgroundColor: 'var(--bg-secondary, #f8fafc)',
                   border: '1px solid var(--border-color)',
@@ -950,103 +977,18 @@ export default function AdminSalesArchive({ isMobileView }) {
                     <FileText size={16} color="var(--wia-blue)" />
                     <span>{t('menu4.edit_modal.section_basic', '기본 주문 및 장비 정보')}</span>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: isMobileView ? '1fr' : '1fr 1fr', gap: '14px' }}>
-                    
-                    {/* 딜러 */}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.header_dealer', '딜러')}
-                      </label>
-                      <select
-                        value={editForm.dealer_company_id}
-                        onChange={e => setEditForm({ ...editForm, dealer_company_id: e.target.value })}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      >
-                        <option value="">{t('menu4.edit_modal.select_dealer', '-- 딜러 선택 --')}</option>
-                        {dealers.map(d => (
-                          <option key={d.id} value={d.id}>{d.name}</option>
-                        ))}
-                      </select>
-                    </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
 
-                    {/* 모델명 */}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.header_model', '기계 모델')}
-                      </label>
-                      <select
-                        value={editForm.product_model_id}
-                        onChange={e => setEditForm({ ...editForm, product_model_id: e.target.value })}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      >
-                        <option value="">{t('menu4.edit_modal.select_model', '-- 모델 선택 --')}</option>
-                        {models.map(m => (
-                          <option key={m.id} value={m.id}>{m.model_code || m.model_name}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* P/O 번호 */}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.header_po', 'P/O (주문번호)')}
-                      </label>
-                      <CopyableField value={editForm.reference_no}>
-                        <input
-                          type="text"
-                          value={editForm.reference_no}
-                          onChange={e => setEditForm({ ...editForm, reference_no: e.target.value })}
-                          placeholder={t('menu4.edit_modal.po_placeholder', 'P/O 번호 입력')}
-                          style={{
-                            width: '100%',
-                            height: '38px',
-                            padding: '6px 12px',
-                            borderRadius: '8px',
-                            border: '1px solid var(--border-color)',
-                            background: 'var(--bg-primary, #ffffff)',
-                            color: 'var(--text-primary)',
-                            outline: 'none',
-                            boxSizing: 'border-box',
-                            fontWeight: 600,
-                            fontFamily: "'SUITE', sans-serif"
-                          }}
-                        />
-                      </CopyableField>
-                    </div>
-
-                    {/* S/N */}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.header_sn', 'S/N (시리얼 번호)')}
-                      </label>
-                      <CopyableField value={editForm.serial_number}>
-                        <input
-                          type="text"
-                          value={editForm.serial_number}
-                          onChange={e => setEditForm({ ...editForm, serial_number: e.target.value })}
-                          placeholder={t('menu4.edit_modal.sn_placeholder', 'S/N 입력')}
+                    {/* Row 1: MODEL // S/N */}
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobileView ? '1fr' : '1fr 1fr', gap: '14px' }}>
+                      {/* MODEL */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.header_model', 'MODEL')}
+                        </label>
+                        <select
+                          value={editForm.product_model_id}
+                          onChange={e => setEditForm({ ...editForm, product_model_id: e.target.value })}
                           style={{
                             width: '100%',
                             height: '38px',
@@ -1059,63 +1001,238 @@ export default function AdminSalesArchive({ isMobileView }) {
                             boxSizing: 'border-box',
                             fontFamily: "'SUITE', sans-serif"
                           }}
+                        >
+                          <option value="">{t('menu4.edit_modal.select_model', '-- 모델 선택 --')}</option>
+                          {models.map(m => (
+                            <option key={m.id} value={m.id}>{m.model_code || m.model_name}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* S/N */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.header_sn', 'S/N')}
+                        </label>
+                        <CopyableField value={editForm.serial_number}>
+                          <input
+                            type="text"
+                            value={editForm.serial_number}
+                            onChange={e => setEditForm({ ...editForm, serial_number: e.target.value })}
+                            placeholder={t('menu4.edit_modal.sn_placeholder', 'S/N 입력')}
+                            style={{
+                              width: '100%',
+                              height: '38px',
+                              padding: '6px 12px',
+                              borderRadius: '8px',
+                              border: '1px solid var(--border-color)',
+                              background: 'var(--bg-primary, #ffffff)',
+                              color: 'var(--text-primary)',
+                              outline: 'none',
+                              boxSizing: 'border-box',
+                              fontFamily: "'SUITE', sans-serif"
+                            }}
+                          />
+                        </CopyableField>
+                      </div>
+                    </div>
+
+                    {/* Row 2: DEALER // ORDER DATE // ORDER NO */}
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobileView ? '1fr' : '1fr 1fr 1fr', gap: '14px' }}>
+                      {/* DEALER */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.header_dealer', 'DEALER')}
+                        </label>
+                        <select
+                          value={editForm.dealer_company_id}
+                          onChange={e => setEditForm({ ...editForm, dealer_company_id: e.target.value })}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        >
+                          <option value="">{t('menu4.edit_modal.select_dealer', '-- 딜러 선택 --')}</option>
+                          {dealers.map(d => (
+                            <option key={d.id} value={d.id}>{d.name}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* ORDER DATE */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.header_order_date', 'ORDER DATE')}
+                        </label>
+                        <input
+                          type="date"
+                          value={editForm.dealer_order_date}
+                          onChange={e => setEditForm({ ...editForm, dealer_order_date: e.target.value })}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        />
+                      </div>
+
+                      {/* ORDER NO (DEALER Order no - P/O 기준 동일 데이터) */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.edit_modal.order_no_label', 'ORDER NO')}
+                        </label>
+                        <CopyableField value={editForm.dealer_order_no}>
+                          <input
+                            type="text"
+                            value={editForm.dealer_order_no}
+                            onChange={e => setEditForm({ ...editForm, dealer_order_no: e.target.value })}
+                            placeholder={t('menu4.edit_modal.order_no_placeholder', '딜러 주문번호 입력')}
+                            style={{
+                              width: '100%',
+                              height: '38px',
+                              padding: '6px 12px',
+                              borderRadius: '8px',
+                              border: '1px solid var(--border-color)',
+                              background: 'var(--bg-primary, #ffffff)',
+                              color: 'var(--text-primary)',
+                              outline: 'none',
+                              boxSizing: 'border-box',
+                              fontFamily: "'SUITE', sans-serif"
+                            }}
+                          />
+                        </CopyableField>
+                      </div>
+                    </div>
+
+                    {/* Row 3: P/O // NC // S/O */}
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobileView ? '1fr' : '1fr 1fr 1fr', gap: '14px' }}>
+                      {/* P/O */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.header_po', 'P/O')}
+                        </label>
+                        <CopyableField value={editForm.reference_no}>
+                          <input
+                            type="text"
+                            value={editForm.reference_no}
+                            onChange={e => setEditForm({ ...editForm, reference_no: e.target.value })}
+                            placeholder={t('menu4.edit_modal.po_placeholder', 'P/O 번호 입력')}
+                            style={{
+                              width: '100%',
+                              height: '38px',
+                              padding: '6px 12px',
+                              borderRadius: '8px',
+                              border: '1px solid var(--border-color)',
+                              background: 'var(--bg-primary, #ffffff)',
+                              color: 'var(--text-primary)',
+                              outline: 'none',
+                              boxSizing: 'border-box',
+                              fontWeight: 600,
+                              fontFamily: "'SUITE', sans-serif"
+                            }}
+                          />
+                        </CopyableField>
+                      </div>
+
+                      {/* NC */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.header_nc', 'NC')}
+                        </label>
+                        <select
+                          value={editForm.nc}
+                          onChange={e => setEditForm({ ...editForm, nc: e.target.value })}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        >
+                          <option value="">{t('menu4.edit_modal.select_nc', '-- NC 선택 --')}</option>
+                          {editForm.nc && !ncCodes.some(nc => nc.nc_code === editForm.nc) && (
+                            <option value={editForm.nc}>{editForm.nc}</option>
+                          )}
+                          {ncCodes.map(nc => (
+                            <option key={nc.nc_code} value={nc.nc_code}>{nc.nc_code}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* S/O */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.edit_modal.so_label', 'S/O')}
+                        </label>
+                        <CopyableField value={editForm.so_no}>
+                          <input
+                            type="text"
+                            value={editForm.so_no}
+                            onChange={e => setEditForm({ ...editForm, so_no: e.target.value })}
+                            placeholder={t('menu4.edit_modal.so_placeholder', 'S/O 번호')}
+                            style={{
+                              width: '100%',
+                              height: '38px',
+                              padding: '6px 12px',
+                              borderRadius: '8px',
+                              border: '1px solid var(--border-color)',
+                              background: 'var(--bg-primary, #ffffff)',
+                              color: 'var(--text-primary)',
+                              outline: 'none',
+                              boxSizing: 'border-box',
+                              fontFamily: "'SUITE', sans-serif"
+                            }}
+                          />
+                        </CopyableField>
+                      </div>
+                    </div>
+
+                    {/* Row 4: DETAIL SPEC */}
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                        {t('menu4.edit_modal.detail_spec_label', 'DETAIL SPEC')}
+                      </label>
+                      <CopyableField value={editForm.detail_spec}>
+                        <input
+                          type="text"
+                          value={editForm.detail_spec}
+                          onChange={e => setEditForm({ ...editForm, detail_spec: e.target.value })}
+                          placeholder={t('menu4.edit_modal.detail_spec_placeholder', '상세 스펙')}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
                         />
                       </CopyableField>
-                    </div>
-
-                    {/* NC 사양 */}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.header_nc', 'NC')}
-                      </label>
-                      <select
-                        value={editForm.nc}
-                        onChange={e => setEditForm({ ...editForm, nc: e.target.value })}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      >
-                        <option value="">{t('menu4.edit_modal.select_nc', '-- NC 선택 --')}</option>
-                        {editForm.nc && !ncCodes.some(nc => nc.nc_code === editForm.nc) && (
-                          <option value={editForm.nc}>{editForm.nc}</option>
-                        )}
-                        {ncCodes.map(nc => (
-                          <option key={nc.nc_code} value={nc.nc_code}>{nc.nc_code}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* 주문일자 */}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.header_order_date', '주문일자')}
-                      </label>
-                      <input
-                        type="date"
-                        value={editForm.dealer_order_date}
-                        onChange={e => setEditForm({ ...editForm, dealer_order_date: e.target.value })}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      />
                     </div>
                   </div>
                 </div>
@@ -1384,19 +1501,84 @@ export default function AdminSalesArchive({ isMobileView }) {
                     <Truck size={16} color="var(--wia-blue)" />
                     <span>{t('menu4.edit_modal.section_logistics', '물류 운송 및 상세 스펙')}</span>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: isMobileView ? '1fr' : '1fr 1fr', gap: '14px' }}>
-                    
-                    {/* S/O */}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.edit_modal.so_label', 'S/O')}
-                      </label>
-                      <CopyableField value={editForm.so_no}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+
+                    {/* Row 1: Incoterms // Port */}
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobileView ? '1fr' : '1fr 1fr', gap: '14px' }}>
+                      {/* Incoterms */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.edit_modal.incoterms_label', 'Incoterms')}
+                        </label>
+                        <select
+                          value={editForm.incoterms}
+                          onChange={e => setEditForm({ ...editForm, incoterms: e.target.value })}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        >
+                          <option value="">{t('menu4.edit_modal.select_incoterms', '-- Incoterms 선택 --')}</option>
+                          {editForm.incoterms && !incotermCodes.some(term => term.incoterm_code === editForm.incoterms) && (
+                            <option value={editForm.incoterms}>{editForm.incoterms}</option>
+                          )}
+                          {incotermCodes.map(term => (
+                            <option key={term.incoterm_code} value={term.incoterm_code}>{term.incoterm_code}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Port */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.edit_modal.port_label', 'Port')}
+                        </label>
+                        <select
+                          value={editForm.destination_port}
+                          onChange={e => setEditForm({ ...editForm, destination_port: e.target.value })}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-primary, #ffffff)',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                            fontFamily: "'SUITE', sans-serif"
+                          }}
+                        >
+                          <option value="">{t('menu4.edit_modal.select_port', '-- 항구 선택 --')}</option>
+                          {editForm.destination_port && !portCodes.some(port => port.port_code === editForm.destination_port) && (
+                            <option value={editForm.destination_port}>{editForm.destination_port}</option>
+                          )}
+                          {portCodes.map(port => (
+                            <option key={port.port_code} value={port.port_code}>{port.port_code}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Row 2: ETD // ETA // VESSEL */}
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobileView ? '1fr' : '1fr 1fr 1fr', gap: '14px' }}>
+                      {/* ETD */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.edit_modal.etd_label', 'ETD')}
+                        </label>
                         <input
-                          type="text"
-                          value={editForm.so_no}
-                          onChange={e => setEditForm({ ...editForm, so_no: e.target.value })}
-                          placeholder={t('menu4.edit_modal.so_placeholder', 'S/O 번호')}
+                          type="date"
+                          value={editForm.etd}
+                          onChange={e => setEditForm({ ...editForm, etd: e.target.value })}
                           style={{
                             width: '100%',
                             height: '38px',
@@ -1410,82 +1592,17 @@ export default function AdminSalesArchive({ isMobileView }) {
                             fontFamily: "'SUITE', sans-serif"
                           }}
                         />
-                      </CopyableField>
-                    </div>
+                      </div>
 
-                    {/* Port */}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.edit_modal.port_label', '도착지 항구 (Port)')}
-                      </label>
-                      <select
-                        value={editForm.destination_port}
-                        onChange={e => setEditForm({ ...editForm, destination_port: e.target.value })}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      >
-                        <option value="">{t('menu4.edit_modal.select_port', '-- 항구 선택 --')}</option>
-                        {editForm.destination_port && !portCodes.some(port => port.port_code === editForm.destination_port) && (
-                          <option value={editForm.destination_port}>{editForm.destination_port}</option>
-                        )}
-                        {portCodes.map(port => (
-                          <option key={port.port_code} value={port.port_code}>{port.port_code}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Incoterms */}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.edit_modal.incoterms_label', 'Incoterms')}
-                      </label>
-                      <select
-                        value={editForm.incoterms}
-                        onChange={e => setEditForm({ ...editForm, incoterms: e.target.value })}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          background: 'var(--bg-primary, #ffffff)',
-                          color: 'var(--text-primary)',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                          fontFamily: "'SUITE', sans-serif"
-                        }}
-                      >
-                        <option value="">{t('menu4.edit_modal.select_incoterms', '-- Incoterms 선택 --')}</option>
-                        {editForm.incoterms && !incotermCodes.some(term => term.incoterm_code === editForm.incoterms) && (
-                          <option value={editForm.incoterms}>{editForm.incoterms}</option>
-                        )}
-                        {incotermCodes.map(term => (
-                          <option key={term.incoterm_code} value={term.incoterm_code}>{term.incoterm_code}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Vessel */}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.edit_modal.vessel_label', '선박명 (VESSEL)')}
-                      </label>
-                      <CopyableField value={editForm.vessel}>
+                      {/* ETA */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.edit_modal.eta_label', 'ETA')}
+                        </label>
                         <input
-                          type="text"
-                          value={editForm.vessel}
-                          onChange={e => setEditForm({ ...editForm, vessel: e.target.value })}
-                          placeholder={t('menu4.edit_modal.vessel_placeholder', '선박명 입력')}
+                          type="date"
+                          value={editForm.eta}
+                          onChange={e => setEditForm({ ...editForm, eta: e.target.value })}
                           style={{
                             width: '100%',
                             height: '38px',
@@ -1499,70 +1616,65 @@ export default function AdminSalesArchive({ isMobileView }) {
                             fontFamily: "'SUITE', sans-serif"
                           }}
                         />
-                      </CopyableField>
+                      </div>
+
+                      {/* VESSEL */}
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          {t('menu4.edit_modal.vessel_label', 'VESSEL')}
+                        </label>
+                        <CopyableField value={editForm.vessel}>
+                          <input
+                            type="text"
+                            value={editForm.vessel}
+                            onChange={e => setEditForm({ ...editForm, vessel: e.target.value })}
+                            placeholder={t('menu4.edit_modal.vessel_placeholder', '선박명 입력')}
+                            style={{
+                              width: '100%',
+                              height: '38px',
+                              padding: '6px 12px',
+                              borderRadius: '8px',
+                              border: '1px solid var(--border-color)',
+                              background: 'var(--bg-primary, #ffffff)',
+                              color: 'var(--text-primary)',
+                              outline: 'none',
+                              boxSizing: 'border-box',
+                              fontFamily: "'SUITE', sans-serif"
+                            }}
+                          />
+                        </CopyableField>
+                      </div>
                     </div>
 
-                    {/* Detail Spec */}
-                    <div style={{ gridColumn: isMobileView ? '1' : '1 / -1' }}>
+                    {/* Row 3: REMARK */}
+                    <div>
                       <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.edit_modal.detail_spec_label', 'DETAIL SPEC (상세 옵션 및 스펙)')}
+                        {t('menu4.edit_modal.remark_label', 'REMARK')}
                       </label>
-                      <CopyableField value={editForm.detail_spec}>
-                        <input
-                          type="text"
-                          value={editForm.detail_spec}
-                          onChange={e => setEditForm({ ...editForm, detail_spec: e.target.value })}
-                          placeholder={t('menu4.edit_modal.detail_spec_placeholder', '상세 스펙')}
+                      <CopyableField value={editForm.remark} multiline>
+                        <textarea
+                          value={editForm.remark}
+                          onChange={e => setEditForm({ ...editForm, remark: e.target.value })}
+                          placeholder={t('menu4.edit_modal.remark_placeholder', '비고사항을 입력하세요...')}
                           style={{
                             width: '100%',
-                            height: '38px',
-                            padding: '6px 12px',
+                            padding: '10px 12px',
                             borderRadius: '8px',
                             border: '1px solid var(--border-color)',
                             background: 'var(--bg-primary, #ffffff)',
                             color: 'var(--text-primary)',
                             outline: 'none',
+                            resize: 'vertical',
+                            minHeight: '65px',
                             boxSizing: 'border-box',
-                            fontFamily: "'SUITE', sans-serif"
+                            fontFamily: "'SUITE', sans-serif",
+                            fontSize: '0.85rem',
+                            lineHeight: 1.4
                           }}
                         />
                       </CopyableField>
                     </div>
                   </div>
-                </div>
-
-                {/* Section 4: 비고 */}
-                <div style={{
-                  backgroundColor: 'var(--bg-secondary, #f8fafc)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: '12px',
-                  padding: '16px 18px'
-                }}>
-                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    {t('menu4.edit_modal.remark_label', 'REMARK (비고)')}
-                  </label>
-                  <CopyableField value={editForm.remark} multiline>
-                    <textarea
-                      value={editForm.remark}
-                      onChange={e => setEditForm({ ...editForm, remark: e.target.value })}
-                      placeholder={t('menu4.edit_modal.remark_placeholder', '비고사항을 입력하세요...')}
-                      style={{
-                        width: '100%',
-                        padding: '10px 12px',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-color)',
-                        background: 'var(--bg-primary, #ffffff)',
-                        color: 'var(--text-primary)',
-                        outline: 'none',
-                        resize: 'vertical',
-                        minHeight: '65px',
-                        boxSizing: 'border-box',
-                        fontFamily: "'SUITE', sans-serif",
-                        fontSize: '0.85rem',
-                        lineHeight: 1.4
-                      }}
-                    />
-                  </CopyableField>
                 </div>
 
               </div>

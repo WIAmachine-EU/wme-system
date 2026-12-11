@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함·`Deliverynote` 파일명·`[WIA 창고]` 액션 버튼 UI 개편 및 Cloudflare 운영 정비
+## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함·`Deliverynote`·`[WIA 창고]` 버튼·`[판매목록]` 수정 팝업 개편 및 Cloudflare 운영 정비
 
 ### 1. 백엔드 Gemini 기본 모델 `gemini-3.5-flash-lite` 통일 및 404 자동 폴백 (`backend/warehouse_inbound_router.py`, `backend/erp_upload_router.py`, `cloudflare-pickup-worker/README.md`)
 * **구글 API 구버전 모델 종료(`404 NOT_FOUND`) 대응**:
@@ -25,7 +25,16 @@
 * **`진행` 항목 `수정` 버튼 위치 이동 및 문서·연필 SVG 아이콘 버튼 전환**:
   * `수정` 버튼 위치를 `출고 처리` 오른쪽으로 이동하고, 텍스트를 제거해 문서·연필 벡터 아이콘(`EditDocumentIcon`, 24×24 SVG)만 표시하는 아이콘 전용 버튼(`title`/`aria-label` 접근성 포함)으로 개편.
 
-### 5. Cloudflare Email Routing 백업 메일·운영 발신자 정비 및 종단간 검증 (`cloudflare-pickup-worker/wrangler.toml`, `cloudflare-pickup-worker/README.md`)
+### 5. `[판매목록]` 상세목록 수정 팝업 `ORDER NO` 추가 및 3섹션 레이아웃 개편 (`frontend/src/pages/admin/AdminSalesArchive.jsx`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
+* **`ORDER NO`(`dealer_order_no`) 및 `ETD`/`ETA` 필드 연동**:
+  * `[AI 엑셀 동기화]`의 `P/O 기준 주문 정보 일괄 보충`(`4 DEALER Order no`)과 동일한 P/O 단일 데이터 소스(`orders.dealer_order_no`)를 `[판매목록]` `장비 정보 수정` 팝업에 연동(`PATCH /api/orders/{order_id}`)하고 검색 필터에도 `ORDER NO` 포함.
+  * `toDateInputValue()` 안전 날짜 파싱을 적용해 `ORDER DATE`, `출고/픽업 일자`, `ETD`, `ETA` 입력 정합성 보강.
+* **3개 섹션 및 입력 배치 순서 개편**:
+  * **기본 주문 및 장비 정보**: `MODEL // S/N`, `DEALER // ORDER DATE // ORDER NO`, `P/O // NC // S/O`, `DETAIL SPEC` 순으로 재배치.
+  * **판매 매출 및 출고/픽업 현황**: `ORDER MONTH (주문월) // INVOICE (인보이스 발행월)`, `판매가(€) // 구매가(€)`, `출고/픽업 일자` 순 유지·정리.
+  * **물류 운송 및 상세 스펙**: 기존 별도 `REMARK` 섹션을 통합하여 `Incoterms // Port`, `ETD // ETA // VESSEL`, `REMARK` 순으로 배치하고 한/영 `menu4.edit_modal` 번역 키 동기화.
+
+### 6. Cloudflare Email Routing 백업 메일·운영 발신자 정비 및 종단간 검증 (`cloudflare-pickup-worker/wrangler.toml`, `cloudflare-pickup-worker/README.md`)
 * **백업 포워딩 주소 및 허용 발신자(`ALLOWED_FORWARDERS`) 운영 정비**:
   * Cloudflare Email Routing의 `webmaster@wmeins.eu` 포워딩 대상 및 `wmeins-pickup-worker`의 `FALLBACK_BACKUP_EMAIL`을 인증된 운영 메일(`jypark@wiamachine.com`)로 변경하고, `ALLOWED_FORWARDERS`를 최종 운영 계정(`jypark@wiamachine.com,sales_eu@wiamachine.com`)으로 정비.
   * Render 백엔드와 Cloudflare Worker 간 `INBOUND_WEBHOOK_SECRET` 연동 및 `Email Routing → Worker → R2(warehouse/pickup/) → Render FastAPI → Gemini OCR → PostgreSQL → [WIA 창고]` 전 구간 종단간 정상 작동 확인 및 중복 테스트 R2 파일 정리 완료.
