@@ -1,5 +1,24 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-11] Gemini AI 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함 `AI 재판독`·실패 사유 표시 추가 및 Cloudflare 백업 메일 정비
+
+### 1. 백엔드 Gemini AI 기본 모델 `gemini-3.5-flash-lite` 통일 및 404 자동 폴백 (`backend/warehouse_inbound_router.py`, `backend/erp_upload_router.py`, `cloudflare-pickup-worker/README.md`)
+* **구글 API 구버전 모델 종료(`404 NOT_FOUND`) 대응**:
+  * 출고증 PDF OCR(`warehouse_inbound_router.py`) 및 엑셀 AI 헤더 추론(`erp_upload_router.py`)의 기본 모델을 기존 `gemini-2.5-flash`에서 현재 운영 중인 `ai_cargo_parser.py`와 동일한 **`gemini-3.5-flash-lite`**로 통일하고, `cloudflare-pickup-worker/README.md` 안내 예시도 함께 현행화.
+  * 환경변수(`GEMINI_OCR_MODEL`)에 구버전 모델이 지정되어 `404 NOT_FOUND`가 발생하더라도 자동으로 기본 모델(`gemini-3.5-flash-lite`)로 폴백해 재시도하도록 장애 내성 보강.
+
+### 2. `[WIA 창고]` 출고증 검수 함 OCR 실패 사유 노출 및 원클릭 `AI 재판독` 기능 신설 (`backend/warehouse_inbound_router.py`, `frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
+* **출고증 OCR 재판독 API 및 실패 사유 응답 추가 (`warehouse_inbound_router.py`)**:
+  * `GET /api/warehouse/documents/review-queue` 응답에 `ocr_error` 필드를 노출해 OCR 실패 원인을 DB(`extracted_json.error`)에서 바로 확인할 수 있도록 개선.
+  * `POST /api/warehouse/documents/{doc_id}/reprocess-ocr`(`_require_non_dealer` 보호) 엔드포인트를 신설해, R2에 저장된 원본 출고증 PDF를 다시 불러와 Gemini OCR 및 S/N·모델 교차 매칭을 재수행하고 다중 장비 문서의 중복 생성 방지까지 함께 처리.
+* **검수 함 UI 및 한/영 다국어 반영 (`AdminDispatch.jsx`, `ko/en translation.json`)**:
+  * `PickupReviewQueueModal` 카드에 `AI 판독 실패` 사유 안내 배너를 표시하고, 관리자(`isAdmin`) 전용 **`AI 재판독`** 버튼을 추가해 메일 재발송 없이 기존 출고증을 원클릭 재판독·자동 매칭 갱신할 수 있도록 개선.
+
+### 3. Cloudflare Email Routing 백업 메일 정비 및 종단간 파이프라인 검증 (`cloudflare-pickup-worker/wrangler.toml`, `cloudflare-pickup-worker/README.md`)
+* **백업 포워딩 주소 전환 (`FALLBACK_BACKUP_EMAIL`)**:
+  * Cloudflare Email Routing의 `webmaster@wmeins.eu` 포워딩 대상 및 `wmeins-pickup-worker`의 `FALLBACK_BACKUP_EMAIL`을 Cloudflare 인증된 운영 메일(`jypark@wiamachine.com`)로 변경해 장애 시 원본 메일 포워딩이 실패하지 않도록 정비.
+  * Render 백엔드와 Cloudflare Worker 간 `INBOUND_WEBHOOK_SECRET` 연동 및 `Email Routing → Worker → R2(warehouse/pickup/) → Render FastAPI → PostgreSQL → [WIA 창고]` 파이프라인 정상 수신 확인 완료.
+
 ## [2026-12-10] Cloudflare 창고 출고증 Email Worker(`wmeins-pickup-worker`) Outlook 전달 PDF 추출 호환성 보강 및 Observability 로그 활성화
 
 ### 1. Outlook 전달(`FW:`) 메일 PDF 누락 방지 및 진단 로깅 강화 (`cloudflare-pickup-worker/worker.js`, `cloudflare-pickup-worker/wrangler.toml`)

@@ -16,8 +16,8 @@ npm run deploy
 ```
 
 4. Cloudflare 대시보드 -> `wmeins.eu` -> **Email Routing** -> **Routing Rules** -> `pickup@wmeins.eu` 생성 -> Action: **Send to a Worker** (`wmeins-pickup-worker`) 연결.
-5. Cloudflare Email Routing -> **Destination Addresses**에 `FALLBACK_BACKUP_EMAIL`(`webmaster@wmeins.eu`) 인증 등록.
+5. Cloudflare Email Routing -> **Destination Addresses**에 `FALLBACK_BACKUP_EMAIL`(`jypark@wiamachine.com`) 인증 등록.
 6. Render 환경변수 설정:
    - `INBOUND_WEBHOOK_SECRET`: Worker에 등록한 시크릿과 동일한 32자 이상 랜덤 문자열
    - `R2_ENDPOINT_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` (기존 값 재사용 가능; 별도 버킷 사용 시 `R2_PICKUP_BUCKET_NAME` 추가)
-   - `GEMINI_API_KEY`, `GEMINI_OCR_MODEL=gemini-2.5-flash`
+   - `GEMINI_API_KEY`, `GEMINI_OCR_MODEL=gemini-3.5-flash-lite`

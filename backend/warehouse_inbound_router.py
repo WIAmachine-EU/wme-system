@@ -14,7 +14,7 @@ import json
 import logging
 import os
 import re
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 import boto3
@@ -223,22 +223,15 @@ def _parse_json_object_text(raw_text: str) -> Dict[str, Any]:
         raise
 
 
-def extract_pickup_slip_with_gemini(
+DEFAULT_GEMINI_OCR_MODEL = "gemini-3.5-flash-lite"
+
+
+def _invoke_gemini_pdf_ocr(
+    api_key: str,
+    model_name: str,
     pdf_bytes: bytes,
-    email_subject: str = "",
-    email_body: str = "",
+    full_prompt: str,
 ) -> Dict[str, Any]:
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        return {"error": "GEMINI_API_KEY not configured", "machines": []}
-
-    model_name = os.getenv("GEMINI_OCR_MODEL", "gemini-2.5-flash")
-    context_text = (
-        f"Email Subject: {email_subject}\n"
-        f"Email Body Snippet: {(email_body or '')[:1000]}\n"
-    )
-    full_prompt = context_text + "\n" + EXTRACTION_PROMPT
-
     # 1) 신규 공식 SDK (google-genai) 우선 사용
     try:
         from google import genai
@@ -278,6 +271,48 @@ def extract_pickup_slip_with_gemini(
         ]
     )
     return _parse_json_object_text(getattr(resp, "text", "") or "")
+
+
+def extract_pickup_slip_with_gemini(
+    pdf_bytes: bytes,
+    email_subject: str = "",
+    email_body: str = "",
+) -> Dict[str, Any]:
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        return {"error": "GEMINI_API_KEY not configured", "machines": []}
+
+    configured_model = (os.getenv("GEMINI_OCR_MODEL") or DEFAULT_GEMINI_OCR_MODEL).strip() or DEFAULT_GEMINI_OCR_MODEL
+    candidate_models = [configured_model]
+    if configured_model != DEFAULT_GEMINI_OCR_MODEL:
+        candidate_models.append(DEFAULT_GEMINI_OCR_MODEL)
+
+    context_text = (
+        f"Email Subject: {email_subject}\n"
+        f"Email Body Snippet: {(email_body or '')[:1000]}\n"
+    )
+    full_prompt = context_text + "\n" + EXTRACTION_PROMPT
+
+    last_exc: Optional[Exception] = None
+    for idx, model_name in enumerate(candidate_models):
+        try:
+            return _invoke_gemini_pdf_ocr(api_key, model_name, pdf_bytes, full_prompt)
+        except Exception as exc:
+            last_exc = exc
+            err_msg = str(exc)
+            is_not_found = "404" in err_msg or "NOT_FOUND" in err_msg.upper()
+            if is_not_found and idx + 1 < len(candidate_models):
+                logger.warning(
+                    "Gemini 모델(%s) 404 NOT_FOUND 감지 -> 기본 모델(%s)로 자동 폴백 시도",
+                    model_name,
+                    candidate_models[idx + 1],
+                )
+                continue
+            raise
+
+    if last_exc is not None:
+        raise last_exc
+    return {"machines": []}
 
 
 # =============================================================================
@@ -451,6 +486,89 @@ def _extract_match_meta_from_doc(doc: models.OrderDocument) -> Dict[str, Any]:
     return {}
 
 
+def _extract_ocr_error_from_doc(doc: models.OrderDocument) -> Optional[str]:
+    if isinstance(doc.extracted_json, dict):
+        err = doc.extracted_json.get("error")
+        if err and str(err).strip():
+            text = str(err).strip()
+            return text if len(text) <= 280 else text[:277] + "..."
+    return None
+
+
+def _deduplicate_extracted_machines(extracted: Dict[str, Any]) -> List[Dict[str, Optional[str]]]:
+    raw_machines = extracted.get("machines") or []
+    dedup_machines: List[Dict[str, Optional[str]]] = []
+    seen_sns = set()
+    for m in raw_machines:
+        if not isinstance(m, dict):
+            continue
+        sn = _norm_sn(m.get("serial_number"))
+        if sn and sn not in seen_sns:
+            seen_sns.add(sn)
+            dedup_machines.append(
+                {
+                    "serial_number": sn,
+                    "model": (m.get("model") or "").strip() or None,
+                }
+            )
+    if not dedup_machines:
+        dedup_machines = [{"serial_number": None, "model": None}]
+    return dedup_machines
+
+
+def _match_machine_to_order(
+    db: Session,
+    sn: Optional[str],
+    model_str: Optional[str],
+    extracted: Dict[str, Any],
+) -> Tuple[Optional[models.Order], models.DocumentMatchStatus, Dict[str, Any]]:
+    matched_order = _find_order_by_serial(db, sn) if sn else None
+    doc_extracted = dict(extracted)
+    linked_order = None
+    match_status = models.DocumentMatchStatus.NEEDS_REVIEW
+
+    if matched_order is not None:
+        order_model_name = (
+            matched_order.product_model.model_name
+            if matched_order.product_model
+            else None
+        )
+        order_model_code = (
+            matched_order.product_model.model_code
+            if matched_order.product_model
+            else None
+        )
+        model_ok = _models_are_compatible(model_str, order_model_name, order_model_code)
+
+        if model_ok is False:
+            # S/N은 존재하나 모델명이 명백히 불일치 -> 오매칭 방지를 위해 검수 대기 분기
+            doc_extracted["_matching"] = {
+                "reason": "model_mismatch",
+                "model_verified": False,
+                "suggested_order_id": matched_order.id,
+                "suggested_reference_no": matched_order.reference_no,
+                "suggested_model": order_model_name,
+                "suggested_sn": matched_order.serial_number,
+            }
+            linked_order = None
+            match_status = models.DocumentMatchStatus.NEEDS_REVIEW
+        else:
+            doc_extracted["_matching"] = {
+                "reason": "sn_and_model_matched" if model_ok is True else "sn_matched",
+                "model_verified": bool(model_ok is True),
+                "matched_model": order_model_name,
+            }
+            linked_order = matched_order
+            match_status = models.DocumentMatchStatus.AUTO_MATCHED
+    else:
+        doc_extracted["_matching"] = {
+            "reason": "sn_not_found" if sn else "sn_unrecognized",
+            "model_verified": False,
+        }
+
+    return linked_order, match_status, doc_extracted
+
+
 # =============================================================================
 # 5. FastAPI 라우터 팩토리
 # =============================================================================
@@ -506,73 +624,14 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
             pickup_dt = _parse_iso_date(extracted.get("pickup_date"))
             warehouse = (extracted.get("warehouse_name") or "").strip() or None
             doc_no = str(extracted.get("document_no") or "").strip() or None
-
-            raw_machines = extracted.get("machines") or []
-            dedup_machines: List[Dict[str, Optional[str]]] = []
-            seen_sns = set()
-            for m in raw_machines:
-                if not isinstance(m, dict):
-                    continue
-                sn = _norm_sn(m.get("serial_number"))
-                if sn and sn not in seen_sns:
-                    seen_sns.add(sn)
-                    dedup_machines.append(
-                        {
-                            "serial_number": sn,
-                            "model": (m.get("model") or "").strip() or None,
-                        }
-                    )
-
-            if not dedup_machines:
-                dedup_machines = [{"serial_number": None, "model": None}]
+            dedup_machines = _deduplicate_extracted_machines(extracted)
 
             for m_item in dedup_machines:
                 sn = m_item["serial_number"]
                 model_str = m_item["model"]
-                matched_order = _find_order_by_serial(db, sn) if sn else None
-
-                doc_extracted = dict(extracted)
-                linked_order = None
-                match_status = models.DocumentMatchStatus.NEEDS_REVIEW
-
-                if matched_order is not None:
-                    order_model_name = (
-                        matched_order.product_model.model_name
-                        if matched_order.product_model
-                        else None
-                    )
-                    order_model_code = (
-                        matched_order.product_model.model_code
-                        if matched_order.product_model
-                        else None
-                    )
-                    model_ok = _models_are_compatible(model_str, order_model_name, order_model_code)
-
-                    if model_ok is False:
-                        # S/N은 존재하나 모델명이 명백히 불일치 -> 오매칭 방지를 위해 검수 대기 분기
-                        doc_extracted["_matching"] = {
-                            "reason": "model_mismatch",
-                            "model_verified": False,
-                            "suggested_order_id": matched_order.id,
-                            "suggested_reference_no": matched_order.reference_no,
-                            "suggested_model": order_model_name,
-                            "suggested_sn": matched_order.serial_number,
-                        }
-                        linked_order = None
-                        match_status = models.DocumentMatchStatus.NEEDS_REVIEW
-                    else:
-                        doc_extracted["_matching"] = {
-                            "reason": "sn_and_model_matched" if model_ok is True else "sn_matched",
-                            "model_verified": bool(model_ok is True),
-                            "matched_model": order_model_name,
-                        }
-                        linked_order = matched_order
-                        match_status = models.DocumentMatchStatus.AUTO_MATCHED
-                else:
-                    doc_extracted["_matching"] = {
-                        "reason": "sn_not_found" if sn else "sn_unrecognized",
-                        "model_verified": False,
-                    }
+                linked_order, match_status, doc_extracted = _match_machine_to_order(
+                    db, sn, model_str, extracted
+                )
 
                 effective_model = (
                     (linked_order.product_model.model_name if linked_order and linked_order.product_model else None)
@@ -742,6 +801,7 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
                     "recipient": _extract_recipient_from_doc(d),
                     "email_subject": d.email_subject,
                     "sender_email": d.sender_email,
+                    "ocr_error": _extract_ocr_error_from_doc(d),
                     "match_reason": match_meta.get("reason"),
                     "suggested_order_id": match_meta.get("suggested_order_id"),
                     "suggested_reference_no": match_meta.get("suggested_reference_no"),
@@ -762,6 +822,171 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
                 }
             )
         return result
+
+    # (3-2) 검수 함 출고증 AI OCR 재판독 (R2 원본 PDF 재조회 -> Gemini OCR -> S/N·모델 재매칭)
+    @root_router.post("/documents/{doc_id}/reprocess-ocr", dependencies=user_deps)
+    async def reprocess_pickup_document_ocr(
+        doc_id: int,
+        db: Session = Depends(get_db),
+    ):
+        doc = db.get(models.OrderDocument, doc_id)
+        if not doc:
+            raise HTTPException(status_code=404, detail="출고증 문서를 찾을 수 없습니다.")
+        if doc.doc_type != models.DocumentType.PICKUP_SLIP:
+            raise HTTPException(status_code=400, detail="출고증(PICKUP_SLIP) 문서만 재판독할 수 있습니다.")
+        if doc.pickup_applied_to_order or doc.match_status == models.DocumentMatchStatus.CONFIRMED:
+            raise HTTPException(status_code=400, detail="이미 검수 확정된 출고증은 재판독할 수 없습니다.")
+
+        now = datetime.datetime.utcnow()
+        try:
+            pdf_bytes = download_r2_bytes(doc.storage_key)
+            extracted = extract_pickup_slip_with_gemini(
+                pdf_bytes=pdf_bytes,
+                email_subject=doc.email_subject or "",
+                email_body="",
+            )
+        except Exception as exc:
+            logger.exception("출고증 PDF OCR 재판독 실패 (doc_id=%s, key=%s): %s", doc.id, doc.storage_key, exc)
+            prev_meta = dict(doc.extracted_json) if isinstance(doc.extracted_json, dict) else {}
+            prev_meta["error"] = str(exc)
+            prev_meta["_reprocessed_at"] = now.isoformat()
+            doc.extracted_json = prev_meta
+            db.commit()
+            return JSONResponse(
+                {
+                    "status": "ocr_failed",
+                    "doc_id": doc.id,
+                    "match_status": doc.match_status.value,
+                    "ocr_error": _extract_ocr_error_from_doc(doc),
+                }
+            )
+
+        if not isinstance(extracted, dict):
+            extracted = {"machines": []}
+        if extracted.get("error"):
+            prev_meta = dict(doc.extracted_json) if isinstance(doc.extracted_json, dict) else {}
+            prev_meta["error"] = str(extracted.get("error"))
+            prev_meta["_reprocessed_at"] = now.isoformat()
+            doc.extracted_json = prev_meta
+            db.commit()
+            return JSONResponse(
+                {
+                    "status": "ocr_failed",
+                    "doc_id": doc.id,
+                    "match_status": doc.match_status.value,
+                    "ocr_error": _extract_ocr_error_from_doc(doc),
+                }
+            )
+
+        pickup_dt = _parse_iso_date(extracted.get("pickup_date"))
+        warehouse = (extracted.get("warehouse_name") or "").strip() or None
+        doc_no = str(extracted.get("document_no") or "").strip() or None
+        dedup_machines = _deduplicate_extracted_machines(extracted)
+
+        first = dedup_machines[0]
+        first_sn = first["serial_number"]
+        first_model = first["model"]
+        linked_order, match_status, doc_extracted = _match_machine_to_order(
+            db, first_sn, first_model, extracted
+        )
+        doc_extracted.pop("error", None)
+        doc_extracted["_reprocessed_at"] = now.isoformat()
+
+        effective_model = (
+            (linked_order.product_model.model_name if linked_order and linked_order.product_model else None)
+            or first_model
+        )
+        effective_sn = (linked_order.serial_number if linked_order and linked_order.serial_number else None) or first_sn
+        display_name = _build_display_filename(
+            effective_model,
+            effective_sn,
+            pickup_dt,
+            doc.original_filename,
+        )
+
+        doc.order_id = linked_order.id if linked_order else None
+        doc.match_status = match_status
+        doc.detected_serial_number = first_sn
+        doc.detected_model = first_model
+        doc.detected_pickup_date = pickup_dt
+        doc.detected_warehouse = warehouse
+        doc.document_no = doc_no
+        doc.display_filename = display_name
+        doc.extracted_json = doc_extracted
+
+        additional_created = 0
+        for extra in dedup_machines[1:]:
+            extra_sn = extra["serial_number"]
+            extra_model = extra["model"]
+            if not extra_sn:
+                continue
+            dup_query = select(models.OrderDocument).where(
+                models.OrderDocument.storage_key == doc.storage_key,
+                models.OrderDocument.detected_serial_number == extra_sn,
+                models.OrderDocument.match_status != models.DocumentMatchStatus.REJECTED,
+            )
+            if db.execute(dup_query).scalars().first() is not None:
+                continue
+
+            extra_order, extra_status, extra_extracted = _match_machine_to_order(
+                db, extra_sn, extra_model, extracted
+            )
+            extra_extracted.pop("error", None)
+            extra_extracted["_reprocessed_at"] = now.isoformat()
+            extra_eff_model = (
+                (extra_order.product_model.model_name if extra_order and extra_order.product_model else None)
+                or extra_model
+            )
+            extra_eff_sn = (extra_order.serial_number if extra_order and extra_order.serial_number else None) or extra_sn
+            extra_display_name = _build_display_filename(
+                extra_eff_model,
+                extra_eff_sn,
+                pickup_dt,
+                doc.original_filename,
+            )
+            db.add(
+                models.OrderDocument(
+                    order_id=extra_order.id if extra_order else None,
+                    doc_type=models.DocumentType.PICKUP_SLIP,
+                    match_status=extra_status,
+                    storage_key=doc.storage_key,
+                    original_filename=doc.original_filename,
+                    display_filename=extra_display_name,
+                    file_size=doc.file_size,
+                    mime_type=doc.mime_type,
+                    file_sha256=doc.file_sha256,
+                    email_message_id=doc.email_message_id,
+                    sender_email=doc.sender_email,
+                    email_subject=doc.email_subject,
+                    detected_serial_number=extra_sn,
+                    detected_model=extra_model,
+                    detected_pickup_date=pickup_dt,
+                    detected_warehouse=warehouse,
+                    document_no=doc_no,
+                    extracted_json=extra_extracted,
+                    pickup_applied_to_order=False,
+                )
+            )
+            additional_created += 1
+
+        db.commit()
+        return JSONResponse(
+            {
+                "status": "reprocessed",
+                "doc_id": doc.id,
+                "order_id": doc.order_id,
+                "reference_no": linked_order.reference_no if linked_order else None,
+                "detected_sn": doc.detected_serial_number,
+                "detected_model": doc.detected_model,
+                "detected_pickup_date": _format_date_only(doc.detected_pickup_date),
+                "detected_warehouse": doc.detected_warehouse,
+                "document_no": doc.document_no,
+                "match_status": doc.match_status.value,
+                "display_filename": doc.display_filename,
+                "created_additional_documents": additional_created,
+                "ocr_error": None,
+            }
+        )
 
     # (4) 출고증 검수 승인 및 orders.pickup_date / (선택) DISPATCHED 반영
     @root_router.post("/documents/{doc_id}/confirm-pickup", dependencies=user_deps)

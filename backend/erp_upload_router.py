@@ -658,7 +658,7 @@ def _infer_missing_columns_gemini(
         f"Sample rows: {json.dumps(safe_sample_rows, ensure_ascii=False, default=str)}\n"
         "Return ONLY valid JSON mapping field_name -> integer column index. Omit uncertain fields."
     )
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    model_name = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
     valid_idx = set(safe_headers.keys())
 
     # 1) google-genai (신규 공식 SDK) 우선 시도

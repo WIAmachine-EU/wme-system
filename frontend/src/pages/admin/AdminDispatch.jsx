@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Package, CheckCircle, X, Truck, Download, FileText, Inbox, AlertTriangle, Trash2 } from 'lucide-react';
+import { Search, Package, CheckCircle, X, Truck, Download, FileText, Inbox, AlertTriangle, Trash2, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import CopyableField from '../../components/CopyableField';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
@@ -516,6 +516,7 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
   const [pickupDateMap, setPickupDateMap] = useState({});
   const [alsoDispatchMap, setAlsoDispatchMap] = useState({});
   const [busyDocId, setBusyDocId] = useState(null);
+  const [reprocessingDocId, setReprocessingDocId] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
@@ -598,6 +599,35 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
     }
   };
 
+  const handleReprocessOcr = async (item) => {
+    setBusyDocId(item.id);
+    setReprocessingDocId(item.id);
+    setErrorMsg('');
+    try {
+      const res = await fetch(`/api/warehouse/documents/${item.id}/reprocess-ocr`, {
+        method: 'POST',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'AI 재판독 요청에 실패했습니다.');
+      }
+      const data = await res.json().catch(() => ({}));
+      if (data.status === 'ocr_failed') {
+        setErrorMsg(
+          data.ocr_error
+            ? `${t('dispatch.review_queue_ocr_error_prefix', 'AI 판독 실패')}: ${data.ocr_error}`
+            : 'AI 재판독에 실패했습니다.'
+        );
+      }
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setErrorMsg(err.message || 'AI 재판독 중 오류가 발생했습니다.');
+    } finally {
+      setBusyDocId(null);
+      setReprocessingDocId(null);
+    }
+  };
+
   return (
     <div
       onClick={onClose}
@@ -675,6 +705,19 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                         {item.detected_warehouse && <span>창고: <strong>{item.detected_warehouse}</strong></span>}
                         {item.recipient && <span>{t('dispatch.pickup_dealer_label', '딜러')}: <strong>{item.recipient}</strong></span>}
                       </div>
+                      {item.ocr_error && (
+                        <div style={{
+                          marginTop: '6px', padding: '6px 9px', borderRadius: '6px',
+                          background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.25)',
+                          fontSize: '0.75rem', color: '#dc2626', display: 'flex', alignItems: 'flex-start', gap: '5px',
+                          wordBreak: 'break-word'
+                        }}>
+                          <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: '1px' }} />
+                          <span>
+                            <strong>{t('dispatch.review_queue_ocr_error_prefix', 'AI 판독 실패')}:</strong> {item.ocr_error}
+                          </span>
+                        </div>
+                      )}
                       {item.match_reason === 'model_mismatch' && (
                         <div style={{ marginTop: '6px', fontSize: '0.76rem', color: '#d97706', display: 'flex', alignItems: 'center', gap: '5px' }}>
                           <AlertTriangle size={14} />
@@ -768,6 +811,27 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                       </button>
                       {isAdmin && (
                         <>
+                          <button
+                            type="button"
+                            onClick={() => handleReprocessOcr(item)}
+                            disabled={busyDocId === item.id}
+                            className="btn btn-outline"
+                            style={{
+                              padding: '5px 10px',
+                              fontSize: '0.78rem',
+                              color: 'rgb(10, 28, 143)',
+                              borderColor: 'rgba(10, 28, 143, 0.35)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              cursor: busyDocId === item.id ? 'wait' : 'pointer'
+                            }}
+                          >
+                            <RefreshCw size={13} />
+                            {reprocessingDocId === item.id
+                              ? t('dispatch.review_queue_reprocessing', '재판독 중...')
+                              : t('dispatch.review_queue_reprocess', 'AI 재판독')}
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleReject(item)}
