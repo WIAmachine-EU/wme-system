@@ -599,6 +599,21 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
     }
   };
 
+  const formatCompactOcrError = (rawError) => {
+    if (!rawError) return '';
+    const text = String(rawError).trim();
+    if (!text) return '';
+    const leadMatch = text.match(/^(\d{3})\s+([A-Z][A-Z0-9_ -]{1,35}?)(?:\s*[.:{]|$)/);
+    if (leadMatch) return `${leadMatch[1]} ${leadMatch[2].trim()}`;
+    const codeMatch = text.match(/['"]?code['"]?\s*[:=]\s*(\d{3})\b/);
+    const statusMatch = text.match(/['"]?status['"]?\s*[:=]\s*['"]([A-Z0-9_]+)['"]/);
+    if (codeMatch && statusMatch) return `${codeMatch[1]} ${statusMatch[1]}`;
+    if (codeMatch) return `HTTP ${codeMatch[1]}`;
+    const compact = text.split(/[\r\n]|\.\s*\{|\s+\{/)[0].trim().replace(/\.$/, '');
+    const summary = compact || text.split(/[\r\n]/)[0].trim();
+    return summary.length <= 80 ? summary : `${summary.slice(0, 77)}...`;
+  };
+
   const handleReprocessOcr = async (item) => {
     setBusyDocId(item.id);
     setReprocessingDocId(item.id);
@@ -609,19 +624,20 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || 'AI 재판독 요청에 실패했습니다.');
+        throw new Error(err.detail || '재판독 요청에 실패했습니다.');
       }
       const data = await res.json().catch(() => ({}));
       if (data.status === 'ocr_failed') {
+        const compactErr = formatCompactOcrError(data.ocr_error);
         setErrorMsg(
-          data.ocr_error
-            ? `${t('dispatch.review_queue_ocr_error_prefix', 'AI 판독 실패')}: ${data.ocr_error}`
-            : 'AI 재판독에 실패했습니다.'
+          compactErr
+            ? `${t('dispatch.review_queue_ocr_error_prefix', '판독 실패')}: ${compactErr}`
+            : t('dispatch.review_queue_ocr_error_prefix', '판독 실패')
         );
       }
       if (onRefresh) await onRefresh();
     } catch (err) {
-      setErrorMsg(err.message || 'AI 재판독 중 오류가 발생했습니다.');
+      setErrorMsg(err.message || '재판독 중 오류가 발생했습니다.');
     } finally {
       setBusyDocId(null);
       setReprocessingDocId(null);
@@ -693,8 +709,8 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                     gap: '10px'
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
-                    <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                         {item.display_filename || item.original_filename}
                       </div>
@@ -707,14 +723,14 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                       </div>
                       {item.ocr_error && (
                         <div style={{
-                          marginTop: '6px', padding: '6px 9px', borderRadius: '6px',
+                          marginTop: '6px', padding: '5px 9px', borderRadius: '6px',
                           background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.25)',
-                          fontSize: '0.75rem', color: '#dc2626', display: 'flex', alignItems: 'flex-start', gap: '5px',
-                          wordBreak: 'break-word'
+                          fontSize: '0.75rem', color: '#dc2626', display: 'inline-flex', alignItems: 'center', gap: '5px',
+                          maxWidth: '100%'
                         }}>
-                          <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: '1px' }} />
+                          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
                           <span>
-                            <strong>{t('dispatch.review_queue_ocr_error_prefix', 'AI 판독 실패')}:</strong> {item.ocr_error}
+                            <strong>{t('dispatch.review_queue_ocr_error_prefix', '판독 실패')}:</strong> {formatCompactOcrError(item.ocr_error)}
                           </span>
                         </div>
                       )}
@@ -830,7 +846,7 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                             <RefreshCw size={13} />
                             {reprocessingDocId === item.id
                               ? t('dispatch.review_queue_reprocessing', '재판독 중...')
-                              : t('dispatch.review_queue_reprocess', 'AI 재판독')}
+                              : t('dispatch.review_queue_reprocess', '재판독')}
                           </button>
                           <button
                             type="button"

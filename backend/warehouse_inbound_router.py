@@ -486,12 +486,31 @@ def _extract_match_meta_from_doc(doc: models.OrderDocument) -> Dict[str, Any]:
     return {}
 
 
+def _summarize_ocr_error(raw_error: Optional[str]) -> Optional[str]:
+    if not raw_error or not str(raw_error).strip():
+        return None
+    text = str(raw_error).strip()
+    # 1) 선두 HTTP 상태 코드 + 상태명 추출 (예: "404 NOT_FOUND. {'error': ...}" -> "404 NOT_FOUND")
+    m_lead = re.match(r"^(\d{3})\s+([A-Z][A-Z0-9_ -]{1,35}?)(?:\s*[.:{]|$)", text)
+    if m_lead:
+        return f"{m_lead.group(1)} {m_lead.group(2).strip()}"
+    # 2) dict/JSON 문자열 내부의 code + status 추출
+    m_code = re.search(r"['\"]?code['\"]?\s*[:=]\s*(\d{3})\b", text)
+    m_status = re.search(r"['\"]?status['\"]?\s*[:=]\s*['\"]([A-Z0-9_]+)['\"]", text)
+    if m_code and m_status:
+        return f"{m_code.group(1)} {m_status.group(1)}"
+    if m_code:
+        return f"HTTP {m_code.group(1)}"
+    # 3) 일반 오류는 JSON 상세 덤프·줄바꿈 제외 후 간결하게 반환
+    compact = re.split(r"[\r\n]|\.\s*\{|\s+\{", text, maxsplit=1)[0].strip().rstrip(".")
+    if not compact:
+        compact = text.splitlines()[0].strip()
+    return compact if len(compact) <= 80 else compact[:77] + "..."
+
+
 def _extract_ocr_error_from_doc(doc: models.OrderDocument) -> Optional[str]:
     if isinstance(doc.extracted_json, dict):
-        err = doc.extracted_json.get("error")
-        if err and str(err).strip():
-            text = str(err).strip()
-            return text if len(text) <= 280 else text[:277] + "..."
+        return _summarize_ocr_error(doc.extracted_json.get("error"))
     return None
 
 
