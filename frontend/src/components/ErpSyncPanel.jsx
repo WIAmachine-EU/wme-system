@@ -87,6 +87,8 @@ const DIFF_FIELD_LABELS = {
   incoterms: "INCOTERMS",
   stock_type: "STOCK TYPE",
   is_corporate_stock: "CORP STOCK",
+  dealer_order_date: "ORDER DATE",
+  dealer_order_no: "ORDER NO",
 };
 
 function normKey(v) {
@@ -361,8 +363,15 @@ export default function ErpSyncPanel({
           e.code === "CONFLICT_SN_OWNED_BY_OTHER_PO"
       );
 
+      const isExplicitDealerOrder =
+        String(payload.stock_type || "").trim().toUpperCase() === "DEALER_ORDER" ||
+        payload.is_corporate_stock === false;
       const isCorp = refClean
-        ? refClean.startsWith("F")
+        ? refClean.startsWith("A")
+          ? false
+          : refClean.startsWith("F")
+          ? !isExplicitDealerOrder
+          : Boolean(payload.is_corporate_stock)
         : Boolean(payload.is_corporate_stock);
       const normalizedPayload = {
         ...payload,
@@ -377,7 +386,7 @@ export default function ErpSyncPanel({
             ? payload.stock_type
             : "AVAILABLE"
           : "DEALER_ORDER",
-        sales_price: isCorp ? null : cleanNullable(payload.sales_price),
+        sales_price: cleanNullable(payload.sales_price),
       };
 
       return {
@@ -686,8 +695,9 @@ export default function ErpSyncPanel({
       if (field === "reference_no") {
         const upper = String(value || "").trim().toUpperCase();
         if (upper.startsWith("F")) {
-          next.is_corporate_stock = true;
-          next.sales_price = null;
+          if (current.stock_type !== "DEALER_ORDER" && current.is_corporate_stock !== false) {
+            next.is_corporate_stock = true;
+          }
         } else if (upper.startsWith("A")) {
           next.is_corporate_stock = false;
           next.stock_type = "DEALER_ORDER";
@@ -1441,6 +1451,10 @@ export default function ErpSyncPanel({
                                     ? isKo
                                       ? "F 법인재고"
                                       : "F Stock"
+                                    : String(payload.reference_no || "").trim().toUpperCase().startsWith("F")
+                                    ? isKo
+                                      ? "F 딜러주문"
+                                      : "F Dealer"
                                     : isKo
                                     ? "A 딜러주문"
                                     : "A Dealer"}

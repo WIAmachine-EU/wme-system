@@ -50,7 +50,13 @@ export default function DealerDashboard({ isMobileView, setActiveTab, dealerComp
       const res = await fetch('/api/orders?is_corporate_stock=true');
       const data = await res.json();
       if (Array.isArray(data)) {
-        setCorpStock(data.filter(o => String(o.reference_no || '').trim().toUpperCase().startsWith('F')));
+        setCorpStock(
+          data.filter((o) => {
+            const ref = String(o.reference_no || '').trim().toUpperCase();
+            const sType = String(o.stock_type || 'AVAILABLE').trim().toUpperCase();
+            return ref.startsWith('F') && o.is_corporate_stock !== false && sType !== 'DEALER_ORDER';
+          })
+        );
       }
     } catch (e) { }
   };

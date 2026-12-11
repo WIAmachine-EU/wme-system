@@ -34,7 +34,17 @@
   * **판매 매출 및 출고/픽업 현황**: `ORDER MONTH (주문월) // INVOICE (인보이스 발행월)`, `판매가(€) // 구매가(€)`, `출고/픽업 일자` 순 유지·정리.
   * **물류 운송 및 상세 스펙**: 기존 별도 `REMARK` 섹션을 통합하여 `Incoterms // Port`, `ETD // ETA // VESSEL`, `REMARK` 순으로 배치하고 한/영 `menu4.edit_modal` 번역 키 동기화.
 
-### 6. Cloudflare Email Routing 백업 메일·운영 발신자 정비 및 종단간 검증 (`cloudflare-pickup-worker/wrangler.toml`, `cloudflare-pickup-worker/README.md`)
+### 6. `[WIA 재고리스트]` 항목 `'상태'`(`딜러주문`) 기준 정의 및 `[AI 엑셀 동기화]` 판매 완료 P/O 자동 제외 (`backend/utils/stock_utils.py`, `backend/erp_upload_router.py`, `backend/main.py`, `ErpSyncPanel.jsx`, `OrderEnrichPanel.jsx`, `AdminInventory.jsx`, `DealerInventory.jsx`, `DealerDashboard.jsx`, `AdminDispatch.jsx`, `erp_sync_ui.html`)
+* **공용 재고 상태 판별 규칙 신설 (`backend/utils/stock_utils.py`)**:
+  * `is_confirmed_dealer_order()`, `resolve_stock_classification()`, `is_order_eligible_for_wia_stock_list()`, `clear_corporate_stock_links()`를 구축해 `A`번호 발주, 명시적 `DEALER_ORDER`, 출고/판매완료(`SOLD`/`DISPATCHED`/`pickup_date`), 그리고 **기존 `'판매가능'`(`AVAILABLE`) 상태인 `F`번호 발주 중 딜러 주문(비-WME 딜러 또는 딜러 주문 보충 엑셀)이면서 `ORDER DATE`(`dealer_order_date`)와 `ORDER NO`(`dealer_order_no`)가 모두 존재하는 확정 주문**을 `'딜러주문'`(`DEALER_ORDER`, `is_corporate_stock=False`)으로 일관 판정하고 `[WIA 재고리스트]`·`[WIA 프로모션]`·예약 연계에서 자동 제외하여 중복 판매를 원천 차단.
+* **`[AI 엑셀 동기화]` 1·2단계 및 기존 되돌림 버그 방지 (`erp_upload_router.py`, `ErpSyncPanel.jsx`, `OrderEnrichPanel.jsx`, `erp_sync_ui.html`)**:
+  * **본사 Sales List 동기화(1탭)**: 이미 `DEALER_ORDER`로 전환되었거나 `ORDER DATE`+`ORDER NO`가 확정된 `F`번호 발주는 본사 엑셀 재업로드 시 `AVAILABLE`/`WME`/`sales_price=None`으로 되돌리지 않고 딜러주문 상태·실구매 딜러·판매가를 그대로 보존(본사 `HWME PO` 사번이 `dealer_order_no`를 오염시키지 않도록 별칭 매핑 정비).
+  * **P/O 기준 주문 정보 일괄 보충(2탭)**: 보충 후 `ORDER DATE`+`ORDER NO`가 충족된 `F`번호 발주에 대해 미리보기(`상태 전환: 딜러주문 (WIA 재고리스트 제외)`)·검수 엑셀(`재고 상태 전환` 열)로 안내하고, 반영 시 `DEALER_ORDER` + `is_corporate_stock=False`로 자동 전환(미등록 WME 법인재고가 보충 시트 딜러와 매칭되면 실구매 딜러로 함께 보정).
+* **기동 정규화·API 이중 가드 및 재고/창고 UI 정비 (`main.py`, `AdminInventory.jsx`, `DealerInventory.jsx`, `DealerDashboard.jsx`, `AdminDispatch.jsx`)**:
+  * `on_startup()`에서 `F`번호 `DEALER_ORDER`를 `AVAILABLE`로 되돌리던 기존 SQL을 제거하고 `ORDER DATE`+`ORDER NO` 확정 딜러주문 `F`발주를 자동 정규화하며, `GET /api/orders?is_corporate_stock=true`에서 SQL+Python 이중 필터로 제외하고 `sales_archive=true`에 포함.
+  * `assign-dealer` 및 `confirm-reservation-sale`의 `stock_type` 누락(`None`)을 `'DEALER_ORDER'`로 보완하고 `PATCH /api/orders/{id}`·`create_order`·`upload_orders_excel`·`upload_stock_status_excel`·`upload_promotion_prices`에 동일 기준 적용, `[WIA 재고리스트]` UI 필터 및 `[WIA 창고]` 배지 판별 동기화.
+
+### 7. Cloudflare Email Routing 백업 메일·운영 발신자 정비 및 종단간 검증 (`cloudflare-pickup-worker/wrangler.toml`, `cloudflare-pickup-worker/README.md`)
 * **백업 포워딩 주소 및 허용 발신자(`ALLOWED_FORWARDERS`) 운영 정비**:
   * Cloudflare Email Routing의 `webmaster@wmeins.eu` 포워딩 대상 및 `wmeins-pickup-worker`의 `FALLBACK_BACKUP_EMAIL`을 인증된 운영 메일(`jypark@wiamachine.com`)로 변경하고, `ALLOWED_FORWARDERS`를 최종 운영 계정(`jypark@wiamachine.com,sales_eu@wiamachine.com`)으로 정비.
   * Render 백엔드와 Cloudflare Worker 간 `INBOUND_WEBHOOK_SECRET` 연동 및 `Email Routing → Worker → R2(warehouse/pickup/) → Render FastAPI → Gemini OCR → PostgreSQL → [WIA 창고]` 전 구간 종단간 정상 작동 확인 및 중복 테스트 R2 파일 정리 완료.

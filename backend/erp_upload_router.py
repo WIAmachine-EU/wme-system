@@ -47,6 +47,15 @@ from utils.mbl_utils import (
     resolve_shipment_from_collections,
 )
 from utils.pii_sanitizer import sanitize_tabular_data_with_stats, sanitize_unmapped_headers
+from utils.stock_utils import (
+    CORPORATE_DEALER_ALIASES,
+    PRESERVED_CORPORATE_STOCK_TYPES,
+    clear_corporate_stock_links,
+    is_confirmed_dealer_order,
+    is_corporate_dealer_name,
+    is_non_wme_dealer_name,
+    resolve_stock_classification,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -107,8 +116,8 @@ COLUMN_ALIASES: Dict[str, List[str]] = {
     "invoice_ec": ["invoice(e/c)", "invoice(e/c)면장", "invoiceec", "ecinvoice", "e/c"],
     "vessel": ["vessel", "vesselname", "선박명", "선명"],
     "mbl_no": ["b/l", "b/lno", "blno", "bl#", "bl", "mblno", "mbl", "masterb/l", "houseb/l", "선하증권", "선하증권번호"],
-    "dealer_order_no": ["dealerorderno", "dealerpo", "hwmepo", "법인po"],
-    "dealer_order_date": ["orderdate", "podate", "발주일"],
+    "dealer_order_no": ["dealerorderno", "dealerpo", "orderno", "딜러주문번호", "주문번호"],
+    "dealer_order_date": ["dealerorderdate", "orderdate", "podate", "발주일", "주문일자", "딜러주문일"],
     "delivery_request_date": ["d/l", "dl", "deliveryrequestdate", "납기요청일"],
     "remark": ["remark", "remarks", "비고"],
 }
@@ -167,12 +176,6 @@ PORT_NAME_TO_CODE: Dict[str, str] = {
     "HELSINKI": "FIHEL",
 }
 
-# 본사 시트 법인 표기 -> DB DealerCompany.name 매핑
-CORPORATE_DEALER_ALIASES: Set[str] = {"WME", "HWME", "HYUNDAI WIA EUROPE", "WIA EUROPE"}
-
-# 보존 대상 유럽 법인 자체 관리 stock_type (F 발주 업데이트 시 덮어쓰기 금지)
-PRESERVED_CORPORATE_STOCK_TYPES: Set[str] = {"RENTAL", "SHOWROOM", "RESERVED", "PROMOTION"}
-
 # 주문 상태 진행 순서 (본사 동기화 시 이미 진척된 유럽 현지 상태를 역행시키지 않음)
 STATUS_RANK: Dict[models.OrderStatus, int] = {
     models.OrderStatus.CONFIRMED: 10,
@@ -202,6 +205,8 @@ TRACKED_ORDER_DIFF_FIELDS: List[str] = [
     "sales_price",
     "etd",
     "eta",
+    "dealer_order_date",
+    "dealer_order_no",
     "mbl_no",
 ]
 
@@ -458,6 +463,7 @@ class MasterCache:
     models_by_compact: Dict[str, models.ProductModel] = field(default_factory=dict)
     dealers_by_name: Dict[str, models.DealerCompany] = field(default_factory=dict)
     dealers_by_sap: Dict[str, models.DealerCompany] = field(default_factory=dict)
+    dealers_by_id: Dict[int, models.DealerCompany] = field(default_factory=dict)
     wme_dealer: Optional[models.DealerCompany] = None
     nc_codes: Set[str] = field(default_factory=set)
     incoterm_codes: Set[str] = field(default_factory=set)
@@ -489,6 +495,7 @@ def prefetch_master_and_state(db: Session) -> MasterCache:
             cache.models_by_compact[re.sub(r"[\s\-_/]+", "", n_key)] = pm
 
     for dc in db.execute(select(models.DealerCompany)).scalars().all():
+        cache.dealers_by_id[dc.id] = dc
         n_key = _norm_key(dc.name)
         if n_key:
             cache.dealers_by_name[n_key] = dc
@@ -984,36 +991,7 @@ def _compute_preview(
                 })
 
         # ------------------------------------------------------------------
-        # (2) P/O 첫 글자 (A vs F) 도메인 규칙 적용
-        # ------------------------------------------------------------------
-        if ref_no.startswith("F"):
-            is_corp_stock = True
-            # 기존 주문이 RENTAL/SHOWROOM/RESERVED/PROMOTION이면 보존, 아니면 AVAILABLE
-            if existing_order and existing_order.stock_type in PRESERVED_CORPORATE_STOCK_TYPES:
-                stock_type = existing_order.stock_type
-            else:
-                stock_type = "AVAILABLE"
-            sales_price = None  # F 발주는 판매가 강제 NULL
-        elif ref_no.startswith("A"):
-            is_corp_stock = False
-            stock_type = "DEALER_ORDER"
-            sales_price = row["sales_price"] if row["sales_price"] is not None else (
-                existing_order.sales_price if existing_order else None
-            )
-        else:
-            # 예외 접두어 방어: 기존 값 유지 또는 딜러 주문 기본값
-            is_corp_stock = existing_order.is_corporate_stock if existing_order else False
-            stock_type = existing_order.stock_type if existing_order else "DEALER_ORDER"
-            sales_price = row["sales_price"] if row["sales_price"] is not None else (
-                existing_order.sales_price if existing_order else None
-            )
-            warnings.append({
-                "code": "UNUSUAL_PO_PREFIX",
-                "message": f"P/O '{ref_no}'가 'A' 또는 'F'로 시작하지 않습니다. is_corporate_stock={is_corp_stock}로 처리됩니다.",
-            })
-
-        # ------------------------------------------------------------------
-        # (3) 6종 마스터 테이블 FK / 코드 검증 (프리패치 딕셔너리 조회)
+        # (2) 6종 마스터 테이블 FK / 코드 검증 및 딜러·재고 상태(A/F·딜러주문) 판별
         # ------------------------------------------------------------------
         pm_obj = resolve_product_model(row["model"], cache)
         if pm_obj is not None:
@@ -1032,11 +1010,29 @@ def _compute_preview(
                 "message": f"신규 주문 등록 불가: 기종 '{row['model'] or '(공란)'}'이 product_models 테이블에 등록되어 있지 않습니다.",
             })
 
-        dealer_obj = resolve_dealer(row["dealer"], is_corp_stock, cache)
+        existing_dealer_obj = (
+            cache.dealers_by_id.get(existing_order.dealer_company_id)
+            if existing_order and existing_order.dealer_company_id
+            else None
+        )
+        existing_has_non_wme_dealer = bool(
+            existing_dealer_obj and is_non_wme_dealer_name(existing_dealer_obj.name)
+        )
+        # 기존 DB에 이미 현지 딜러사가 배정된 F 발주인데 본사 엑셀이 HWME/공란으로 내려온 경우 기존 딜러 보존
+        if (
+            ref_no.startswith("F")
+            and existing_has_non_wme_dealer
+            and is_corporate_dealer_name(row["dealer"])
+        ):
+            dealer_obj = existing_dealer_obj
+        else:
+            dealer_obj = resolve_dealer(row["dealer"], ref_no.startswith("F"), cache)
+
         if dealer_obj is not None:
             dealer_company_id = dealer_obj.id
         elif existing_order is not None:
             dealer_company_id = existing_order.dealer_company_id
+            dealer_obj = existing_dealer_obj
             if row["dealer"]:
                 warnings.append({
                     "code": "UNREGISTERED_DEALER_KEPT_EXISTING",
@@ -1048,6 +1044,43 @@ def _compute_preview(
                 "code": "MISSING_FK_DEALER_COMPANY",
                 "message": f"신규 주문 등록 불가: 딜러 '{row['dealer'] or '(공란)'}'가 dealer_companies 테이블에 등록되어 있지 않습니다.",
             })
+
+        effective_dealer_name = (
+            dealer_obj.name
+            if dealer_obj is not None
+            else (existing_dealer_obj.name if existing_dealer_obj is not None else row["dealer"])
+        )
+        effective_order_date = row["dealer_order_date"] or (
+            existing_order.dealer_order_date if existing_order else None
+        )
+        effective_order_no = row["dealer_order_no"] or (
+            existing_order.dealer_order_no if existing_order else None
+        )
+
+        # P/O 첫 글자 (A vs F) + 딜러주문(DEALER_ORDER / ORDER DATE + ORDER NO 확정) 도메인 규칙 적용
+        is_corp_stock, stock_type = resolve_stock_classification(
+            reference_no=ref_no,
+            existing_stock_type=existing_order.stock_type if existing_order else None,
+            existing_is_corporate_stock=existing_order.is_corporate_stock if existing_order else None,
+            dealer_name=effective_dealer_name,
+            dealer_order_date=effective_order_date,
+            dealer_order_no=effective_order_no,
+            current_status=existing_order.current_status if existing_order else None,
+            pickup_date=existing_order.pickup_date if existing_order else None,
+        )
+        if not ref_no.startswith(("A", "F")):
+            warnings.append({
+                "code": "UNUSUAL_PO_PREFIX",
+                "message": f"P/O '{ref_no}'가 'A' 또는 'F'로 시작하지 않습니다. is_corporate_stock={is_corp_stock}로 처리됩니다.",
+            })
+
+        if is_corp_stock:
+            # 순수 법인재고라도 이미 보충된 판매가(existing_order.sales_price)는 유실하지 않음
+            sales_price = existing_order.sales_price if (existing_order and existing_order.sales_price) else None
+        else:
+            sales_price = row["sales_price"] if row["sales_price"] is not None else (
+                existing_order.sales_price if existing_order else None
+            )
 
         # NC / Incoterms / Port 검증 (소프트 경고: 업로드는 허용하되 검수 배지 표시)
         nc_val = row["nc"]
@@ -1194,6 +1227,8 @@ def _compute_preview(
                 "sales_price": existing_order.sales_price,
                 "etd": _fmt_diff_val(existing_order.etd),
                 "eta": _fmt_diff_val(existing_order.eta),
+                "dealer_order_date": _fmt_diff_val(existing_order.dealer_order_date),
+                "dealer_order_no": existing_order.dealer_order_no,
                 "mbl_no": existing_mbl,
             }
             for f_name in TRACKED_ORDER_DIFF_FIELDS:
@@ -1519,18 +1554,48 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
 
         for od in valid_orders:
             existing = cache.orders_by_ref.get(_norm_key(od.reference_no))
-            is_corp = od.reference_no.startswith("F") or (od.is_corporate_stock and not od.reference_no.startswith("A"))
+            req_dealer = cache.dealers_by_id.get(od.dealer_company_id)
+            existing_dealer = (
+                cache.dealers_by_id.get(existing.dealer_company_id)
+                if existing and existing.dealer_company_id
+                else None
+            )
 
+            # 기존 DB에 비-WME 딜러가 이미 배정되어 있고 요청이 WME로 덮으려 할 때 기존 딜러 보호
+            final_dealer_id = od.dealer_company_id
+            effective_dealer_obj = req_dealer
+            if (
+                od.reference_no.startswith("F")
+                and existing_dealer is not None
+                and is_non_wme_dealer_name(existing_dealer.name)
+                and (req_dealer is None or is_corporate_dealer_name(req_dealer.name))
+            ):
+                final_dealer_id = existing.dealer_company_id
+                effective_dealer_obj = existing_dealer
+
+            effective_order_date = od.dealer_order_date or (
+                existing.dealer_order_date if existing else None
+            )
+            effective_order_no = clean_nullable_str(od.dealer_order_no) or (
+                existing.dealer_order_no if existing else None
+            )
+            is_corp, final_stock_type = resolve_stock_classification(
+                reference_no=od.reference_no,
+                existing_stock_type=existing.stock_type if existing else None,
+                existing_is_corporate_stock=existing.is_corporate_stock if existing else None,
+                requested_stock_type=od.stock_type,
+                dealer_name=effective_dealer_obj.name if effective_dealer_obj else None,
+                dealer_order_date=effective_order_date,
+                dealer_order_no=effective_order_no,
+                current_status=existing.current_status if existing else od.current_status,
+                pickup_date=existing.pickup_date if existing else None,
+            )
             if is_corp:
-                final_stock_type = (
-                    existing.stock_type
-                    if existing and existing.stock_type in PRESERVED_CORPORATE_STOCK_TYPES
-                    else (od.stock_type or "AVAILABLE")
-                )
-                final_sales_price = None
+                final_sales_price = existing.sales_price if (existing and existing.sales_price) else None
             else:
-                final_stock_type = "DEALER_ORDER"
-                final_sales_price = clean_price_str(od.sales_price) or (existing.sales_price if existing else None)
+                final_sales_price = clean_price_str(od.sales_price) or (
+                    existing.sales_price if existing else None
+                )
 
             # 상태 비역행 보호
             final_status = od.current_status
@@ -1555,7 +1620,7 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                 "reference_no": od.reference_no,
                 "serial_number": od.serial_number,  # None(NULL) 정규화 보장
                 "product_model_id": od.product_model_id,
-                "dealer_company_id": od.dealer_company_id,
+                "dealer_company_id": final_dealer_id,
                 "shipment_id": shipment_id,
                 "current_status": final_status,
                 "current_status_changed_at": status_changed_at,
@@ -1602,7 +1667,7 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                         "destination_port": func.coalesce(od_stmt.excluded.destination_port, models.Order.destination_port),
                         "vessel": func.coalesce(od_stmt.excluded.vessel, models.Order.vessel),
                         "price": func.coalesce(od_stmt.excluded.price, models.Order.price),
-                        "sales_price": od_stmt.excluded.sales_price,
+                        "sales_price": func.coalesce(od_stmt.excluded.sales_price, models.Order.sales_price),
                         "etd": func.coalesce(od_stmt.excluded.etd, models.Order.etd),
                         "eta": func.coalesce(od_stmt.excluded.eta, models.Order.eta),
                         "dealer_order_date": func.coalesce(od_stmt.excluded.dealer_order_date, models.Order.dealer_order_date),
@@ -1617,18 +1682,33 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                     if ex:
                         for col in (
                             "product_model_id", "dealer_company_id", "current_status",
-                            "current_status_changed_at", "is_corporate_stock", "stock_type", "sales_price",
+                            "current_status_changed_at", "is_corporate_stock", "stock_type",
                         ):
                             setattr(ex, col, row_dict[col])
                         for col in (
                             "serial_number", "shipment_id", "nc", "detail_spec", "so_no", "incoterms",
-                            "destination_port", "vessel", "price", "etd", "eta",
+                            "destination_port", "vessel", "price", "sales_price", "etd", "eta",
                             "dealer_order_date", "dealer_order_no", "delivery_request_date",
                         ):
                             if row_dict[col] is not None:
                                 setattr(ex, col, row_dict[col])
                     else:
                         db.add(models.Order(**row_dict))
+
+            # DEALER_ORDER(법인재고 제외)로 확정된 기존 주문의 프로모션/예약 연계 자동 정리
+            dealer_order_refs = [
+                row_dict["reference_no"]
+                for row_dict in order_values
+                if not row_dict["is_corporate_stock"] or row_dict["stock_type"] == "DEALER_ORDER"
+            ]
+            if dealer_order_refs:
+                converted_orders = (
+                    db.query(models.Order)
+                    .filter(models.Order.reference_no.in_(dealer_order_refs))
+                    .all()
+                )
+                for conv_od in converted_orders:
+                    clear_corporate_stock_links(conv_od, db)
 
         db.commit()
     except HTTPException:
@@ -1847,6 +1927,18 @@ class OrderEnrichApplyItem(BaseModel):
     fill_fields: Dict[str, Any] = Field(
         default_factory=dict,
         description="DB에서 비어 있는('-'/NULL) 컬럼에만 채울 값 맵",
+    )
+    excel_dealer_raw: Optional[str] = Field(
+        None,
+        description="엑셀 원본 딜러명 (딜러주문 확정 판별 및 WME->딜러 보정용)",
+    )
+    dealer_company_id: Optional[int] = Field(
+        None,
+        description="WME 법인재고에서 딜러주문 확정 전환 시 매칭된 딜러사 FK",
+    )
+    convert_to_dealer_order: bool = Field(
+        False,
+        description="ORDER DATE+ORDER NO 확정으로 DEALER_ORDER 전환 및 WIA 재고리스트 제외 여부",
     )
 
 
@@ -2243,6 +2335,7 @@ def _compute_enrichment_preview(
     no_change_count = 0
     total_fields_to_fill = 0
     total_anomalies_excluded = 0
+    dealer_order_convert_count = 0
     field_fill_counts: Counter = Counter()
     po_type_counts: Counter = Counter()
 
@@ -2338,15 +2431,75 @@ def _compute_enrichment_preview(
             field_fill_counts[f_name] += 1
             total_fields_to_fill += 1
 
-        if not fill_fields:
+        db_dealer = cache.dealers_by_id.get(existing_order.dealer_company_id) or dealers_by_id.get(existing_order.dealer_company_id)
+        db_dealer_name = db_dealer.name if db_dealer else None
+        db_model = models_by_id.get(existing_order.product_model_id)
+
+        # 보충 반영 후 최종 ORDER DATE / ORDER NO / 딜러 기준 '딜러주문(DEALER_ORDER)' 확정 판별
+        excel_dealer_raw = row["dealer_raw"]
+        excel_dealer_obj = (
+            resolve_dealer(excel_dealer_raw, is_corporate_stock=False, cache=cache)
+            if is_non_wme_dealer_name(excel_dealer_raw)
+            else None
+        )
+        effective_order_date = (
+            existing_order.dealer_order_date
+            if not _is_db_value_empty(existing_order.dealer_order_date)
+            else cand_values.get("dealer_order_date")
+        )
+        effective_order_no = (
+            existing_order.dealer_order_no
+            if not _is_db_value_empty(existing_order.dealer_order_no)
+            else cand_values.get("dealer_order_no")
+        )
+        if is_corporate_dealer_name(db_dealer_name):
+            effective_dealer_name = (
+                excel_dealer_obj.name
+                if excel_dealer_obj is not None
+                else (excel_dealer_raw if is_non_wme_dealer_name(excel_dealer_raw) else db_dealer_name)
+            )
+        else:
+            effective_dealer_name = db_dealer_name
+
+        confirmed_dealer_order = is_confirmed_dealer_order(
+            reference_no=ref_no,
+            stock_type=existing_order.stock_type,
+            is_corporate_stock=existing_order.is_corporate_stock,
+            dealer_name=effective_dealer_name,
+            dealer_order_date=effective_order_date,
+            dealer_order_no=effective_order_no,
+            current_status=existing_order.current_status,
+            pickup_date=existing_order.pickup_date,
+            from_dealer_order_sheet=True,
+            excel_dealer_name=excel_dealer_raw,
+        )
+        current_stock_type = (
+            (existing_order.stock_type or "").strip().upper()
+            or ("AVAILABLE" if existing_order.is_corporate_stock else "DEALER_ORDER")
+        )
+        currently_in_corp_stock = bool(existing_order.is_corporate_stock) or current_stock_type != "DEALER_ORDER"
+        will_convert_to_dealer_order = bool(
+            confirmed_dealer_order and ref_no.startswith("F") and currently_in_corp_stock
+        )
+        target_dealer_id: Optional[int] = None
+        target_dealer_name: Optional[str] = None
+        if (
+            confirmed_dealer_order
+            and is_corporate_dealer_name(db_dealer_name)
+            and excel_dealer_obj is not None
+            and is_non_wme_dealer_name(excel_dealer_obj.name)
+        ):
+            target_dealer_id = excel_dealer_obj.id
+            target_dealer_name = excel_dealer_obj.name
+
+        if not fill_fields and not will_convert_to_dealer_order and target_dealer_id is None:
             no_change_count += 1
             continue
 
         po_type = "F" if ref_no.startswith("F") else ("A" if ref_no.startswith("A") else "OTHER")
         po_type_counts[po_type] += 1
-
-        db_dealer = dealers_by_id.get(existing_order.dealer_company_id)
-        db_model = models_by_id.get(existing_order.product_model_id)
+        if will_convert_to_dealer_order:
+            dealer_order_convert_count += 1
 
         enrich_rows.append({
             "row_uid": f"e{row['excel_row']}_{ref_no}",
@@ -2355,8 +2508,12 @@ def _compute_enrichment_preview(
             "po_type": po_type,
             "order_id": existing_order.id,
             "current_status": existing_order.current_status.value if existing_order.current_status else None,
-            "db_dealer": db_dealer.name if db_dealer else "-",
-            "excel_dealer": row["dealer_raw"],
+            "current_stock_type": current_stock_type,
+            "db_dealer": db_dealer_name or "-",
+            "excel_dealer": excel_dealer_raw,
+            "target_dealer_id": target_dealer_id,
+            "target_dealer_name": target_dealer_name,
+            "will_convert_to_dealer_order": will_convert_to_dealer_order,
             "db_model": db_model.model_name if db_model else (db_model.model_code if db_model else "-"),
             "fill_count": len(fill_fields),
             "fill_fields": fill_fields,
@@ -2367,9 +2524,17 @@ def _compute_enrichment_preview(
         apply_items.append({
             "reference_no": ref_no,
             "fill_fields": fill_fields,
+            "excel_dealer_raw": excel_dealer_raw,
+            "dealer_company_id": target_dealer_id,
+            "convert_to_dealer_order": will_convert_to_dealer_order,
         })
 
-    enrich_rows.sort(key=lambda x: (-x["fill_count"], x["reference_no"]))
+    enrich_rows.sort(
+        key=lambda x: (
+            -(x["fill_count"] + (1 if x.get("will_convert_to_dealer_order") else 0)),
+            x["reference_no"],
+        )
+    )
 
     return {
         "mode": "FILL_BLANKS_ONLY",
@@ -2380,6 +2545,7 @@ def _compute_enrichment_preview(
             "enrich_order_count": len(enrich_rows),
             "enrich_a_order_count": po_type_counts["A"],
             "enrich_f_order_count": po_type_counts["F"],
+            "dealer_order_convert_count": dealer_order_convert_count,
             "total_fields_to_fill": total_fields_to_fill,
             "no_change_count": no_change_count,
             "unmatched_po_count": len(unmatched_rows),
@@ -2430,6 +2596,8 @@ def _execute_atomic_enrichment(req: ApplyEnrichRequest, db: Session) -> Dict[str
 
     orders_enriched = 0
     fields_filled_total = 0
+    dealer_orders_converted = 0
+    converted_reference_nos: List[str] = []
     field_fill_counts: Counter = Counter()
     skipped_details: List[Dict[str, str]] = []
     claimed_sns: Set[str] = set()
@@ -2513,7 +2681,60 @@ def _execute_atomic_enrichment(req: ApplyEnrichRequest, db: Session) -> Dict[str
                 fields_filled_total += 1
                 field_fill_counts[f_name] += 1
 
-            if filled_this_order > 0:
+            changed_this_order = False
+            db_dealer = cache.dealers_by_id.get(existing_order.dealer_company_id)
+            db_dealer_name = db_dealer.name if db_dealer else None
+
+            excel_dealer_obj = None
+            if item.dealer_company_id is not None:
+                cand_dealer = cache.dealers_by_id.get(item.dealer_company_id)
+                if cand_dealer is not None and is_non_wme_dealer_name(cand_dealer.name):
+                    excel_dealer_obj = cand_dealer
+            if excel_dealer_obj is None and is_non_wme_dealer_name(item.excel_dealer_raw):
+                excel_dealer_obj = resolve_dealer(item.excel_dealer_raw, is_corporate_stock=False, cache=cache)
+
+            effective_dealer_name = (
+                excel_dealer_obj.name
+                if (is_corporate_dealer_name(db_dealer_name) and excel_dealer_obj is not None)
+                else (
+                    item.excel_dealer_raw
+                    if (is_corporate_dealer_name(db_dealer_name) and is_non_wme_dealer_name(item.excel_dealer_raw))
+                    else db_dealer_name
+                )
+            )
+            confirmed_dealer_order = is_confirmed_dealer_order(
+                reference_no=ref_no,
+                stock_type=existing_order.stock_type,
+                is_corporate_stock=existing_order.is_corporate_stock,
+                dealer_name=effective_dealer_name,
+                dealer_order_date=existing_order.dealer_order_date,
+                dealer_order_no=existing_order.dealer_order_no,
+                current_status=existing_order.current_status,
+                pickup_date=existing_order.pickup_date,
+                from_dealer_order_sheet=True,
+                excel_dealer_name=item.excel_dealer_raw,
+            )
+
+            if confirmed_dealer_order:
+                if (
+                    excel_dealer_obj is not None
+                    and is_non_wme_dealer_name(excel_dealer_obj.name)
+                    and is_corporate_dealer_name(db_dealer_name)
+                ):
+                    existing_order.dealer_company_id = excel_dealer_obj.id
+                    changed_this_order = True
+
+                curr_st_upper = (existing_order.stock_type or "").strip().upper()
+                if existing_order.is_corporate_stock or curr_st_upper != "DEALER_ORDER":
+                    existing_order.is_corporate_stock = False
+                    existing_order.stock_type = "DEALER_ORDER"
+                    clear_corporate_stock_links(existing_order, db)
+                    if ref_no.startswith("F"):
+                        dealer_orders_converted += 1
+                        converted_reference_nos.append(ref_no)
+                    changed_this_order = True
+
+            if filled_this_order > 0 or changed_this_order:
                 orders_enriched += 1
 
         db.commit()
@@ -2531,6 +2752,8 @@ def _execute_atomic_enrichment(req: ApplyEnrichRequest, db: Session) -> Dict[str
         "status": "committed",
         "orders_enriched": orders_enriched,
         "fields_filled_total": fields_filled_total,
+        "dealer_orders_converted": dealer_orders_converted,
+        "converted_reference_nos": converted_reference_nos,
         "field_fill_counts": dict(field_fill_counts),
         "skipped_details": skipped_details,
         "committed_at": now.isoformat(),
@@ -2553,7 +2776,7 @@ def _build_enrich_preview_excel(preview_data: Dict[str, Any]) -> bytes:
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
 
     headers = [
-        "엑셀행", "P/O", "구분", "DB 딜러", "DB 모델", "보충 셀 수",
+        "엑셀행", "P/O", "구분", "DB 딜러", "DB 모델", "보충 셀 수", "재고 상태 전환",
         "ORDER MONTH", "ORDER DATE", "ORDER NO", "S/N", "NC", "INCOTERMS", "PORT",
         "ETD", "ETA", "SELLING", "BUYING", "INVOICE", "S/O", "제외된 비정상/미정 값",
     ]
@@ -2571,30 +2794,43 @@ def _build_enrich_preview_excel(preview_data: Dict[str, Any]) -> bytes:
     for r_i, row in enumerate(preview_data.get("enrich_rows", []), 2):
         fd = row.get("fill_display") or {}
         anom_txt = " / ".join(a["reason"] for a in (row.get("anomalies") or []))
+        status_transition = (
+            f"{row.get('current_stock_type') or 'AVAILABLE'} → DEALER_ORDER (재고제외)"
+            if row.get("will_convert_to_dealer_order")
+            else ""
+        )
+        dealer_disp = (
+            f"{row['db_dealer']} → {row['target_dealer_name']}"
+            if row.get("target_dealer_name")
+            else row["db_dealer"]
+        )
         vals = [
             row["excel_row"],
             row["reference_no"],
             row["po_type"],
-            row["db_dealer"],
+            dealer_disp,
             row["db_model"],
             row["fill_count"],
+            status_transition,
             *[fd[k]["new"] if k in fd else "" for k in field_keys],
             anom_txt,
         ]
         for c_i, v in enumerate(vals, 1):
             cell = ws.cell(r_i, c_i, v)
             cell.font, cell.border = data_font, border
-            if 7 <= c_i <= 19 and v != "":
+            if c_i == 7 and v != "":
+                cell.fill = red_fill
+            elif 8 <= c_i <= 20 and v != "":
                 cell.fill = green_fill
-            elif c_i == 20 and v != "":
+            elif c_i == 21 and v != "":
                 cell.fill = yellow_fill
             cell.alignment = Alignment(
-                horizontal="center" if c_i in (1, 2, 3, 6, 7, 8, 11, 12, 14, 15, 18, 19) else "left",
+                horizontal="center" if c_i in (1, 2, 3, 6, 7, 8, 9, 12, 13, 15, 16, 19, 20) else "left",
                 vertical="center",
                 wrap_text=True,
             )
 
-    for idx, w in enumerate([8, 14, 6, 16, 16, 10, 13, 13, 20, 15, 10, 11, 14, 13, 13, 13, 13, 11, 12, 34], 1):
+    for idx, w in enumerate([8, 14, 6, 20, 16, 10, 26, 13, 13, 20, 15, 10, 11, 14, 13, 13, 13, 13, 11, 12, 34], 1):
         ws.column_dimensions[get_column_letter(idx)].width = w
     ws.freeze_panes = "A2"
 

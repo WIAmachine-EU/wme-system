@@ -219,6 +219,11 @@ export default function OrderEnrichPanel({
     [selectedRows]
   );
 
+  const selectedConvertCount = useMemo(
+    () => selectedRows.filter((r) => Boolean(r.will_convert_to_dealer_order)).length,
+    [selectedRows]
+  );
+
   const allVisibleSelected = useMemo(
     () =>
       visibleEnrichRows.length > 0 &&
@@ -250,6 +255,9 @@ export default function OrderEnrichPanel({
         items: selectedRows.map((r) => ({
           reference_no: r.reference_no,
           fill_fields: r.fill_fields,
+          excel_dealer_raw: r.excel_dealer || null,
+          dealer_company_id: r.target_dealer_id || null,
+          convert_to_dealer_order: Boolean(r.will_convert_to_dealer_order),
         })),
         sales_month_year: Number(salesMonthYear) || 2026,
       };
@@ -349,8 +357,8 @@ export default function OrderEnrichPanel({
           </span>
           <span className="erp-enrich-rule-pill highlight">
             {isKo
-              ? "기등록 F 발주 포함 (Order Month · Selling · Buying · Invoice 보충)"
-              : "Includes Existing F Orders (Order Month · Selling · Buying · Invoice)"}
+              ? "ORDER DATE + ORDER NO 확정 F 발주 → '딜러주문' 전환 및 WIA 재고리스트 자동 제외"
+              : "F Orders with ORDER DATE + ORDER NO → Auto-Convert to Dealer Order & Exclude from Stock List"}
           </span>
         </div>
 
@@ -497,6 +505,13 @@ export default function OrderEnrichPanel({
                 {isKo ? "채워진 빈 칸('-'):" : "Fields Filled:"} {applyResult.fields_filled_total}
                 {isKo ? "개" : ""}
               </span>
+              {applyResult.dealer_orders_converted > 0 && (
+                <span style={{ color: "#0369a1" }}>
+                  {isKo ? "가용재고 제외(딜러주문 전환):" : "Excluded from Stock (Dealer Order):"}{" "}
+                  {applyResult.dealer_orders_converted}
+                  {isKo ? "건" : ""}
+                </span>
+              )}
             </div>
           </div>
           {applyResult.field_fill_counts && Object.keys(applyResult.field_fill_counts).length > 0 && (
@@ -576,7 +591,13 @@ export default function OrderEnrichPanel({
                 {isKo ? "건" : ""}
               </div>
               <div className="erp-enrich-kpi-sub">
-                {isKo ? "기등록 F 발주(판매가 포함)" : "Existing F (incl. Selling)"}
+                {summary.dealer_order_convert_count > 0
+                  ? isKo
+                    ? `재고 제외(딜러주문 전환) ${summary.dealer_order_convert_count}건`
+                    : `${summary.dealer_order_convert_count} to exclude from stock`
+                  : isKo
+                  ? "기등록 F 발주(판매가 포함)"
+                  : "Existing F (incl. Selling)"}
               </div>
             </button>
 
@@ -815,6 +836,31 @@ export default function OrderEnrichPanel({
                             </td>
                             <td>
                               <div className="erp-sync-diff-list">
+                                {row.will_convert_to_dealer_order && (
+                                  <span
+                                    className="erp-sync-diff-pill"
+                                    style={{
+                                      background: "rgba(2, 132, 199, 0.12)",
+                                      borderColor: "rgba(2, 132, 199, 0.35)",
+                                      color: "#0369a1",
+                                    }}
+                                  >
+                                    <strong>{isKo ? "상태 전환:" : "Status:"}</strong>{" "}
+                                    <span>
+                                      {isKo
+                                        ? "딜러주문 (WIA 재고리스트 제외)"
+                                        : "DEALER_ORDER (Excluded from Stock)"}
+                                    </span>
+                                  </span>
+                                )}
+                                {row.target_dealer_name && (
+                                  <span className="erp-sync-diff-pill enrich-pill">
+                                    <strong>{isKo ? "딜러:" : "DEALER:"}</strong>{" "}
+                                    <span className="erp-sync-diff-old">{row.db_dealer}</span>
+                                    <span>→</span>
+                                    <span className="erp-sync-diff-new">{row.target_dealer_name}</span>
+                                  </span>
+                                )}
                                 {Object.entries(row.fill_display || {}).map(([fKey, info]) => (
                                   <span key={fKey} className="erp-sync-diff-pill enrich-pill">
                                     <strong>{info.label}:</strong>{" "}
@@ -1014,6 +1060,15 @@ export default function OrderEnrichPanel({
                   선택된 기등록 주문 <strong>{selectedRows.length}건</strong>에 대해 현재 DB에서
                   비어 있는(<code>-</code>/NULL) 항목 총 <strong>{selectedCellsCount}개</strong>를
                   단일 트랜잭션으로 일괄 보충합니다.
+                  {selectedConvertCount > 0 && (
+                    <>
+                      <br />
+                      <strong style={{ color: "#0369a1" }}>
+                        ※ ORDER DATE 및 ORDER NO가 확정된 F 발주 {selectedConvertCount}건은 상태가
+                        &apos;딜러주문&apos;으로 자동 전환되어 [WIA 재고리스트]에서 제외됩니다.
+                      </strong>
+                    </>
+                  )}
                   <br />
                   이미 값이 존재하는 기존 DB 데이터는 일절 변경되지 않으며, 시스템 미등록 P/O는
                   신규 생성되지 않습니다.
@@ -1023,6 +1078,15 @@ export default function OrderEnrichPanel({
                   Fill <strong>{selectedCellsCount}</strong> empty (<code>-</code>/NULL) field(s)
                   across <strong>{selectedRows.length}</strong> existing order(s) in a single atomic
                   transaction. Existing non-empty values will not be overwritten.
+                  {selectedConvertCount > 0 && (
+                    <>
+                      <br />
+                      <strong style={{ color: "#0369a1" }}>
+                        * {selectedConvertCount} F order(s) with confirmed ORDER DATE &amp; ORDER NO
+                        will transition to DEALER_ORDER and be excluded from the WIA Stock List.
+                      </strong>
+                    </>
+                  )}
                 </>
               )}
             </p>

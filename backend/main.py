@@ -45,6 +45,14 @@ from utils.warehouse_utils import (
     normalize_warehouse_value,
     resolve_order_warehouse,
 )
+from utils.stock_utils import (
+    CORPORATE_STOCK_TYPES,
+    clear_corporate_stock_links,
+    is_confirmed_dealer_order,
+    is_corporate_dealer_name,
+    is_order_eligible_for_wia_stock_list,
+    resolve_stock_classification,
+)
 
 app = FastAPI(
     title="공작기계 글로벌 SCM 재고 관리 ERP API (V5)",
@@ -554,17 +562,62 @@ def on_startup():
             print("Error normalizing A-orders:", e)
             db.rollback()
 
-        # 2) F번호 주문 (유럽법인 재고 주문): 판매완료(SOLD/DISPATCHED)가 아니고 매출/출고 이관이 안 된 재고는 법인 재고(is_corporate_stock=TRUE)로 보정
+        # 2) F번호 주문 (유럽법인 재고 vs 딜러주문 확정) 정규화:
+        #    - 딜러에게 판매/주문 완료된 F번호(DEALER_ORDER, 비-WME 딜러 + ORDER DATE + ORDER NO,
+        #      SOLD/DISPATCHED, pickup_date 존재, 기존 is_corporate_stock=False 이관 건)는
+        #      is_corporate_stock=FALSE, stock_type='DEALER_ORDER'로 확정하여 WIA 재고리스트/프로모션에서 제외
+        #    - 순수 미판매 법인재고 중 stock_type이 비어 있는 경우에만 'AVAILABLE'로 보정
         try:
-            db.execute(text(
-                "UPDATE orders SET is_corporate_stock = TRUE, "
-                "stock_type = CASE WHEN stock_type IS NULL OR stock_type = '' OR stock_type = 'DEALER_ORDER' THEN 'AVAILABLE' ELSE stock_type END "
-                "WHERE UPPER(TRIM(reference_no)) LIKE 'F%' "
-                "AND current_status NOT IN ('SOLD', 'DISPATCHED') "
-                "AND (sales_month IS NULL OR sales_month = '') "
-                "AND pickup_date IS NULL"
-            ))
-            db.commit()
+            dealers_name_by_id = {
+                d.id: d.name for d in db.query(models.DealerCompany).all()
+            }
+            f_orders = (
+                db.query(models.Order)
+                .filter(func.upper(func.trim(models.Order.reference_no)).like("F%"))
+                .all()
+            )
+            f_dealer_converted = 0
+            f_corp_filled = 0
+            for ord_obj in f_orders:
+                dealer_name = dealers_name_by_id.get(ord_obj.dealer_company_id) if ord_obj.dealer_company_id else None
+                if is_confirmed_dealer_order(
+                    reference_no=ord_obj.reference_no,
+                    stock_type=ord_obj.stock_type,
+                    is_corporate_stock=ord_obj.is_corporate_stock,
+                    dealer_name=dealer_name,
+                    dealer_order_date=ord_obj.dealer_order_date,
+                    dealer_order_no=ord_obj.dealer_order_no,
+                    current_status=ord_obj.current_status,
+                    pickup_date=ord_obj.pickup_date,
+                ):
+                    changed = False
+                    if ord_obj.is_corporate_stock:
+                        ord_obj.is_corporate_stock = False
+                        changed = True
+                    if (ord_obj.stock_type or "").strip().upper() != "DEALER_ORDER":
+                        ord_obj.stock_type = "DEALER_ORDER"
+                        changed = True
+                    clear_corporate_stock_links(ord_obj, db)
+                    if changed:
+                        f_dealer_converted += 1
+                elif (
+                    ord_obj.current_status not in (models.OrderStatus.SOLD, models.OrderStatus.DISPATCHED)
+                    and not (ord_obj.sales_month and str(ord_obj.sales_month).strip())
+                    and ord_obj.pickup_date is None
+                ):
+                    st_upper = (ord_obj.stock_type or "").strip().upper()
+                    if not st_upper:
+                        ord_obj.stock_type = "AVAILABLE"
+                        ord_obj.is_corporate_stock = True
+                        f_corp_filled += 1
+                    elif st_upper in CORPORATE_STOCK_TYPES and not ord_obj.is_corporate_stock:
+                        ord_obj.is_corporate_stock = True
+                        f_corp_filled += 1
+            if f_dealer_converted or f_corp_filled:
+                db.commit()
+                logger.info(
+                    f"[Startup] Normalized F-orders: dealer_order_confirmed={f_dealer_converted}, corp_stock_filled={f_corp_filled}"
+                )
         except Exception as e:
             print("Error normalizing F-orders:", e)
             db.rollback()
@@ -1381,7 +1434,10 @@ def get_orders(
                 models.Order.current_status.in_([models.OrderStatus.DISPATCHED, models.OrderStatus.SOLD]),
                 and_(
                     func.upper(func.trim(models.Order.reference_no)).like("F%"),
-                    models.Order.is_corporate_stock == False
+                    or_(
+                        models.Order.is_corporate_stock == False,
+                        func.upper(func.trim(models.Order.stock_type)) == "DEALER_ORDER",
+                    ),
                 )
             )
         )
@@ -1392,20 +1448,37 @@ def get_orders(
         )
     if is_corporate_stock is not None:
         if is_corporate_stock:
-            # WIA 재고리스트는 유럽법인이 재고를 위해 주문한 F번호 주문만 노출 (A번호 주문은 제외)
+            # WIA 재고리스트는 유럽법인 가용재고(F번호) 중 딜러주문(DEALER_ORDER)/판매완료가 아닌 항목만 노출
             query = query.filter(
                 func.upper(func.trim(models.Order.reference_no)).like("F%"),
                 models.Order.is_corporate_stock == True,
-                ~models.Order.current_status.in_([models.OrderStatus.DISPATCHED, models.OrderStatus.SOLD])
+                ~models.Order.current_status.in_([models.OrderStatus.DISPATCHED, models.OrderStatus.SOLD]),
+                models.Order.pickup_date.is_(None),
+                or_(
+                    models.Order.stock_type.is_(None),
+                    func.upper(func.trim(models.Order.stock_type)) != "DEALER_ORDER",
+                ),
             )
         else:
             query = query.filter(
                 or_(
                     func.upper(func.trim(models.Order.reference_no)).like("A%"),
-                    models.Order.is_corporate_stock == False
+                    models.Order.is_corporate_stock == False,
+                    func.upper(func.trim(models.Order.stock_type)) == "DEALER_ORDER",
                 )
             )
     orders_result = query.order_by(models.Order.id.desc()).all()
+    if is_corporate_stock is True and orders_result:
+        dealers_name_by_id = {
+            d.id: d.name for d in db.query(models.DealerCompany).all()
+        }
+        orders_result = [
+            o for o in orders_result
+            if is_order_eligible_for_wia_stock_list(
+                o,
+                dealer_name_override=dealers_name_by_id.get(o.dealer_company_id) if o.dealer_company_id else None,
+            )
+        ]
     if is_dealer_corp_stock_view:
         order_dtos = [
             _mask_corporate_stock_order_for_dealer(o, current_user.dealer_company_id)
@@ -1453,25 +1526,18 @@ def create_order(
         raise HTTPException(status_code=400, detail="이미 존재하는 발주번호(Reference No)입니다.")
 
     dealer = db.query(models.DealerCompany).filter(models.DealerCompany.id == payload.dealer_company_id).first()
-    is_corp_stock = payload.is_corporate_stock
-    stock_type = payload.stock_type
     ref_clean = (payload.reference_no or "").strip().upper()
+    is_corp_stock, stock_type = resolve_stock_classification(
+        reference_no=ref_clean,
+        existing_is_corporate_stock=payload.is_corporate_stock,
+        requested_stock_type=payload.stock_type,
+        dealer_name=dealer.name if dealer else None,
+        dealer_order_date=payload.dealer_order_date,
+        dealer_order_no=payload.dealer_order_no,
+    )
 
-    # P/O 타입(F번호 vs A번호) 기준 분류
-    if ref_clean.startswith("A"):
-        is_corp_stock = False
-        stock_type = "DEALER_ORDER"
-    elif ref_clean.startswith("F"):
-        is_corp_stock = True
-        if not stock_type or stock_type == "DEALER_ORDER":
-            stock_type = "AVAILABLE"
-    elif dealer and dealer.name.upper() == 'WME':
-        is_corp_stock = True
-        if not stock_type:
-            stock_type = 'AVAILABLE'
-
-    # SALES PRICE(판매가)는 P/O 기준 A발주에만 적용
-    effective_sales_price = payload.sales_price if ref_clean.startswith("A") else None
+    # SALES PRICE(판매가)는 딜러 주문(A발주 또는 딜러주문 확정 F발주)에 적용
+    effective_sales_price = payload.sales_price if not is_corp_stock else None
 
     new_order = models.Order(
         reference_no=payload.reference_no,
@@ -1533,15 +1599,23 @@ def update_order_info(
     if payload.is_timeline_completed is not None:
         order.is_timeline_completed = payload.is_timeline_completed
 
+    prev_stock_type = (order.stock_type or "").strip().upper()
+    req_stock_type_upper = (payload.stock_type or "").strip().upper() if payload.stock_type is not None else ""
+    manual_corp_stock_override = bool(
+        payload.stock_type is not None
+        and req_stock_type_upper in CORPORATE_STOCK_TYPES
+        and req_stock_type_upper != prev_stock_type
+    )
+
     if payload.stock_type is not None:
         order.stock_type = payload.stock_type
-        if payload.stock_type in ["AVAILABLE", "RESERVED", "RENTAL", "SHOWROOM", "PROMOTION"]:
+        if req_stock_type_upper in CORPORATE_STOCK_TYPES:
             order.is_corporate_stock = True
-        elif payload.stock_type == "DEALER_ORDER":
+        elif req_stock_type_upper == "DEALER_ORDER":
             order.is_corporate_stock = False
 
         existing_promo = db.query(models.PromotionInventory).filter(models.PromotionInventory.order_id == order.id).first()
-        if payload.stock_type == "PROMOTION":
+        if req_stock_type_upper == "PROMOTION":
             if not existing_promo:
                 new_promo = models.PromotionInventory(order_id=order.id, status=models.PromotionStatus.AVAILABLE)
                 db.add(new_promo)
@@ -1551,7 +1625,7 @@ def update_order_info(
                 existing_promo.reservation_expiry = None
                 existing_promo.final_buyer_dealer_id = None
                 existing_promo.expiry_alert_sent = False
-        elif payload.stock_type != "RESERVED":
+        elif req_stock_type_upper != "RESERVED":
             if existing_promo:
                 db.delete(existing_promo)
 
@@ -1607,6 +1681,8 @@ def update_order_info(
             order.current_status = models.OrderStatus.SOLD
             order.is_timeline_completed = True
             order.is_corporate_stock = False
+            order.stock_type = "DEALER_ORDER"
+            clear_corporate_stock_links(order, db)
     if "dealer_order_date" in payload.model_fields_set:
         order.dealer_order_date = payload.dealer_order_date
     elif hasattr(payload, 'dealer_order_date') and payload.dealer_order_date is not None:
@@ -1644,6 +1720,27 @@ def update_order_info(
         order.etd = payload.etd
     if "eta" in payload.model_fields_set:
         order.eta = payload.eta
+
+    # 딜러주문 확정 자동 동기화 (관리자가 명시적으로 법인재고 상태로 수동 전환한 경우 제외)
+    if not manual_corp_stock_override:
+        eff_dealer = (
+            db.query(models.DealerCompany).filter(models.DealerCompany.id == order.dealer_company_id).first()
+            if order.dealer_company_id
+            else None
+        )
+        if is_confirmed_dealer_order(
+            reference_no=order.reference_no,
+            stock_type=order.stock_type,
+            is_corporate_stock=order.is_corporate_stock,
+            dealer_name=eff_dealer.name if eff_dealer else None,
+            dealer_order_date=order.dealer_order_date,
+            dealer_order_no=order.dealer_order_no,
+            current_status=order.current_status,
+            pickup_date=order.pickup_date,
+        ):
+            order.is_corporate_stock = False
+            order.stock_type = "DEALER_ORDER"
+            clear_corporate_stock_links(order, db)
 
     db.commit()
     db.refresh(order)
@@ -2081,16 +2178,14 @@ def assign_order_to_dealer(
     order.reservation_expiry_alert_sent = False
     if order.stock_type == 'RENTAL':
         order.is_corporate_stock = True
-    elif dealer.name.upper() == 'WME':
+    elif is_corporate_dealer_name(dealer.name):
         order.is_corporate_stock = True
         order.stock_type = 'AVAILABLE'
     else:
         order.is_corporate_stock = False
-        order.stock_type = None
+        order.stock_type = 'DEALER_ORDER'
 
-    existing_promo = db.query(models.PromotionInventory).filter(models.PromotionInventory.order_id == order.id).first()
-    if existing_promo:
-        db.delete(existing_promo)
+    clear_corporate_stock_links(order, db)
 
     db.commit()
     db.refresh(order)
@@ -2180,23 +2275,16 @@ def confirm_inventory_reservation_sale(
         raise HTTPException(status_code=404, detail="유효하지 않은 구매 딜러입니다.")
 
     order.dealer_company_id = buyer.id
-    if buyer.name.upper() == "WME":
+    if is_corporate_dealer_name(buyer.name):
         order.is_corporate_stock = True
         order.stock_type = "AVAILABLE"
     else:
         order.is_corporate_stock = False
-        order.stock_type = None
+        order.stock_type = "DEALER_ORDER"
         if not order.dealer_order_date:
             order.dealer_order_date = datetime.utcnow()
 
-    order.reserved_dealer_id = None
-    order.reservation_start_date = None
-    order.reservation_expiry_date = None
-    order.reservation_expiry_alert_sent = False
-
-    existing_promo = db.query(models.PromotionInventory).filter(models.PromotionInventory.order_id == order.id).first()
-    if existing_promo:
-        db.delete(existing_promo)
+    clear_corporate_stock_links(order, db)
 
     db.commit()
     db.refresh(order)
@@ -2324,12 +2412,10 @@ def sync_promotion_inventory_with_orders(db: Session):
     dirty = False
     for p in promos:
         o = p.order
-        is_f_order = bool(o and o.reference_no and o.reference_no.strip().upper().startswith("F"))
-        is_wme_corp = bool(o and is_f_order and o.is_corporate_stock)
+        is_wme_corp = is_order_eligible_for_wia_stock_list(o)
         if (
             not o
             or not is_wme_corp
-            or o.current_status in (models.OrderStatus.DISPATCHED, models.OrderStatus.SOLD)
             or o.stock_type not in ("PROMOTION", "RESERVED")
         ):
             db.delete(p)
@@ -2524,7 +2610,21 @@ async def upload_promotion_prices(file: UploadFile = File(...), db: Session = De
         if not order:
             errors.append(f"{index+2}행: MODEL({m_name}) 및 P/O({ref_no})에 해당하는 주문을 찾을 수 없습니다.")
             continue
-            
+
+        order_dealer_name = order.dealer_company.name if order.dealer_company else None
+        if is_confirmed_dealer_order(
+            reference_no=order.reference_no,
+            stock_type=order.stock_type,
+            is_corporate_stock=order.is_corporate_stock,
+            dealer_name=order_dealer_name,
+            dealer_order_date=order.dealer_order_date,
+            dealer_order_no=order.dealer_order_no,
+            current_status=order.current_status,
+            pickup_date=order.pickup_date,
+        ):
+            errors.append(f"{index+2}행: P/O({ref_no})는 이미 딜러주문(DEALER_ORDER) 확정 건이므로 프로모션에 등록할 수 없습니다.")
+            continue
+
         order.is_corporate_stock = True
         if order.stock_type != "RESERVED":
             order.stock_type = "PROMOTION"
@@ -2626,25 +2726,22 @@ async def upload_excel_bulk(file: UploadFile = File(...), db: Session = Depends(
         clean_price_val = None if (not price_val or price_val.lower() == 'nan') else price_val
         ref_clean = ref_no.strip().upper()
         
+        # 파싱된 ORDER DATE 처리
+        parsed_order_date = None
+        if pd.notnull(order_date_val):
+            try:
+                parsed_order_date = pd.to_datetime(order_date_val)
+            except:
+                pass
+
         existing = db.query(models.Order).filter(models.Order.reference_no == ref_no).first()
         if not existing:
-            if ref_clean.startswith('A'):
-                is_corp_stock = False
-                order_stock_type = 'DEALER_ORDER'
-            elif ref_clean.startswith('F'):
-                is_corp_stock = True
-                order_stock_type = 'AVAILABLE'
-            else:
-                is_corp_stock = (d_name.upper() == 'WME')
-                order_stock_type = 'AVAILABLE' if is_corp_stock else 'DEALER_ORDER'
-            
-            # 파싱된 ORDER DATE 처리
-            parsed_order_date = None
-            if pd.notnull(order_date_val):
-                try:
-                    parsed_order_date = pd.to_datetime(order_date_val)
-                except:
-                    pass
+            is_corp_stock, order_stock_type = resolve_stock_classification(
+                reference_no=ref_clean,
+                dealer_name=d_name,
+                dealer_order_date=parsed_order_date,
+                dealer_order_no=dealer_order_no_val,
+            )
 
             new_order = models.Order(
                 reference_no=ref_no,
@@ -2663,17 +2760,20 @@ async def upload_excel_bulk(file: UploadFile = File(...), db: Session = Depends(
                 incoterms=incoterms_val if incoterms_val else None,
                 destination_port=port_val if port_val else None,
                 price=clean_price_val,
-                sales_price=sales_price_val if ref_clean.startswith('A') else None,
+                sales_price=sales_price_val if not is_corp_stock else None,
                 remark=None
             )
             db.add(new_order)
             session_ref_nos.add(ref_no)
             valid_count += 1
         else:
-            # 이미 존재하는 P/O인 경우, S/N, Dealer Order No, Buying, Sales Price 정보가 제공되었으면 데이터베이스 업데이트 적용
+            # 이미 존재하는 P/O인 경우, S/N, Dealer Order Date/No, Buying, Sales Price 정보가 제공되었으면 데이터베이스 업데이트 적용
             updated = False
             if sn_val:
                 existing.serial_number = sn_val
+                updated = True
+            if parsed_order_date and not existing.dealer_order_date:
+                existing.dealer_order_date = parsed_order_date
                 updated = True
             if dealer_order_no_val:
                 existing.dealer_order_no = dealer_order_no_val
@@ -2681,7 +2781,25 @@ async def upload_excel_bulk(file: UploadFile = File(...), db: Session = Depends(
             if clean_price_val:
                 existing.price = clean_price_val
                 updated = True
-            if sales_price_val and ref_clean.startswith('A'):
+            ex_dealer_name = existing.dealer_company.name if existing.dealer_company else d_name
+            if is_confirmed_dealer_order(
+                reference_no=existing.reference_no,
+                stock_type=existing.stock_type,
+                is_corporate_stock=existing.is_corporate_stock,
+                dealer_name=ex_dealer_name if not is_corporate_dealer_name(ex_dealer_name) else d_name,
+                dealer_order_date=existing.dealer_order_date,
+                dealer_order_no=existing.dealer_order_no,
+                current_status=existing.current_status,
+                pickup_date=existing.pickup_date,
+            ):
+                if is_corporate_dealer_name(ex_dealer_name) and not is_corporate_dealer_name(d_name):
+                    existing.dealer_company_id = dealers_dict[d_name]
+                if existing.is_corporate_stock or (existing.stock_type or "").strip().upper() != "DEALER_ORDER":
+                    existing.is_corporate_stock = False
+                    existing.stock_type = "DEALER_ORDER"
+                    clear_corporate_stock_links(existing, db)
+                    updated = True
+            if sales_price_val and (ref_clean.startswith('A') or not existing.is_corporate_stock):
                 existing.sales_price = sales_price_val
                 updated = True
             if updated:
@@ -2857,17 +2975,30 @@ async def upload_stock_status_excel(
         elif 'ORDERED' in status_val:
             stock_type = 'DEALER_ORDER'
 
-        # P/O 타입(F번호 vs A번호) 기준 분류: A번호는 딜러 구매 주문이므로 재고리스트에서 제외
+        # Upsert 대상 조회 (기존 상태/ORDER NO 보존 및 딜러주문 확정 판별 포함)
+        existing_order = db.query(models.Order).filter(models.Order.reference_no == po_val).first()
+        if not existing_order and sn_val:
+            existing_order = db.query(models.Order).filter(models.Order.serial_number == sn_val).first()
+
+        # P/O 타입(F번호 vs A번호) + STATUS='ORDERED' + 딜러주문 확정(ORDER DATE + ORDER NO) 기준 분류
         po_clean = po_val.strip().upper()
-        if po_clean.startswith('A'):
-            is_corp_stock = False
-            stock_type = 'DEALER_ORDER'
-        elif po_clean.startswith('F'):
-            is_corp_stock = True
-            if stock_type == 'DEALER_ORDER':
-                stock_type = 'AVAILABLE'
-        else:
-            is_corp_stock = (stock_type != 'DEALER_ORDER')
+        ex_dealer_name = existing_order.dealer_company.name if (existing_order and existing_order.dealer_company) else None
+        eff_dealer_name = (
+            dealer_obj.name
+            if (dealer_obj and not is_corporate_dealer_name(dealer_obj.name))
+            else (ex_dealer_name or (dealer_obj.name if dealer_obj else None))
+        )
+        is_corp_stock, stock_type = resolve_stock_classification(
+            reference_no=po_clean,
+            existing_stock_type=existing_order.stock_type if existing_order else None,
+            existing_is_corporate_stock=existing_order.is_corporate_stock if existing_order else None,
+            requested_stock_type=stock_type,
+            dealer_name=eff_dealer_name,
+            dealer_order_date=po_date or (existing_order.dealer_order_date if existing_order else None),
+            dealer_order_no=existing_order.dealer_order_no if existing_order else None,
+            current_status=existing_order.current_status if existing_order else None,
+            pickup_date=existing_order.pickup_date if existing_order else None,
+        )
             
         location_val = str(sheet.cell(r, col_map.get('location', 0)).value or '').strip() if 'location' in col_map else None
         location_val = location_val if location_val and location_val.lower() != 'none' else None
@@ -2886,11 +3017,7 @@ async def upload_stock_status_excel(
         so_val = str(sheet.cell(r, col_map.get('so', 0)).value or '').strip() if 'so' in col_map else None
         so_val = so_val if so_val and so_val.lower() != 'none' else None
 
-        # Upsert 로직
-        existing_order = db.query(models.Order).filter(models.Order.reference_no == po_val).first()
-        if not existing_order and sn_val:
-            existing_order = db.query(models.Order).filter(models.Order.serial_number == sn_val).first()
-            
+        # Upsert 반영
         if existing_order:
             existing_order.product_model_id = prod_model.id
             if sn_val:
@@ -2913,7 +3040,11 @@ async def upload_stock_status_excel(
                     existing_order.destination_port,
                     fallback_port=existing_order.shipment.pod if existing_order.shipment else None,
                 )
-            if dealer_obj:
+            if dealer_obj and not (
+                ex_dealer_name
+                and not is_corporate_dealer_name(ex_dealer_name)
+                and is_corporate_dealer_name(dealer_obj.name)
+            ):
                 existing_order.dealer_company_id = dealer_obj.id
             if po_date:
                 existing_order.dealer_order_date = po_date
@@ -2928,6 +3059,8 @@ async def upload_stock_status_excel(
             if existing_order.current_status not in (models.OrderStatus.SOLD, models.OrderStatus.DISPATCHED):
                 existing_order.current_status = models.OrderStatus.IN_STOCK
             existing_order.is_corporate_stock = is_corp_stock
+            if not is_corp_stock or stock_type == "DEALER_ORDER":
+                clear_corporate_stock_links(existing_order, db)
             updated_count += 1
         else:
             new_order = models.Order(

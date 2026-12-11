@@ -130,8 +130,14 @@ export default function AdminInventory({ isMobileView }) {
       const res = await fetch('/api/orders?is_corporate_stock=true');
       const data = await res.json();
       if (Array.isArray(data)) {
-        // WIA 재고리스트는 유럽법인에서 재고를 위해 주문한 F번호 주문 상품만 노출 (A번호 주문 제외)
-        setOrders(data.filter(o => String(o.reference_no || '').trim().toUpperCase().startsWith('F')));
+        // WIA 재고리스트는 유럽법인 가용재고(F번호) 중 딜러주문(DEALER_ORDER)이 아닌 항목만 노출
+        setOrders(
+          data.filter((o) => {
+            const ref = String(o.reference_no || '').trim().toUpperCase();
+            const sType = String(o.stock_type || 'AVAILABLE').trim().toUpperCase();
+            return ref.startsWith('F') && o.is_corporate_stock !== false && sType !== 'DEALER_ORDER';
+          })
+        );
       }
     } catch (err) {
       console.error("Failed to fetch inventory:", err);
@@ -216,7 +222,11 @@ export default function AdminInventory({ isMobileView }) {
         body: JSON.stringify({ stock_type: newType })
       });
       if (res.ok) {
-        alert(`장비 ID ${orderId}의 용도가 ${newType}으로 변경되었습니다.`);
+        if (newType === 'DEALER_ORDER') {
+          alert('딜러주문(DEALER_ORDER) 상태로 변경되어 WIA 재고리스트에서 제외되었습니다.');
+        } else {
+          alert(`장비 ID ${orderId}의 용도가 ${newType}으로 변경되었습니다.`);
+        }
         return true;
       } else {
         const errorData = await res.json();
@@ -870,7 +880,6 @@ export default function AdminInventory({ isMobileView }) {
               <option value="ALL">{t('menu2.filter_all', '전체 상태 조회')}</option>
               <option value="AVAILABLE">{t('menu2.type_available', '판매가능')}</option>
               <option value="RESERVED">{t('menu2.type_reserved', '예약')}</option>
-              <option value="DEALER_ORDER">{t('menu2.type_dealer_order', '딜러주문')}</option>
               <option value="RENTAL">{t('menu2.type_rental', '임대')}</option>
               <option value="SHOWROOM">{t('menu2.type_showroom', '전시')}</option>
               <option value="PROMOTION">{t('menu2.type_promotion', '프로모션')}</option>

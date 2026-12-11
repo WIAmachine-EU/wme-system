@@ -931,6 +931,16 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
     return { ...raw, statusText };
   };
 
+  const getEffectiveStockType = (order) => {
+    const raw = String(order?.stock_type || '').trim().toUpperCase();
+    if (raw) return raw;
+    const ref = String(order?.reference_no || '').trim().toUpperCase();
+    if (order?.is_corporate_stock === false || ref.startsWith('A')) {
+      return 'DEALER_ORDER';
+    }
+    return 'AVAILABLE';
+  };
+
   const getStockTypeBadge = (rawType) => {
     const sType = rawType || 'AVAILABLE';
     switch (sType) {
@@ -1129,7 +1139,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
       etd: initialEtd,
       eta: initialEta,
       remark: order.remark || '',
-      stock_type: order.stock_type || 'AVAILABLE'
+      stock_type: getEffectiveStockType(order)
     });
   };
 
@@ -1213,7 +1223,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
     }
 
     if (stockTypeFilter !== 'ALL') {
-      const type = o.stock_type || 'AVAILABLE';
+      const type = getEffectiveStockType(o);
       if (type !== stockTypeFilter) return false;
     }
 
@@ -1260,8 +1270,8 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
         break;
       case 'stock_type':
       case 'status':
-        valA = a.stock_type || 'AVAILABLE';
-        valB = b.stock_type || 'AVAILABLE';
+        valA = getEffectiveStockType(a);
+        valB = getEffectiveStockType(b);
         break;
       case 'warehouse':
       case 'location':
@@ -1535,7 +1545,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
             ) : (
               sortedOrders.map((order) => {
                 const aging = getAgingStatus(order.etd);
-                const stockBadge = getStockTypeBadge(order.stock_type);
+                const stockBadge = getStockTypeBadge(getEffectiveStockType(order));
                 const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
                 const hasPickup = hasOrderPickupInfo(order);
 
@@ -1727,7 +1737,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                 ) : (
                   sortedOrders.map((order, index) => {
                     const aging = getAgingStatus(order.etd);
-                    const stockBadge = getStockTypeBadge(order.stock_type);
+                    const stockBadge = getStockTypeBadge(getEffectiveStockType(order));
                     const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
                     const hasPickup = hasOrderPickupInfo(order);
 

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Search, Package } from 'lucide-react';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 
-const KNOWN_STOCK_TYPES = ['AVAILABLE', 'RESERVED', 'DEALER_ORDER', 'RENTAL', 'SHOWROOM', 'PROMOTION'];
+const KNOWN_STOCK_TYPES = ['AVAILABLE', 'RESERVED', 'RENTAL', 'SHOWROOM', 'PROMOTION'];
 
 const normalizeStockType = (rawType) => {
   const normalized = String(rawType || 'AVAILABLE').trim().toUpperCase();
@@ -42,8 +42,14 @@ export default function DealerInventory({ isMobileView }) {
       ]);
       const data = await ordersRes.json();
       if (Array.isArray(data)) {
-        // WIA 재고리스트는 유럽법인 재고 주문인 F번호 주문 상품만 노출 (A번호 주문 제외)
-        setOrders(data.filter(o => String(o.reference_no || '').trim().toUpperCase().startsWith('F')));
+        // WIA 재고리스트는 유럽법인 가용재고(F번호) 중 딜러주문(DEALER_ORDER)이 아닌 항목만 노출
+        setOrders(
+          data.filter((o) => {
+            const ref = String(o.reference_no || '').trim().toUpperCase();
+            const sType = normalizeStockType(o.stock_type);
+            return ref.startsWith('F') && o.is_corporate_stock !== false && sType !== 'DEALER_ORDER';
+          })
+        );
       }
       setPortCodes(await portsRes.json());
     } catch (err) {
@@ -343,7 +349,6 @@ export default function DealerInventory({ isMobileView }) {
               <option value="ALL">{t('menu2.filter_all', '전체 상태 조회')}</option>
               <option value="AVAILABLE">{t('menu2.type_available', '판매가능')}</option>
               <option value="RESERVED">{t('menu2.type_reserved', '예약')}</option>
-              <option value="DEALER_ORDER">{t('menu2.type_dealer_order', '딜러주문')}</option>
               <option value="RENTAL">{t('menu2.type_rental', '임대')}</option>
               <option value="SHOWROOM">{t('menu2.type_showroom', '전시')}</option>
               <option value="PROMOTION">{t('menu2.type_promotion', '프로모션')}</option>

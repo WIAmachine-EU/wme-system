@@ -293,7 +293,8 @@
 
         const intendedAction = (refClean && existingRefs.has(normKey(refClean))) ? "UPDATE" : (row.intended_action || "CREATE");
         const effectiveAction = isExcluded ? "EXCLUDED" : (errors.length ? "BLOCKED" : intendedAction);
-        const isCorp = refClean ? refClean.startsWith("F") : Boolean(payload.is_corporate_stock);
+        const isExplicitDealerOrder = String(payload.stock_type || "").trim().toUpperCase() === "DEALER_ORDER" || payload.is_corporate_stock === false;
+        const isCorp = refClean ? (refClean.startsWith("A") ? false : (refClean.startsWith("F") ? !isExplicitDealerOrder : Boolean(payload.is_corporate_stock))) : Boolean(payload.is_corporate_stock);
         const isDuplicateIssue = errors.some((e) => e.code.startsWith("CONFLICT_"));
 
         return {
@@ -315,7 +316,7 @@
             so_no: cleanNullable(payload.so_no),
             is_corporate_stock: isCorp,
             stock_type: isCorp ? (payload.stock_type && payload.stock_type !== "DEALER_ORDER" ? payload.stock_type : "AVAILABLE") : "DEALER_ORDER",
-            sales_price: isCorp ? null : cleanNullable(payload.sales_price),
+            sales_price: cleanNullable(payload.sales_price),
           },
         };
       });
@@ -415,7 +416,7 @@
           <td class="px-3 py-2.5 align-top">
             <div class="flex items-center gap-1">
               <span class="font-mono font-bold ${poErr ? "text-rose-700 wavy-err" : "text-slate-900"}">${esc(payload.reference_no || "(공란)")}</span>
-              <span class="rounded px-1.5 py-0.5 text-[10px] font-semibold ${payload.is_corporate_stock ? "bg-purple-100 text-purple-800" : "bg-sky-100 text-sky-800"}">${payload.is_corporate_stock ? "F 법인" : "A 딜러"}</span>
+              <span class="rounded px-1.5 py-0.5 text-[10px] font-semibold ${payload.is_corporate_stock ? "bg-purple-100 text-purple-800" : "bg-sky-100 text-sky-800"}">${payload.is_corporate_stock ? "F 법인" : (String(payload.reference_no || "").trim().toUpperCase().startsWith("F") ? "F 딜러주문" : "A 딜러")}</span>
             </div>
             <div class="mt-1 text-[11px] text-slate-600">S/O: ${payload.so_no ? `<span class="font-mono">${esc(payload.so_no)}</span>` : '<span class="rounded bg-amber-100 px-1 text-[10px] text-amber-800">미기입</span>'}</div>
           </td>
