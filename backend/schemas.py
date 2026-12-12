@@ -298,6 +298,10 @@ class OrderOut(OrderBase):
     pickup_doc_warehouse: Optional[str] = None
     pickup_doc_filename: Optional[str] = None
     pickup_doc_status: Optional[str] = None
+    has_invoice_doc: bool = False
+    invoice_doc_id: Optional[int] = None
+    invoice_doc_count: int = 0
+    invoice_doc_filename: Optional[str] = None
     product_model: Optional[ProductModelOut] = None
     dealer_company: Optional[DealerCompanyOut] = None
     reserved_dealer: Optional[DealerCompanyOut] = None

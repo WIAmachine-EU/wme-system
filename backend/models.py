@@ -32,6 +32,7 @@ class DocumentType(str, enum.Enum):
     PACKING_LIST = "PACKING_LIST"     # 패킹리스트
     POD = "POD"                       # 인수증 (Proof of Delivery)
     CUSTOMS = "CUSTOMS"               # 통관/ATB 서류
+    INVOICE = "INVOICE"               # 정산서 / 인보이스 (Invoice PDF)
     OTHER = "OTHER"
 
 class DocumentMatchStatus(str, enum.Enum):

@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Download, Edit, Archive, X, Calendar, CheckCircle2, Clock, Check, FileText, DollarSign, Truck, RotateCcw, Package } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, Download, Edit, Archive, X, Calendar, CheckCircle2, Clock, Check, FileText, DollarSign, Truck, RotateCcw, Package, Upload, Trash2, Paperclip } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import CopyableField from '../../components/CopyableField';
+import { downloadPickupSlipPdf, formatFileSizeKb } from '../../components/PickupDetailModal';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 import { matchMasterCode, matchStandardPort } from '../../utils/masterCodeMatcher';
 
@@ -22,6 +23,13 @@ export default function AdminSalesArchive({ isMobileView }) {
   const [pickupFilter, setPickupFilter] = useState('ALL'); // 'ALL' | 'PICKED_UP' | 'PENDING_PICKUP'
 
   const [editingOrder, setEditingOrder] = useState(null);
+  const [invoiceDocs, setInvoiceDocs] = useState([]);
+  const [invoiceDocsLoading, setInvoiceDocsLoading] = useState(false);
+  const [uploadingInvoice, setUploadingInvoice] = useState(false);
+  const [deletingInvoiceId, setDeletingInvoiceId] = useState(null);
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = useState(null);
+  const [invoiceDocError, setInvoiceDocError] = useState('');
+  const invoiceFileInputRef = useRef(null);
   const [editForm, setEditForm] = useState({
     product_model_id: '',
     reference_no: '',
@@ -86,6 +94,100 @@ export default function AdminSalesArchive({ isMobileView }) {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const fetchOrderInvoiceDocs = async (orderId) => {
+    if (!orderId) {
+      setInvoiceDocs([]);
+      return;
+    }
+    setInvoiceDocsLoading(true);
+    setInvoiceDocError('');
+    try {
+      const res = await fetch(`/api/warehouse/orders/${orderId}/documents`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const invList = Array.isArray(data) ? data.filter(d => d.doc_type === 'INVOICE') : [];
+      setInvoiceDocs(invList);
+    } catch (err) {
+      console.error('Failed to load invoice documents:', err);
+      setInvoiceDocs([]);
+    } finally {
+      setInvoiceDocsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (editingOrder?.id) {
+      fetchOrderInvoiceDocs(editingOrder.id);
+    } else {
+      setInvoiceDocs([]);
+      setInvoiceDocError('');
+    }
+  }, [editingOrder?.id]);
+
+  const handleInvoiceFileUpload = async (e) => {
+    const selectedFile = e.target.files?.[0];
+    e.target.value = '';
+    if (!selectedFile || !editingOrder?.id) return;
+    if (!selectedFile.name.toLowerCase().endsWith('.pdf') && selectedFile.type !== 'application/pdf') {
+      setInvoiceDocError(t('menu4.invoice_pdf_only', 'PDF 파일(.pdf)만 업로드할 수 있습니다.'));
+      return;
+    }
+
+    setUploadingInvoice(true);
+    setInvoiceDocError('');
+    try {
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      const res = await fetch(`/api/warehouse/orders/${editingOrder.id}/documents/invoice`, {
+        method: 'POST',
+        body: formData
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || t('menu4.invoice_pdf_upload_fail', '인보이스 PDF 업로드에 실패했습니다.'));
+      }
+      await fetchOrderInvoiceDocs(editingOrder.id);
+      fetchSoldOrdersOnly();
+    } catch (err) {
+      setInvoiceDocError(err.message || t('menu4.invoice_pdf_upload_fail', '인보이스 PDF 업로드에 실패했습니다.'));
+    } finally {
+      setUploadingInvoice(false);
+    }
+  };
+
+  const handleInvoiceDocDownload = async (doc) => {
+    setDownloadingInvoiceId(doc.id);
+    setInvoiceDocError('');
+    try {
+      await downloadPickupSlipPdf(doc.id, doc.display_filename || doc.original_filename || 'Invoice.pdf');
+    } catch (err) {
+      setInvoiceDocError(err.message || t('menu4.invoice_pdf_download_fail', '인보이스 PDF 다운로드 중 오류가 발생했습니다.'));
+    } finally {
+      setDownloadingInvoiceId(null);
+    }
+  };
+
+  const handleInvoiceDocDelete = async (doc) => {
+    if (!window.confirm(t('menu4.invoice_pdf_delete_confirm', '첨부된 인보이스 PDF 파일을 삭제하시겠습니까?'))) return;
+    setDeletingInvoiceId(doc.id);
+    setInvoiceDocError('');
+    try {
+      const res = await fetch(`/api/warehouse/documents/${doc.id}`, {
+        method: 'DELETE'
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || t('menu4.invoice_pdf_delete_fail', '인보이스 PDF 삭제에 실패했습니다.'));
+      }
+      await fetchOrderInvoiceDocs(editingOrder.id);
+      fetchSoldOrdersOnly();
+    } catch (err) {
+      setInvoiceDocError(err.message || t('menu4.invoice_pdf_delete_fail', '인보이스 PDF 삭제에 실패했습니다.'));
+    } finally {
+      setDeletingInvoiceId(null);
+    }
+  };
 
   // Format Helper Functions
   const formatDate = (dateStr) => {
@@ -796,6 +898,9 @@ export default function AdminSalesArchive({ isMobileView }) {
                         <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '8px 6px' }}>
                           {order.sales_month ? (
                             <span style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
                               fontWeight: 700,
                               fontSize: '11.5px',
                               color: 'var(--wia-blue)',
@@ -804,6 +909,26 @@ export default function AdminSalesArchive({ isMobileView }) {
                               background: 'rgba(2, 132, 199, 0.08)'
                             }}>
                               {order.sales_month}
+                              {order.has_invoice_doc && (
+                                <Paperclip size={11} title={order.invoice_doc_filename || 'Invoice PDF'} />
+                              )}
+                            </span>
+                          ) : order.has_invoice_doc ? (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                color: 'var(--wia-blue)',
+                                padding: '2px 7px',
+                                borderRadius: '6px',
+                                background: 'rgba(2, 132, 199, 0.08)'
+                              }}
+                              title={order.invoice_doc_filename || 'Invoice PDF'}
+                            >
+                              <Paperclip size={11} /> PDF
                             </span>
                           ) : (
                             <span style={{ color: 'var(--text-muted)' }}>-</span>
@@ -1486,6 +1611,155 @@ export default function AdminSalesArchive({ isMobileView }) {
                       <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '4px', lineHeight: 1.3 }}>
                         {t('menu4.edit_modal.pickup_note', "* 미출고(선매출) 상태는 비워두면 '-'로 표기되며, 실물 출고 시 일자를 입력하세요.")}
                       </div>
+                    </div>
+
+                    {/* 정산서 (Invoice PDF) 첨부 파일 */}
+                    <div
+                      style={{
+                        gridColumn: isMobileView ? '1' : '1 / -1',
+                        marginTop: '4px',
+                        paddingTop: '12px',
+                        borderTop: '1px dashed var(--border-color)'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px', flexWrap: 'wrap' }}>
+                        <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <FileText size={14} color="var(--wia-blue)" />
+                          <span>{t('menu4.invoice_pdf_section_title', '정산서(Invoice) PDF 파일')}</span>
+                        </label>
+                        <div>
+                          <input
+                            ref={invoiceFileInputRef}
+                            type="file"
+                            accept=".pdf,application/pdf"
+                            onChange={handleInvoiceFileUpload}
+                            style={{ display: 'none' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => invoiceFileInputRef.current?.click()}
+                            disabled={uploadingInvoice}
+                            className="btn-wia-gold-hover"
+                            style={{
+                              background: 'rgb(10, 28, 143)',
+                              border: '1px solid rgb(10, 28, 143)',
+                              color: '#ffffff',
+                              padding: '5px 12px',
+                              borderRadius: '7px',
+                              fontSize: '0.76rem',
+                              fontWeight: 600,
+                              cursor: uploadingInvoice ? 'wait' : 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              transition: 'all 0.15s ease'
+                            }}
+                          >
+                            <Upload size={13} />
+                            {uploadingInvoice
+                              ? t('menu4.invoice_pdf_uploading', '업로드 중...')
+                              : t('menu4.invoice_pdf_upload_btn', '인보이스 PDF 업로드')}
+                          </button>
+                        </div>
+                      </div>
+
+                      {invoiceDocError && (
+                        <div style={{
+                          marginBottom: '8px',
+                          padding: '8px 10px',
+                          borderRadius: '7px',
+                          background: 'rgba(239, 68, 68, 0.1)',
+                          border: '1px solid rgba(239, 68, 68, 0.28)',
+                          color: '#dc2626',
+                          fontSize: '0.78rem'
+                        }}>
+                          {invoiceDocError}
+                        </div>
+                      )}
+
+                      {invoiceDocsLoading ? (
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '8px 0' }}>
+                          {t('common.loading', '데이터를 불러오는 중입니다...')}
+                        </div>
+                      ) : invoiceDocs.length === 0 ? (
+                        <div style={{
+                          fontSize: '0.78rem',
+                          color: 'var(--text-muted)',
+                          padding: '10px 12px',
+                          borderRadius: '8px',
+                          border: '1px dashed var(--border-color)',
+                          background: 'var(--bg-primary, #ffffff)'
+                        }}>
+                          {t('menu4.invoice_pdf_empty', '첨부된 인보이스 PDF 파일이 없습니다. 업로드 시 딜러 포털 [내 구매 내역] Summary 팝업에서 다운로드할 수 있습니다.')}
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          {invoiceDocs.map((doc) => (
+                            <div
+                              key={doc.id}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '10px',
+                                padding: '9px 12px',
+                                borderRadius: '8px',
+                                border: '1px solid var(--border-color)',
+                                background: 'var(--bg-primary, #ffffff)'
+                              }}
+                            >
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)', wordBreak: 'break-all' }}>
+                                  {doc.display_filename || doc.original_filename}
+                                </div>
+                                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                  {doc.file_size ? <span>{formatFileSizeKb(doc.file_size)}</span> : null}
+                                  {doc.created_at ? <span>{new Date(doc.created_at).toLocaleDateString()}</span> : null}
+                                </div>
+                              </div>
+                              <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleInvoiceDocDownload(doc)}
+                                  disabled={downloadingInvoiceId === doc.id}
+                                  className="btn btn-outline"
+                                  style={{
+                                    padding: '4px 10px',
+                                    fontSize: '0.75rem',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px'
+                                  }}
+                                >
+                                  <Download size={13} />
+                                  {downloadingInvoiceId === doc.id ? '...' : t('menu4.invoice_pdf_download_btn', '다운로드')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleInvoiceDocDelete(doc)}
+                                  disabled={deletingInvoiceId === doc.id}
+                                  style={{
+                                    padding: '4px 9px',
+                                    fontSize: '0.75rem',
+                                    borderRadius: '8px',
+                                    border: '1px solid rgba(239, 68, 68, 0.35)',
+                                    background: 'rgba(239, 68, 68, 0.08)',
+                                    color: '#dc2626',
+                                    cursor: deletingInvoiceId === doc.id ? 'wait' : 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    fontWeight: 600
+                                  }}
+                                >
+                                  <Trash2 size={13} />
+                                  {t('menu4.invoice_pdf_delete_btn', '삭제')}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

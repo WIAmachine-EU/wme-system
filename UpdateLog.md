@@ -53,6 +53,16 @@
 * **픽업일(`pickup_date`) 없는 선매출 장비 `[WIA 창고]` 목록 계속 유지 (`main.py`, `AdminDispatch.jsx`)**:
   * `GET /api/orders`에 `include_presale_warehouse=true` 옵션을 추가하고 `[WIA 창고]`(`AdminDispatch.jsx`)가 이를 호출해 `IN_STOCK`뿐 아니라 **`SOLD`이면서 `pickup_date`가 없고 `INVOICE`가 등록된 선매출 장비**도 창고 목록에 유지(이후 `[출고 처리]`·출고증 PDF·`[판매목록]` 픽업일 등록으로 `pickup_date`가 저장되면 창고 목록에서 제외).
 
+### 9. `[내 구매 내역]` `Summary` 컬럼·종합 정보 팝업 및 R2 기반 인보이스 PDF 업로드·다운로드 연동 (`frontend/src/components/OrderSummaryModal.jsx`, `DealerSalesArchive.jsx`, `AdminSalesArchive.jsx`, `backend/warehouse_inbound_router.py`, `main.py`, `models.py`, `schemas.py`)
+* **`[내 구매 내역]` `Summary` 항목·SVG 아이콘 버튼·활성화 조건 (`DealerSalesArchive.jsx`, `OrderSummaryModal.jsx`)**:
+  * 데스크톱 테이블의 `Pickup` 우측(`Pickup`과 `Status` 사이, 총 13열)에 `Summary` 컬럼을 추가하고 정렬(`Summary ▲/▼`)·CSV `Export`·모바일 카드 버튼까지 일괄 연동.
+  * 첨부 SVG와 동일한 2×2 외곽 라운드 타일 + 돋보기 벡터 아이콘(`SummaryIcon`)을 적용하고, **`Status === 'Complete'`(`current_status === 'SOLD'`)일 때만 활성화**되도록 구현.
+* **종합 구매 상세 조회 및 서류 다운로드 팝업 (`OrderSummaryModal.jsx`)**:
+  * 주문·장비(`Model`, `NC`, `S/N`, `P/O`, `Order No`, `Order Date`, `Dealer`, `Detail Spec`), 물류·통관·픽업(`Incoterms`, `Port`, `Vessel`, `ETD`, `ETA`, 창고 위치, 통관 완료 일자, 픽업 날짜, 화물 제원 요약), 정산(`인보이스 발행월`, `구매 금액 € / sales_price`)을 한눈에 조회하고 **정산서(Invoice PDF)** 및 **창고 출고증(Delivery Note PDF)** 다운로드를 제공(WME 내부 구매가 `price`는 프론트 비노출 + `get_orders()` 백엔드 응답에서도 `DEALER` 권한에 `None` 마스킹).
+* **R2 기반 인보이스 PDF 업로드·삭제·RBAC 격리 다운로드 (`models.py`, `schemas.py`, `main.py`, `warehouse_inbound_router.py`, `AdminSalesArchive.jsx`)**:
+  * `DocumentType.INVOICE` 추가 및 `on_startup()` PostgreSQL `documenttype` Enum 자동 확장(`ALTER TYPE ... ADD VALUE IF NOT EXISTS 'INVOICE'`), `_attach_pickup_document_flags()`를 `INVOICE` 문서까지 확장해 `OrderOut` 요약 플래그 부착.
+  * `POST /api/warehouse/orders/{order_id}/documents/invoice`(PDF 시그니처 `%PDF`·25MB 검증, R2 `warehouse/invoice/YYYY/MM/...` 저장, `Invoice_<Model>_<SN>_<YYYY-MM>.pdf` 표준 파일명), `DELETE /api/warehouse/documents/{doc_id}`, 딜러 본인 소유 주문 `PICKUP_SLIP`/`INVOICE` 격리 조회·다운로드를 구현하고 `[판매목록]` 상세 수정 팝업에 인보이스 PDF 관리 UI 및 `Paperclip` 표시를 추가(`ko/en translation.json` 다국어 키 포함).
+
 ## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함·`Deliverynote`·`[WIA 창고]` 버튼·`[판매목록]` 수정 팝업 개편 및 Cloudflare 운영 정비
 
 ### 1. 백엔드 Gemini 기본 모델 `gemini-3.5-flash-lite` 통일 및 404 자동 폴백 (`backend/warehouse_inbound_router.py`, `backend/erp_upload_router.py`, `cloudflare-pickup-worker/README.md`)

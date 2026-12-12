@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import hashlib
 import hmac
 import io
 import json
@@ -21,7 +22,7 @@ from urllib.parse import quote
 
 import boto3
 from botocore.config import Config as BotoConfig
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -133,6 +134,44 @@ def download_r2_bytes(storage_key: str) -> bytes:
     raise RuntimeError(
         "R2 환경변수(R2_ENDPOINT_URL, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)가 설정되지 않았고 로컬 문서도 찾을 수 없습니다."
     )
+
+
+def upload_r2_bytes(
+    storage_key: str,
+    file_bytes: bytes,
+    content_type: str = "application/pdf",
+) -> None:
+    if _has_r2_config():
+        client = _get_r2_client()
+        client.put_object(
+            Bucket=_get_r2_bucket(),
+            Key=storage_key,
+            Body=file_bytes,
+            ContentType=content_type or "application/pdf",
+        )
+        return
+
+    base_dir = os.path.realpath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "documents")
+    )
+    normalized_key = storage_key.lstrip("/\\")
+    target_path = os.path.realpath(os.path.join(base_dir, normalized_key))
+    if not target_path.startswith(base_dir + os.sep):
+        raise ValueError("유효하지 않은 저장 경로입니다.")
+    os.makedirs(os.path.dirname(target_path), exist_ok=True)
+    with open(target_path, "wb") as f:
+        f.write(file_bytes)
+
+
+def delete_r2_object(storage_key: str) -> None:
+    if _has_r2_config():
+        client = _get_r2_client()
+        client.delete_object(Bucket=_get_r2_bucket(), Key=storage_key)
+        return
+
+    local_path = _resolve_local_storage_path(storage_key)
+    if local_path and os.path.isfile(local_path):
+        os.remove(local_path)
 
 
 def _safe_ascii_filename(download_filename: str) -> str:
@@ -502,6 +541,42 @@ def _build_display_filename(
     if len(parts) == 1:
         return original_filename
     return "_".join(parts) + ".pdf"
+
+
+def _build_invoice_display_filename(
+    model_name: Optional[str],
+    serial_number: Optional[str],
+    reference_no: Optional[str],
+    sales_month: Optional[str],
+    original_filename: str,
+) -> str:
+    parts = ["Invoice"]
+    if model_name:
+        cleaned_model = re.sub(r"[^A-Za-z0-9_-]", "", str(model_name))
+        if cleaned_model:
+            parts.append(cleaned_model)
+    if serial_number:
+        cleaned_sn = re.sub(r"[^A-Za-z0-9_-]", "", str(serial_number))
+        if cleaned_sn:
+            parts.append(cleaned_sn)
+    elif reference_no:
+        cleaned_po = re.sub(r"[^A-Za-z0-9_-]", "", str(reference_no))
+        if cleaned_po:
+            parts.append(cleaned_po)
+    if sales_month:
+        cleaned_sm = re.sub(r"[^A-Za-z0-9_-]", "-", str(sales_month).strip()).strip("-")
+        if cleaned_sm:
+            parts.append(cleaned_sm)
+    if len(parts) == 1:
+        return _safe_ascii_filename(original_filename or "Invoice.pdf")
+    return "_".join(parts) + ".pdf"
+
+
+def _resolve_document_display_filename(doc: models.OrderDocument) -> str:
+    if doc.doc_type == models.DocumentType.PICKUP_SLIP:
+        return normalize_pickup_display_filename(doc.display_filename, doc.original_filename)
+    fallback = "Invoice.pdf" if doc.doc_type == models.DocumentType.INVOICE else "document.pdf"
+    return (doc.display_filename or doc.original_filename or fallback).strip()
 
 
 def _verify_webhook_secret(x_inbound_secret: Optional[str]) -> None:
@@ -962,7 +1037,12 @@ def create_warehouse_inbound_router(
             models.OrderDocument.match_status != models.DocumentMatchStatus.REJECTED,
         ]
         if _is_dealer_user(current_user):
-            doc_filters.append(models.OrderDocument.doc_type == models.DocumentType.PICKUP_SLIP)
+            doc_filters.append(
+                models.OrderDocument.doc_type.in_([
+                    models.DocumentType.PICKUP_SLIP,
+                    models.DocumentType.INVOICE,
+                ])
+            )
 
         docs = (
             db.execute(
@@ -984,7 +1064,7 @@ def create_warehouse_inbound_router(
                 "order_id": d.order_id,
                 "doc_type": d.doc_type.value,
                 "match_status": d.match_status.value,
-                "display_filename": normalize_pickup_display_filename(d.display_filename, d.original_filename),
+                "display_filename": _resolve_document_display_filename(d),
                 "original_filename": d.original_filename,
                 "file_size": d.file_size,
                 "document_no": d.document_no,
@@ -1402,17 +1482,17 @@ def create_warehouse_inbound_router(
 
         if _is_dealer_user(current_user):
             if (
-                doc.doc_type != models.DocumentType.PICKUP_SLIP
+                doc.doc_type not in (models.DocumentType.PICKUP_SLIP, models.DocumentType.INVOICE)
                 or doc.match_status == models.DocumentMatchStatus.REJECTED
                 or doc.order_id is None
             ):
                 raise HTTPException(
                     status_code=403,
-                    detail="본인 딜러사 소속 장비의 픽업 출고증만 다운로드할 수 있습니다.",
+                    detail="본인 딜러사 소속 장비의 출고증 및 인보이스만 다운로드할 수 있습니다.",
                 )
             _assert_dealer_owns_order(current_user, doc.order)
 
-        fname = normalize_pickup_display_filename(doc.display_filename, doc.original_filename)
+        fname = _resolve_document_display_filename(doc)
         ascii_name = _safe_ascii_filename(fname)
 
         if mode == "stream":
@@ -1478,5 +1558,126 @@ def create_warehouse_inbound_router(
             expires_in=300,
         )
         return RedirectResponse(url=signed_url, status_code=307)
+
+    # (7) [판매목록] 관리자 인보이스(정산서) PDF R2 업로드 및 주문 연결
+    @root_router.post("/orders/{order_id}/documents/invoice", dependencies=user_deps)
+    async def upload_order_invoice_pdf(
+        order_id: int,
+        file: UploadFile = File(...),
+        document_no: Optional[str] = Form(None),
+        db: Session = Depends(get_db),
+    ):
+        order = (
+            db.execute(
+                select(models.Order)
+                .options(
+                    joinedload(models.Order.product_model),
+                    joinedload(models.Order.dealer_company),
+                )
+                .where(models.Order.id == order_id)
+            )
+            .scalars()
+            .first()
+        )
+        if not order:
+            raise HTTPException(status_code=404, detail="해당 주문 건을 찾을 수 없습니다.")
+
+        orig_name = (file.filename or "Invoice.pdf").strip()
+        mime_type = (file.content_type or "application/pdf").strip().lower()
+        if not orig_name.lower().endswith(".pdf") and "pdf" not in mime_type:
+            raise HTTPException(status_code=400, detail="PDF 파일(.pdf)만 업로드할 수 있습니다.")
+
+        file_bytes = await file.read()
+        if not file_bytes:
+            raise HTTPException(status_code=400, detail="빈 파일은 업로드할 수 없습니다.")
+        if len(file_bytes) > 25 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="파일 크기는 최대 25MB까지 허용됩니다.")
+        if not file_bytes.lstrip().startswith(b"%PDF"):
+            raise HTTPException(status_code=400, detail="유효한 PDF 파일 형식이 아닙니다.")
+
+        now = datetime.datetime.utcnow()
+        file_sha256 = hashlib.sha256(file_bytes).hexdigest()
+        safe_orig = _safe_ascii_filename(os.path.basename(orig_name))
+        storage_key = f"warehouse/invoice/{now.strftime('%Y/%m')}/{file_sha256[:12]}_{safe_orig}"
+
+        try:
+            await asyncio.to_thread(upload_r2_bytes, storage_key, file_bytes, "application/pdf")
+        except Exception as exc:
+            logger.error("인보이스 PDF 업로드 실패 (order_id=%s, key=%s): %s", order_id, storage_key, exc)
+            raise HTTPException(status_code=500, detail="인보이스 파일 저장 중 오류가 발생했습니다.")
+
+        order_model_name = order.product_model.model_name if order.product_model else None
+        display_name = _build_invoice_display_filename(
+            model_name=order_model_name,
+            serial_number=order.serial_number,
+            reference_no=order.reference_no,
+            sales_month=order.sales_month,
+            original_filename=orig_name,
+        )
+        doc_no_clean = (document_no or "").strip() or None
+
+        doc = models.OrderDocument(
+            order_id=order.id,
+            doc_type=models.DocumentType.INVOICE,
+            match_status=models.DocumentMatchStatus.CONFIRMED,
+            storage_key=storage_key,
+            original_filename=orig_name,
+            display_filename=display_name,
+            file_size=len(file_bytes),
+            mime_type="application/pdf",
+            file_sha256=file_sha256,
+            document_no=doc_no_clean,
+            detected_serial_number=order.serial_number,
+            detected_model=order_model_name,
+            pickup_applied_to_order=False,
+        )
+        db.add(doc)
+        db.commit()
+        db.refresh(doc)
+
+        return {
+            "id": doc.id,
+            "order_id": doc.order_id,
+            "doc_type": doc.doc_type.value,
+            "match_status": doc.match_status.value,
+            "display_filename": _resolve_document_display_filename(doc),
+            "original_filename": doc.original_filename,
+            "file_size": doc.file_size,
+            "document_no": doc.document_no,
+            "download_url": f"/api/warehouse/documents/{doc.id}/download",
+            "download_url_json": f"/api/warehouse/documents/{doc.id}/download?mode=url",
+            "created_at": doc.created_at.isoformat() if doc.created_at else None,
+        }
+
+    # (8) 관리자 문서 삭제 (인보이스 PDF 삭제 등)
+    @root_router.delete("/documents/{doc_id}", dependencies=user_deps)
+    async def delete_order_document(
+        doc_id: int,
+        db: Session = Depends(get_db),
+    ):
+        doc = db.get(models.OrderDocument, doc_id)
+        if not doc:
+            raise HTTPException(status_code=404, detail="삭제할 문서를 찾을 수 없습니다.")
+
+        storage_key = doc.storage_key
+        db.delete(doc)
+        db.commit()
+
+        if storage_key:
+            still_referenced = (
+                db.execute(
+                    select(models.OrderDocument.id)
+                    .where(models.OrderDocument.storage_key == storage_key)
+                    .limit(1)
+                )
+                .scalar()
+            )
+            if still_referenced is None:
+                try:
+                    await asyncio.to_thread(delete_r2_object, storage_key)
+                except Exception as exc:
+                    logger.warning("스토리지 문서 객체 삭제 실패 (doc_id=%s, key=%s): %s", doc_id, storage_key, exc)
+
+        return {"status": "deleted", "doc_id": doc_id}
 
     return root_router

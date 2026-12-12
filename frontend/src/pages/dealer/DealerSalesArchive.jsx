@@ -7,6 +7,7 @@ import PickupDetailModal, {
   formatPickupDateOnly,
   hasOrderPickupInfo,
 } from '../../components/PickupDetailModal';
+import OrderSummaryModal, { SummaryIcon } from '../../components/OrderSummaryModal';
 
 const CustomsIcon = ({ size = 15 }) => (
   <svg
@@ -252,6 +253,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
   const [selectedCustomsDate, setSelectedCustomsDate] = useState(null);
 
   const [pickupModalOrder, setPickupModalOrder] = useState(null);
+  const [summaryModalOrder, setSummaryModalOrder] = useState(null);
 
   const getCustomsClearanceDate = (order) =>
     order?.customs_clearance_date || order?.customs_completed_at || null;
@@ -341,7 +343,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
   const handleExportCSV = () => {
     if (sortedOrders.length === 0) return;
 
-    const headers = ['Date', 'Order No', 'Model', 'NC', 'S/N', 'P/O', 'Port', 'Cargo', 'Customs', 'Pickup', 'Status'];
+    const headers = ['Date', 'Order No', 'Model', 'NC', 'S/N', 'P/O', 'Port', 'Cargo', 'Customs', 'Pickup', 'Summary', 'Status'];
     const escapeCsv = (val) => `"${String(val ?? '-').replace(/"/g, '""')}"`;
     const rows = sortedOrders.map(order => {
       const clearanceDate = getCustomsClearanceDate(order);
@@ -359,6 +361,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
           formatPickupDateOnly(order.pickup_date || order.pickup_doc_date) ||
           (hasOrderPickupInfo(order) ? 'Picked Up' : '-')
         ),
+        escapeCsv(order.current_status === 'SOLD' ? (order.sales_month || 'Complete') : '-'),
         escapeCsv(getStatusLabel(order.current_status))
       ];
     });
@@ -454,6 +457,10 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
         valA = formatPickupDateOnly(a.pickup_date || a.pickup_doc_date) || (hasOrderPickupInfo(a) ? '1' : '');
         valB = formatPickupDateOnly(b.pickup_date || b.pickup_doc_date) || (hasOrderPickupInfo(b) ? '1' : '');
         break;
+      case 'summary':
+        valA = a.current_status === 'SOLD' ? (a.sales_month || '1') : '';
+        valB = b.current_status === 'SOLD' ? (b.sales_month || '1') : '';
+        break;
       default:
         return 0;
     }
@@ -519,8 +526,17 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
     setPickupModalOrder(order);
   };
 
+  const openSummaryModal = (order) => {
+    if (!order || order.current_status !== 'SOLD') return;
+    setSummaryModalOrder(order);
+  };
+
   const activePickupOrder = pickupModalOrder
     ? (orders.find(o => o.id === pickupModalOrder.id) || pickupModalOrder)
+    : null;
+
+  const activeSummaryOrder = summaryModalOrder
+    ? (orders.find(o => o.id === summaryModalOrder.id) || summaryModalOrder)
     : null;
 
   return (
@@ -543,6 +559,15 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
         order={activePickupOrder}
         warehouseDisplay={activePickupOrder ? getWarehouseDisplay(activePickupOrder) : '-'}
         isAdmin={false}
+        fallbackDealerName={dealerCompanyName}
+      />
+      <OrderSummaryModal
+        isOpen={Boolean(activeSummaryOrder)}
+        onClose={() => setSummaryModalOrder(null)}
+        order={activeSummaryOrder}
+        portDisplay={activeSummaryOrder ? getOrderPort(activeSummaryOrder) : '-'}
+        warehouseDisplay={activeSummaryOrder ? getWarehouseDisplay(activeSummaryOrder) : '-'}
+        customsDate={activeSummaryOrder ? getCustomsClearanceDate(activeSummaryOrder) : null}
         fallbackDealerName={dealerCompanyName}
       />
 
@@ -612,6 +637,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
               <option value="customs_desc">{t('dealer_sales_archive.header_customs', 'Customs')} ▼</option>
               <option value="pickup_asc">Pickup ▲</option>
               <option value="pickup_desc">Pickup ▼</option>
+              <option value="summary_asc">Summary ▲</option>
+              <option value="summary_desc">Summary ▼</option>
               <option value="status_asc">Status ▲</option>
               <option value="status_desc">Status ▼</option>
             </select>
@@ -635,6 +662,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                   const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
                   const customsClearanceDate = getCustomsClearanceDate(order);
                   const isCustomsCleared = Boolean(customsClearanceDate);
+                  const isSummaryReady = order.current_status === 'SOLD';
                   return (
                     <div key={order.id} style={{ 
                       background: 'var(--bg-card, #ffffff)', 
@@ -678,7 +706,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                         </div>
                       </div>
                       
-                      <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '16px', display: 'flex', gap: '8px' }}>
+                      <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                         <button
                           onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
                           disabled={!hasCargo}
@@ -753,6 +781,33 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                         >
                           <Truck size={15} /> {t('dispatch.btn_pickup', '픽업')}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => isSummaryReady && openSummaryModal(order)}
+                          disabled={!isSummaryReady}
+                          className={isSummaryReady ? 'btn-wia-gold-hover' : undefined}
+                          title={
+                            isSummaryReady
+                              ? t('dealer_sales_archive.summary_btn_tooltip', '최종 구매 종합 정보 및 인보이스 확인')
+                              : t('dealer_sales_archive.summary_pending', 'Complete 상태 전환 후 확인 가능합니다.')
+                          }
+                          aria-label="Summary"
+                          style={{
+                            flex: 1,
+                            background: isSummaryReady ? 'rgb(10, 28, 143)' : 'transparent',
+                            border: `1px solid ${isSummaryReady ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
+                            color: isSummaryReady ? '#ffffff' : 'var(--text-muted)',
+                            fontFamily: 'SUITE, sans-serif',
+                            fontWeight: isSummaryReady ? 600 : 400,
+                            opacity: isSummaryReady ? 1 : 0.45,
+                            padding: '10px', borderRadius: '8px', fontSize: '14px',
+                            cursor: isSummaryReady ? 'pointer' : 'not-allowed',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          <SummaryIcon size={15} /> Summary
+                        </button>
                       </div>
                     </div>
                   )
@@ -774,16 +829,17 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                   >
                     *
                   </th>
-                  {renderSortHeader('order_date', 'Date', '8%', 'center')}
-                  {renderSortHeader('order_no', 'Order No', '9%', 'center')}
-                  {renderSortHeader('model', 'Model', '11%', 'center')}
-                  {renderSortHeader('nc', 'NC', '6%', 'center')}
-                  {renderSortHeader('sn', 'S/N', '9%', 'center')}
-                  {renderSortHeader('po', 'P/O', '9%', 'center')}
-                  {renderSortHeader('port', 'Port', '9%', 'center')}
-                  {renderSortHeader('cargo', 'Cargo', '9%', 'center')}
-                  {renderSortHeader('customs', t('dealer_sales_archive.header_customs', 'Customs'), '8%', 'center')}
-                  {renderSortHeader('pickup', 'Pickup', '9%', 'center')}
+                  {renderSortHeader('order_date', 'Date', '7.5%', 'center')}
+                  {renderSortHeader('order_no', 'Order No', '8.5%', 'center')}
+                  {renderSortHeader('model', 'Model', '10.5%', 'center')}
+                  {renderSortHeader('nc', 'NC', '5.5%', 'center')}
+                  {renderSortHeader('sn', 'S/N', '8.5%', 'center')}
+                  {renderSortHeader('po', 'P/O', '8.5%', 'center')}
+                  {renderSortHeader('port', 'Port', '8%', 'center')}
+                  {renderSortHeader('cargo', 'Cargo', '7.5%', 'center')}
+                  {renderSortHeader('customs', t('dealer_sales_archive.header_customs', 'Customs'), '7.5%', 'center')}
+                  {renderSortHeader('pickup', 'Pickup', '7.5%', 'center')}
+                  {renderSortHeader('summary', 'Summary', '7.5%', 'center')}
                   {renderSortHeader('status', 'Status', '10%', 'center')}
                 </tr>
               </thead>
@@ -795,6 +851,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                     const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
                     const customsClearanceDate = getCustomsClearanceDate(order);
                     const isCustomsCleared = Boolean(customsClearanceDate);
+                    const isSummaryReady = order.current_status === 'SOLD';
 
                     return (
                       <tr key={order.id}>
@@ -903,6 +960,34 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                           </button>
                         </td>
                         <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                          <button
+                            type="button"
+                            onClick={() => isSummaryReady && openSummaryModal(order)}
+                            disabled={!isSummaryReady}
+                            className={isSummaryReady ? 'btn-wia-gold-hover' : undefined}
+                            title={
+                              isSummaryReady
+                                ? t('dealer_sales_archive.summary_btn_tooltip', '최종 구매 종합 정보 및 인보이스 확인')
+                                : t('dealer_sales_archive.summary_pending', 'Complete 상태 전환 후 확인 가능합니다.')
+                            }
+                            aria-label="Summary"
+                            style={{
+                              background: isSummaryReady ? 'rgb(10, 28, 143)' : 'transparent',
+                              border: `1px solid ${isSummaryReady ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
+                              color: isSummaryReady ? '#ffffff' : 'var(--text-muted)',
+                              fontFamily: 'SUITE, sans-serif',
+                              fontWeight: isSummaryReady ? 600 : 400,
+                              opacity: isSummaryReady ? 1 : 0.45,
+                              padding: '5px 10px', borderRadius: '6px', fontSize: '11px',
+                              cursor: isSummaryReady ? 'pointer' : 'not-allowed',
+                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                              transition: 'all 0.2s'
+                            }}
+                          >
+                            <SummaryIcon size={15} />
+                          </button>
+                        </td>
+                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
                           <span style={{
                             display: 'inline-block', width: '95px', textAlign: 'center', padding: '4px 8px', borderRadius: '4px',
                             fontWeight: 600, whiteSpace: 'nowrap', fontSize: '11px',
@@ -916,7 +1001,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                   })
                 ) : (
                   <tr>
-                    <td colSpan="12" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                    <td colSpan="13" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
                       내역이 존재하지 않습니다.
                     </td>
                   </tr>

@@ -272,8 +272,8 @@ def _attach_pickup_document_flags(
     db: Session
 ) -> List[schemas.OrderOut]:
     """
-    주문 목록의 order_id와 order_documents(PICKUP_SLIP) 테이블을 1회 일괄 대조하여
-    [WIA 창고] 픽업 버튼 활성화 및 요약 표시용 메타데이터를 부착합니다. (N+1 쿼리 방지)
+    주문 목록의 order_id와 order_documents(PICKUP_SLIP / INVOICE) 테이블을 1회 일괄 대조하여
+    [WIA 창고]·[판매목록]·[내 구매 내역]의 출고증/인보이스 요약 메타데이터를 부착합니다. (N+1 쿼리 방지)
     """
     if not order_dtos:
         return order_dtos
@@ -281,52 +281,63 @@ def _attach_pickup_document_flags(
     if not order_ids:
         return order_dtos
 
-    pickup_docs = (
+    order_docs = (
         db.query(models.OrderDocument)
         .filter(
             models.OrderDocument.order_id.in_(order_ids),
-            models.OrderDocument.doc_type == models.DocumentType.PICKUP_SLIP,
+            models.OrderDocument.doc_type.in_([
+                models.DocumentType.PICKUP_SLIP,
+                models.DocumentType.INVOICE,
+            ]),
             models.OrderDocument.match_status != models.DocumentMatchStatus.REJECTED,
         )
         .order_by(models.OrderDocument.created_at.desc(), models.OrderDocument.id.desc())
         .all()
     )
-    if not pickup_docs:
+    if not order_docs:
         return order_dtos
 
-    docs_by_order: dict[int, List[models.OrderDocument]] = {}
-    for doc in pickup_docs:
-        if doc.order_id is not None:
-            docs_by_order.setdefault(doc.order_id, []).append(doc)
+    pickup_docs_by_order: dict[int, List[models.OrderDocument]] = {}
+    invoice_docs_by_order: dict[int, List[models.OrderDocument]] = {}
+    for doc in order_docs:
+        if doc.order_id is None:
+            continue
+        if doc.doc_type == models.DocumentType.PICKUP_SLIP:
+            pickup_docs_by_order.setdefault(doc.order_id, []).append(doc)
+        elif doc.doc_type == models.DocumentType.INVOICE:
+            invoice_docs_by_order.setdefault(doc.order_id, []).append(doc)
 
     enriched: List[schemas.OrderOut] = []
     for dto in order_dtos:
-        matched_docs = docs_by_order.get(dto.id)
-        if not matched_docs:
+        matched_pickup_docs = pickup_docs_by_order.get(dto.id)
+        matched_invoice_docs = invoice_docs_by_order.get(dto.id)
+        if not matched_pickup_docs and not matched_invoice_docs:
             enriched.append(dto)
             continue
-        # 확정/자동 반영 완료 문서를 우선 대표 문서로 선택, 없으면 가장 최신 문서 선택
-        primary_doc = next(
-            (
-                d
-                for d in matched_docs
-                if d.pickup_applied_to_order or d.match_status == models.DocumentMatchStatus.CONFIRMED
-            ),
-            matched_docs[0],
-        )
-        raw_doc_fname = (primary_doc.display_filename or primary_doc.original_filename or "").strip()
-        if raw_doc_fname.lower().startswith("auslieferquittung_"):
-            normalized_doc_fname = f"Deliverynote_{raw_doc_fname[len('Auslieferquittung_'):]}"
-        elif raw_doc_fname.lower() == "auslieferquittung.pdf":
-            normalized_doc_fname = "Deliverynote.pdf"
-        else:
-            normalized_doc_fname = raw_doc_fname or None
-        enriched.append(
-            dto.model_copy(
-                update={
+
+        updates = {}
+        if matched_pickup_docs:
+            # 확정/자동 반영 완료 문서를 우선 대표 문서로 선택, 없으면 가장 최신 문서 선택
+            primary_doc = next(
+                (
+                    d
+                    for d in matched_pickup_docs
+                    if d.pickup_applied_to_order or d.match_status == models.DocumentMatchStatus.CONFIRMED
+                ),
+                matched_pickup_docs[0],
+            )
+            raw_doc_fname = (primary_doc.display_filename or primary_doc.original_filename or "").strip()
+            if raw_doc_fname.lower().startswith("auslieferquittung_"):
+                normalized_doc_fname = f"Deliverynote_{raw_doc_fname[len('Auslieferquittung_'):]}"
+            elif raw_doc_fname.lower() == "auslieferquittung.pdf":
+                normalized_doc_fname = "Deliverynote.pdf"
+            else:
+                normalized_doc_fname = raw_doc_fname or None
+            updates.update(
+                {
                     "has_pickup_slip": True,
                     "pickup_doc_id": primary_doc.id,
-                    "pickup_doc_count": len(matched_docs),
+                    "pickup_doc_count": len(matched_pickup_docs),
                     "pickup_doc_date": (
                         primary_doc.detected_pickup_date.strftime("%Y-%m-%d")
                         if primary_doc.detected_pickup_date
@@ -337,7 +348,20 @@ def _attach_pickup_document_flags(
                     "pickup_doc_status": primary_doc.match_status.value if primary_doc.match_status else None,
                 }
             )
-        )
+
+        if matched_invoice_docs:
+            primary_inv = matched_invoice_docs[0]
+            inv_fname = (primary_inv.display_filename or primary_inv.original_filename or "").strip() or None
+            updates.update(
+                {
+                    "has_invoice_doc": True,
+                    "invoice_doc_id": primary_inv.id,
+                    "invoice_doc_count": len(matched_invoice_docs),
+                    "invoice_doc_filename": inv_fname,
+                }
+            )
+
+        enriched.append(dto.model_copy(update=updates))
     return enriched
 
 
@@ -430,6 +454,14 @@ def on_startup():
         is_pg = "postgres" in str(engine.url)
         timestamp_type = "TIMESTAMP" if is_pg else "DATETIME"
         if_not_exists = "IF NOT EXISTS " if is_pg else ""
+
+        # PostgreSQL Enum 확장 마이그레이션 (DocumentType.INVOICE)
+        if is_pg:
+            try:
+                with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as pg_conn:
+                    pg_conn.execute(text("ALTER TYPE documenttype ADD VALUE IF NOT EXISTS 'INVOICE'"))
+            except Exception as e:
+                logger.warning(f"[Startup] documenttype enum INVOICE migration notice: {e}")
 
         for col_def in [
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}rental_start_date {timestamp_type}",
@@ -1556,6 +1588,12 @@ def get_orders(
     if is_dealer_corp_stock_view:
         order_dtos = [
             _mask_corporate_stock_order_for_dealer(o, current_user.dealer_company_id)
+            for o in orders_result
+        ]
+    elif is_dealer:
+        # 딜러 본인 주문 조회 시 WME 내부 구매가(price)는 노출 차단 (판매가 sales_price만 제공)
+        order_dtos = [
+            schemas.OrderOut.model_validate(o).model_copy(update={"price": None})
             for o in orders_result
         ]
     else:
