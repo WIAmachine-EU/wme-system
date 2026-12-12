@@ -9,6 +9,7 @@ import PickupDetailModal, {
 } from '../../components/PickupDetailModal';
 import CustomsDetailModal, {
   CustomsIcon,
+  getOrderCustomsDate,
   hasOrderCustomsInfo,
 } from '../../components/CustomsDetailModal';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
@@ -677,6 +678,9 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
   );
 }
 
+const WAREHOUSE_ACTION_BTN_BG = '#9eadff';
+const WAREHOUSE_ACTION_BTN_TEXT = 'rgb(10, 28, 143)';
+
 const AGING_COLORS = {
   NORMAL: { color: 'rgb(4, 154, 67)', bg: 'rgba(4, 154, 67, 0.12)' },       // 일반 재고: rgb(4, 154, 67)
   LONG: { color: 'rgb(254, 151, 6)', bg: 'rgba(254, 151, 6, 0.12)' },       // 장기 재고: rgb(254, 151, 6)
@@ -1051,6 +1055,15 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
     });
   };
 
+  const getProgressScore = (order) => {
+    let score = 0;
+    if (order?.serial_number && order?.has_cargo_detail) score += 1;
+    if (hasOrderCustomsInfo(order)) score += 2;
+    if (hasOrderPickupInfo(order)) score += 4;
+    if (order?.current_status === 'SOLD') score += 8;
+    return score;
+  };
+
   const sortedOrders = [...filteredOrders].sort((a, b) => {
     if (!sortConfig.key) return 0;
     let valA = '';
@@ -1091,6 +1104,30 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
         const daysA = getAgingStatus(a.etd).days;
         const daysB = getAgingStatus(b.etd).days;
         return sortConfig.direction === 'asc' ? daysA - daysB : daysB - daysA;
+      }
+      case 'cargo':
+        valA = a.serial_number && a.has_cargo_detail ? '1' : '';
+        valB = b.serial_number && b.has_cargo_detail ? '1' : '';
+        break;
+      case 'customs': {
+        const dA = getOrderCustomsDate(a);
+        const dB = getOrderCustomsDate(b);
+        valA = formatPickupDateOnly(dA) || (hasOrderCustomsInfo(a) ? '1' : '');
+        valB = formatPickupDateOnly(dB) || (hasOrderCustomsInfo(b) ? '1' : '');
+        break;
+      }
+      case 'pickup':
+        valA = formatPickupDateOnly(a.pickup_date || a.pickup_doc_date) || (hasOrderPickupInfo(a) ? '1' : '');
+        valB = formatPickupDateOnly(b.pickup_date || b.pickup_doc_date) || (hasOrderPickupInfo(b) ? '1' : '');
+        break;
+      case 'progress': {
+        const diff = getProgressScore(a) - getProgressScore(b);
+        if (diff !== 0) {
+          return sortConfig.direction === 'asc' ? diff : -diff;
+        }
+        valA = a.reference_no || '';
+        valB = b.reference_no || '';
+        break;
       }
       default:
         return 0;
@@ -1318,7 +1355,9 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                 if (!e.target.value) {
                   setSortConfig({ key: null, direction: 'asc' });
                 } else {
-                  const [key, direction] = e.target.value.split('_');
+                  const lastIdx = e.target.value.lastIndexOf('_');
+                  const key = e.target.value.slice(0, lastIdx);
+                  const direction = e.target.value.slice(lastIdx + 1);
                   setSortConfig({ key, direction });
                 }
               }}
@@ -1345,6 +1384,14 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
               <option value="warehouse_desc">{t('dispatch.sort_location_desc', '위치 ▼ (내림차순)')}</option>
               <option value="aging_asc">{t('dispatch.sort_aging_asc', '에이징 ▲ (일반순)')}</option>
               <option value="aging_desc">{t('dispatch.sort_aging_desc', '에이징 ▼ (장기순)')}</option>
+              <option value="cargo_asc">{t('dispatch.sort_cargo_asc', '화물정보 ▲')}</option>
+              <option value="cargo_desc">{t('dispatch.sort_cargo_desc', '화물정보 ▼')}</option>
+              <option value="customs_asc">{t('dispatch.sort_customs_asc', '통관 ▲')}</option>
+              <option value="customs_desc">{t('dispatch.sort_customs_desc', '통관 ▼')}</option>
+              <option value="pickup_asc">{t('dispatch.sort_pickup_asc', '픽업 ▲')}</option>
+              <option value="pickup_desc">{t('dispatch.sort_pickup_desc', '픽업 ▼')}</option>
+              <option value="progress_asc">{t('dispatch.sort_progress_asc', '진행 ▲')}</option>
+              <option value="progress_desc">{t('dispatch.sort_progress_desc', '진행 ▼')}</option>
             </select>
           </div>
         </div>
@@ -1429,9 +1476,9 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: '6px',
-                          background: hasCargo ? 'rgb(10, 28, 143)' : 'transparent',
-                          border: `1px solid ${hasCargo ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                          color: hasCargo ? '#ffffff' : 'var(--text-muted)',
+                          background: hasCargo ? WAREHOUSE_ACTION_BTN_BG : 'transparent',
+                          border: `1px solid ${hasCargo ? WAREHOUSE_ACTION_BTN_BG : 'var(--border-color)'}`,
+                          color: hasCargo ? WAREHOUSE_ACTION_BTN_TEXT : 'var(--text-muted)',
                           fontWeight: hasCargo ? 600 : 400,
                           opacity: hasCargo ? 1 : 0.45,
                           cursor: hasCargo ? 'pointer' : 'not-allowed',
@@ -1460,9 +1507,9 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: '5px',
-                          background: hasCustoms ? 'rgb(10, 28, 143)' : 'transparent',
-                          border: `1px solid ${hasCustoms ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                          color: hasCustoms ? '#ffffff' : 'var(--text-muted)',
+                          background: hasCustoms ? WAREHOUSE_ACTION_BTN_BG : 'transparent',
+                          border: `1px solid ${hasCustoms ? WAREHOUSE_ACTION_BTN_BG : 'var(--border-color)'}`,
+                          color: hasCustoms ? WAREHOUSE_ACTION_BTN_TEXT : 'var(--text-muted)',
                           fontWeight: hasCustoms ? 600 : 400,
                           opacity: hasCustoms ? 1 : 0.45,
                           cursor: hasCustoms ? 'pointer' : 'not-allowed',
@@ -1490,9 +1537,9 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: '5px',
-                          background: hasPickup ? 'rgb(10, 28, 143)' : 'transparent',
-                          border: `1px solid ${hasPickup ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                          color: hasPickup ? '#ffffff' : 'var(--text-muted)',
+                          background: hasPickup ? WAREHOUSE_ACTION_BTN_BG : 'transparent',
+                          border: `1px solid ${hasPickup ? WAREHOUSE_ACTION_BTN_BG : 'var(--border-color)'}`,
+                          color: hasPickup ? WAREHOUSE_ACTION_BTN_TEXT : 'var(--text-muted)',
                           fontWeight: hasPickup ? 600 : 400,
                           opacity: hasPickup ? 1 : 0.45,
                           cursor: hasPickup ? 'pointer' : 'not-allowed',
@@ -1506,7 +1553,19 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                         <button
                           onClick={() => handleDispatchOrder(order)}
                           className="btn btn-primary btn-wia-gold-hover"
-                          style={{ flex: 1, padding: '8px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                          style={{
+                            flex: 1,
+                            padding: '8px',
+                            fontSize: '0.85rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                            background: WAREHOUSE_ACTION_BTN_BG,
+                            border: `1px solid ${WAREHOUSE_ACTION_BTN_BG}`,
+                            color: WAREHOUSE_ACTION_BTN_TEXT,
+                            fontWeight: 600
+                          }}
                         >
                           <CheckCircle size={14} /> {t('dispatch.btn_dispatch', '출고 처리')}
                         </button>
@@ -1567,12 +1626,12 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                   {renderSortHeader('po', t('dispatch.header_po', 'P/O'), '8.5%')}
                   {renderSortHeader('dealer', t('dispatch.header_dealer', '딜러'), '9.5%')}
                   {renderSortHeader('stock_type', t('dispatch.header_status', '상태'), '7.5%')}
-                  {renderSortHeader('warehouse', t('dispatch.header_location', '위치'), '10%')}
+                  {renderSortHeader('warehouse', t('dispatch.header_location', '위치'), '9%')}
                   {renderSortHeader('aging', t('dispatch.header_aging', '에이징'), '6.5%')}
-                  <th style={{ width: '6.5%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_dimension', '화물정보')}</th>
-                  <th style={{ width: '5%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_customs', '통관')}</th>
-                  <th style={{ width: '5%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_pickup', '픽업')}</th>
-                  <th style={{ width: '14%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_progress', '진행')}</th>
+                  {renderSortHeader('cargo', t('dispatch.header_dimension', '화물정보'), '6.5%')}
+                  {renderSortHeader('customs', t('dispatch.header_customs', '통관'), '6%')}
+                  {renderSortHeader('pickup', t('dispatch.header_pickup', '픽업'), '6%')}
+                  {renderSortHeader('progress', t('dispatch.header_progress', '진행'), '13%')}
                 </tr>
               </thead>
               <tbody>
@@ -1669,9 +1728,9 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               disabled={!hasCargo}
                               className="btn-wia-gold-hover"
                               style={{
-                                background: hasCargo ? 'rgb(10, 28, 143)' : 'transparent',
-                                border: `1px solid ${hasCargo ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                                color: hasCargo ? '#ffffff' : 'var(--text-muted)',
+                                background: hasCargo ? WAREHOUSE_ACTION_BTN_BG : 'transparent',
+                                border: `1px solid ${hasCargo ? WAREHOUSE_ACTION_BTN_BG : 'var(--border-color)'}`,
+                                color: hasCargo ? WAREHOUSE_ACTION_BTN_TEXT : 'var(--text-muted)',
                                 fontFamily: 'SUITE, sans-serif',
                                 fontWeight: hasCargo ? 600 : 400,
                                 opacity: hasCargo ? 1 : 0.45,
@@ -1699,9 +1758,9 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               }
                               aria-label={t('dispatch.header_customs', '통관')}
                               style={{
-                                background: hasCustoms ? 'rgb(10, 28, 143)' : 'transparent',
-                                border: `1px solid ${hasCustoms ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                                color: hasCustoms ? '#ffffff' : 'var(--text-muted)',
+                                background: hasCustoms ? WAREHOUSE_ACTION_BTN_BG : 'transparent',
+                                border: `1px solid ${hasCustoms ? WAREHOUSE_ACTION_BTN_BG : 'var(--border-color)'}`,
+                                color: hasCustoms ? WAREHOUSE_ACTION_BTN_TEXT : 'var(--text-muted)',
                                 fontFamily: 'SUITE, sans-serif',
                                 fontWeight: hasCustoms ? 600 : 400,
                                 opacity: hasCustoms ? 1 : 0.45,
@@ -1728,9 +1787,9 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               }
                               aria-label={t('dispatch.header_pickup', '픽업')}
                               style={{
-                                background: hasPickup ? 'rgb(10, 28, 143)' : 'transparent',
-                                border: `1px solid ${hasPickup ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                                color: hasPickup ? '#ffffff' : 'var(--text-muted)',
+                                background: hasPickup ? WAREHOUSE_ACTION_BTN_BG : 'transparent',
+                                border: `1px solid ${hasPickup ? WAREHOUSE_ACTION_BTN_BG : 'var(--border-color)'}`,
+                                color: hasPickup ? WAREHOUSE_ACTION_BTN_TEXT : 'var(--text-muted)',
                                 fontFamily: 'SUITE, sans-serif',
                                 fontWeight: hasPickup ? 600 : 400,
                                 opacity: hasPickup ? 1 : 0.45,
@@ -1750,7 +1809,17 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                                 <button
                                   onClick={() => handleDispatchOrder(order)}
                                   className="btn btn-primary btn-wia-gold-hover"
-                                  style={{ padding: '4px 12px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                  style={{
+                                    padding: '4px 12px',
+                                    fontSize: '11px',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    background: WAREHOUSE_ACTION_BTN_BG,
+                                    border: `1px solid ${WAREHOUSE_ACTION_BTN_BG}`,
+                                    color: WAREHOUSE_ACTION_BTN_TEXT,
+                                    fontWeight: 600
+                                  }}
                                 >
                                   <CheckCircle size={13} /> {t('dispatch.btn_dispatch', '출고 처리')}
                                 </button>
