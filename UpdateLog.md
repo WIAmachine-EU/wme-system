@@ -29,6 +29,10 @@
   * 데스크톱 테이블 `PICKUP` 열의 기존 텍스트 표기를 `[WIA 창고]`와 동일한 트럭 아이콘(`<Truck size={15} />`) 버튼으로 개편해 픽업/출고증 데이터가 있으면 WIA Blue(`rgb(10, 28, 143)`) 활성 버튼, 없으면 비활성(`disabled`, 툴팁: `픽업 대기 중`)으로 표시.
   * 클릭 시 공용 `PickupDetailModal`을 열어 **픽업 날짜(시간 제외 `YYYY-MM-DD`)**, **창고 위치**, **모델**, **S/N**, **딜러 이름** 및 **연결된 창고 출고증 PDF 다운로드**(`Deliverynote_...pdf`)를 동일하게 제공하며(관리자 확정 버튼 비노출), 모바일 카드 하단 액션 버튼·`PICKUP` 정렬·CSV `Export`도 픽업 일자 기준으로 동기화.
 
+### 5. `[내 구매 내역]` `CARGO` 버튼 텍스트 전용 간결화 및 `CARGO`·`통관(CUSTOMS)` 정렬 추가 (`frontend/src/pages/dealer/DealerSalesArchive.jsx`)
+* 데스크톱 테이블 및 모바일 카드 뷰의 `CARGO` 버튼에서 상자 모양 SVG 아이콘(`CubeIcon`)을 제거하고 **`cm / kg`** 텍스트만 한 줄로 깔끔하게 표기(활성 시 `.btn-wia-gold-hover` 적용).
+* `CARGO`(화물정보 보유 여부 기준) 및 `통관`(`CUSTOMS`, 통관 완료 일자 기준) 헤더를 `renderSortHeader()` 클릭 정렬 대상으로 전환하고, 상단 정렬 드롭다운(`<select>`)에도 `CARGO ▲/▼` 및 `통관(CUSTOMS) ▲/▼` 정렬 옵션을 추가.
+
 ## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함·`Deliverynote`·`[WIA 창고]` 버튼·`[판매목록]` 수정 팝업 개편 및 Cloudflare 운영 정비
 
 ### 1. 백엔드 Gemini 기본 모델 `gemini-3.5-flash-lite` 통일 및 404 자동 폴백 (`backend/warehouse_inbound_router.py`, `backend/erp_upload_router.py`, `cloudflare-pickup-worker/README.md`)

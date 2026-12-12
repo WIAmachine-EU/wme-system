@@ -8,25 +8,6 @@ import PickupDetailModal, {
   hasOrderPickupInfo,
 } from '../../components/PickupDetailModal';
 
-const CubeIcon = ({ size = 14 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="butt"
-    strokeLinejoin="miter"
-    style={{ flexShrink: 0 }}
-    aria-hidden="true"
-  >
-    <path d="M12 2.5L20.23 7.25V16.75L12 21.5L3.77 16.75V7.25Z" />
-    <path d="M3.77 7.25L12 12L20.23 7.25" />
-    <path d="M12 12V21.5" />
-  </svg>
-);
-
 const CustomsIcon = ({ size = 15 }) => (
   <svg
     width={size}
@@ -456,6 +437,17 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
         valA = getOrderPort(a);
         valB = getOrderPort(b);
         break;
+      case 'cargo':
+        valA = a.serial_number && a.has_cargo_detail ? '1' : '';
+        valB = b.serial_number && b.has_cargo_detail ? '1' : '';
+        break;
+      case 'customs': {
+        const dA = getCustomsClearanceDate(a);
+        const dB = getCustomsClearanceDate(b);
+        valA = formatPickupDateOnly(dA) || (dA ? String(dA) : '');
+        valB = formatPickupDateOnly(dB) || (dB ? String(dB) : '');
+        break;
+      }
       case 'pickup':
         valA = formatPickupDateOnly(a.pickup_date || a.pickup_doc_date) || (hasOrderPickupInfo(a) ? '1' : '');
         valB = formatPickupDateOnly(b.pickup_date || b.pickup_doc_date) || (hasOrderPickupInfo(b) ? '1' : '');
@@ -613,6 +605,10 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
               <option value="status_desc">STATUS ▼</option>
               <option value="port_asc">PORT ▲</option>
               <option value="port_desc">PORT ▼</option>
+              <option value="cargo_asc">CARGO ▲</option>
+              <option value="cargo_desc">CARGO ▼</option>
+              <option value="customs_asc">{t('dealer_sales_archive.header_customs', '통관')} ▲</option>
+              <option value="customs_desc">{t('dealer_sales_archive.header_customs', '통관')} ▼</option>
               <option value="pickup_asc">PICKUP ▲</option>
               <option value="pickup_desc">PICKUP ▼</option>
             </select>
@@ -683,6 +679,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                         <button
                           onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
                           disabled={!hasCargo}
+                          className={hasCargo ? 'btn-wia-gold-hover' : undefined}
                           style={{
                             flex: 1,
                             background: hasCargo ? 'rgb(10, 28, 143)' : 'transparent',
@@ -693,11 +690,12 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                             opacity: hasCargo ? 1 : 0.45,
                             padding: '10px', borderRadius: '8px', fontSize: '14px',
                             cursor: hasCargo ? 'pointer' : 'not-allowed',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            whiteSpace: 'nowrap',
                             transition: 'all 0.2s'
                           }}
                         >
-                          <CubeIcon size={14} /> {t('dispatch.btn_dimension', 'cm / kg')}
+                          {t('dispatch.btn_dimension', 'cm / kg')}
                         </button>
                         <button
                           type="button"
@@ -781,8 +779,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                   {renderSortHeader('po', 'P/O', '9%', 'center')}
                   {renderSortHeader('status', 'STATUS', '10%', 'center')}
                   {renderSortHeader('port', 'PORT', '9%', 'center')}
-                  <th style={{ width: '9%', textAlign: 'center' }}>CARGO</th>
-                  <th style={{ width: '8%', textAlign: 'center' }}>{t('dealer_sales_archive.header_customs', '통관')}</th>
+                  {renderSortHeader('cargo', 'CARGO', '9%', 'center')}
+                  {renderSortHeader('customs', t('dealer_sales_archive.header_customs', '통관'), '8%', 'center')}
                   {renderSortHeader('pickup', 'PICKUP', '9%', 'center')}
                 </tr>
               </thead>
@@ -836,6 +834,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                           <button
                             onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
                             disabled={!hasCargo}
+                            className={hasCargo ? 'btn-wia-gold-hover' : undefined}
                             style={{
                               background: hasCargo ? 'rgb(10, 28, 143)' : 'transparent',
                               border: `1px solid ${hasCargo ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
@@ -843,13 +842,14 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                               fontFamily: 'SUITE, sans-serif',
                               fontWeight: hasCargo ? 600 : 400,
                               opacity: hasCargo ? 1 : 0.45,
-                              padding: '4px 8px', borderRadius: '6px', fontSize: '11px',
+                              padding: '5px 10px', borderRadius: '6px', fontSize: '11px',
                               cursor: hasCargo ? 'pointer' : 'not-allowed',
-                              display: 'inline-flex', alignItems: 'center', gap: '4px',
+                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                              whiteSpace: 'nowrap',
                               transition: 'all 0.2s'
                             }}
                           >
-                            <CubeIcon size={13} /> {t('dispatch.btn_dimension', 'cm / kg')}
+                            {t('dispatch.btn_dimension', 'cm / kg')}
                           </button>
                         </td>
                         <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
