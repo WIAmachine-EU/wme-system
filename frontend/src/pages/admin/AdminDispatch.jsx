@@ -678,8 +678,8 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
   );
 }
 
-const WAREHOUSE_ACTION_BTN_BG = '#b4e0fe';
-const WAREHOUSE_ACTION_BTN_TEXT = '#0a1c8f';
+const WAREHOUSE_ACTION_BTN_BG = 'rgb(205, 170, 125)';
+const WAREHOUSE_ACTION_BTN_TEXT = 'rgb(255, 255, 255)';
 
 const AGING_COLORS = {
   NORMAL: { color: 'rgb(4, 154, 67)', bg: 'rgba(4, 154, 67, 0.12)' },       // 일반 재고: rgb(4, 154, 67)
@@ -1467,7 +1467,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                       <button
                         onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
                         disabled={!hasCargo}
-                        className="btn btn-wia-gold-hover"
+                        className={hasCargo ? 'btn btn-wia-warehouse-hover' : 'btn'}
                         style={{
                           flex: 1,
                           padding: '8px',
@@ -1493,7 +1493,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                         type="button"
                         onClick={() => hasCustoms && openCustomsModal(order)}
                         disabled={!hasCustoms}
-                        className={hasCustoms ? 'btn btn-wia-gold-hover' : 'btn'}
+                        className={hasCustoms ? 'btn btn-wia-warehouse-hover' : 'btn'}
                         title={
                           hasCustoms
                             ? t('dispatch.customs_completed_tooltip', '수입통관 완료 정보 확인')
@@ -1523,7 +1523,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                         type="button"
                         onClick={() => hasPickup && openPickupModal(order)}
                         disabled={!hasPickup}
-                        className={hasPickup ? 'btn btn-wia-gold-hover' : 'btn'}
+                        className={hasPickup ? 'btn btn-wia-warehouse-hover' : 'btn'}
                         title={
                           hasPickup
                             ? t('dispatch.pickup_completed_tooltip', '픽업 정보 및 창고 출고증 확인')
@@ -1552,7 +1552,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                       {isAdmin && (
                         <button
                           onClick={() => handleDispatchOrder(order)}
-                          className="btn btn-primary btn-wia-gold-hover"
+                          className="btn btn-wia-warehouse-hover"
                           style={{
                             flex: 1,
                             padding: '8px',
@@ -1726,7 +1726,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                             <button
                               onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
                               disabled={!hasCargo}
-                              className="btn-wia-gold-hover"
+                              className={hasCargo ? 'btn-wia-warehouse-hover' : undefined}
                               style={{
                                 background: hasCargo ? WAREHOUSE_ACTION_BTN_BG : 'transparent',
                                 border: `1px solid ${hasCargo ? WAREHOUSE_ACTION_BTN_BG : 'var(--border-color)'}`,
@@ -1750,7 +1750,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               type="button"
                               onClick={() => hasCustoms && openCustomsModal(order)}
                               disabled={!hasCustoms}
-                              className={hasCustoms ? 'btn-wia-gold-hover' : undefined}
+                              className={hasCustoms ? 'btn-wia-warehouse-hover' : undefined}
                               title={
                                 hasCustoms
                                   ? t('dispatch.customs_completed_tooltip', '수입통관 완료 정보 확인')
@@ -1779,7 +1779,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               type="button"
                               onClick={() => hasPickup && openPickupModal(order)}
                               disabled={!hasPickup}
-                              className={hasPickup ? 'btn-wia-gold-hover' : undefined}
+                              className={hasPickup ? 'btn-wia-warehouse-hover' : undefined}
                               title={
                                 hasPickup
                                   ? t('dispatch.pickup_completed_tooltip', '픽업 정보 및 창고 출고증 확인')
@@ -1808,7 +1808,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               {isAdmin && (
                                 <button
                                   onClick={() => handleDispatchOrder(order)}
-                                  className="btn btn-primary btn-wia-gold-hover"
+                                  className="btn btn-wia-warehouse-hover"
                                   style={{
                                     padding: '4px 12px',
                                     fontSize: '11px',

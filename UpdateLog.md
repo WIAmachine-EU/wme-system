@@ -1,14 +1,15 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-13] `[WIA 창고]` `화물정보`·`통관`·`픽업`·`진행` 정렬 기능 및 버튼 색상(`#b4e0fe` / `#0a1c8f`) 개편
+## [2026-12-13] `[WIA 창고]` `화물정보`·`통관`·`픽업`·`진행` 정렬 기능 및 버튼 색상(`rgb(205, 170, 125)` / 호버 `rgb(226, 227, 228)`) 개편
 
-### 1. `[WIA 창고]` 4개 항목 정렬 기능 추가 및 버튼 색상 `#b4e0fe` / 텍스트 `#0a1c8f` 통일 (`frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
+### 1. `[WIA 창고]` 4개 항목 정렬 기능 추가 및 버튼·마우스 오버 색상 개편 (`frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/index.css`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
 * **`화물정보`·`통관`·`픽업`·`진행` 컬럼 정렬 기능 확장**:
   * 데스크톱 테이블 헤더의 `화물정보`, `통관`, `픽업`, `진행`을 클릭 정렬 헤더(`renderSortHeader`, `⇅`/`▲`/`▼`)로 전환하고 컬럼 너비를 미세 조정(`위치` 9% · `통관` 6% · `픽업` 6% · `진행` 13%, 총 100%).
   * 상단 정렬 드롭다운(`<select>`)에 4개 항목의 오름차순/내림차순 옵션 및 한/영 번역 키(`dispatch.sort_cargo_*`, `sort_customs_*`, `sort_pickup_*`, `sort_progress_*`)를 추가하고, 복합 키(`stock_type_asc` 등) 파싱을 `lastIndexOf('_')` 기반으로 보완.
   * 정렬 기준: `화물정보`(제원 보유 여부), `통관`(통관 완료 일자 및 완료 여부), `픽업`(픽업 일자 및 출고증 여부), `진행`(입고 대기 → 화물정보 → 통관 → 픽업 → 선매출 `SOLD` 진행 단계 점수).
-* **4개 항목 버튼 색상 `#b4e0fe` 및 텍스트 색상 `#0a1c8f` 통일 적용**:
-  * 데스크톱 테이블 및 모바일 카드 뷰의 `화물정보(cm/kg)`, `통관`, `픽업` 활성 버튼과 `진행(출고 처리)` 버튼의 배경·테두리 색상을 `#b4e0fe`, 텍스트·아이콘 색상을 `#0a1c8f`로 통일 적용(비활성 구분 및 `.btn-wia-gold-hover` 골드 호버 효과 유지).
+* **4개 항목 버튼 색상 및 전용 호버 스타일(`.btn-wia-warehouse-hover`) 적용**:
+  * 데스크톱 테이블 및 모바일 카드 뷰의 `화물정보(cm/kg)`, `통관`, `픽업` 활성 버튼과 `진행(출고 처리)` 버튼의 기본 배경·테두리를 `rgb(205, 170, 125)`, 텍스트·아이콘을 `rgb(255, 255, 255)`로 통일 적용.
+  * `index.css`에 전용 `.btn-wia-warehouse-hover:not(:disabled):hover` 클래스를 신설해 마우스 오버 시 배경·테두리를 `rgb(226, 227, 228)`, 텍스트·아이콘을 `rgb(10, 28, 143)`으로 전환(타 페이지 `.btn-wia-gold-hover` 및 비활성 버튼 영향 없음).
 
 ## [2026-12-12] `[WIA 창고]` 출고증·통관서류 자동 판독(방식 A) 및 통합 검수 함, 딜러 `[내 구매 내역]` `PICKUP`·`Summary`·`Complete`·`Customs` 연동
 
