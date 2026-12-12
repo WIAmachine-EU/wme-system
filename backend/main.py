@@ -288,6 +288,7 @@ def _attach_pickup_document_flags(
             models.OrderDocument.doc_type.in_([
                 models.DocumentType.PICKUP_SLIP,
                 models.DocumentType.INVOICE,
+                models.DocumentType.CUSTOMS,
             ]),
             models.OrderDocument.match_status != models.DocumentMatchStatus.REJECTED,
         )
@@ -299,6 +300,7 @@ def _attach_pickup_document_flags(
 
     pickup_docs_by_order: dict[int, List[models.OrderDocument]] = {}
     invoice_docs_by_order: dict[int, List[models.OrderDocument]] = {}
+    customs_docs_by_order: dict[int, List[models.OrderDocument]] = {}
     for doc in order_docs:
         if doc.order_id is None:
             continue
@@ -306,12 +308,15 @@ def _attach_pickup_document_flags(
             pickup_docs_by_order.setdefault(doc.order_id, []).append(doc)
         elif doc.doc_type == models.DocumentType.INVOICE:
             invoice_docs_by_order.setdefault(doc.order_id, []).append(doc)
+        elif doc.doc_type == models.DocumentType.CUSTOMS:
+            customs_docs_by_order.setdefault(doc.order_id, []).append(doc)
 
     enriched: List[schemas.OrderOut] = []
     for dto in order_dtos:
         matched_pickup_docs = pickup_docs_by_order.get(dto.id)
         matched_invoice_docs = invoice_docs_by_order.get(dto.id)
-        if not matched_pickup_docs and not matched_invoice_docs:
+        matched_customs_docs = customs_docs_by_order.get(dto.id)
+        if not matched_pickup_docs and not matched_invoice_docs and not matched_customs_docs:
             enriched.append(dto)
             continue
 
@@ -358,6 +363,32 @@ def _attach_pickup_document_flags(
                     "invoice_doc_id": primary_inv.id,
                     "invoice_doc_count": len(matched_invoice_docs),
                     "invoice_doc_filename": inv_fname,
+                }
+            )
+
+        if matched_customs_docs:
+            primary_cust = next(
+                (
+                    d
+                    for d in matched_customs_docs
+                    if d.pickup_applied_to_order or d.match_status == models.DocumentMatchStatus.CONFIRMED
+                ),
+                matched_customs_docs[0],
+            )
+            cust_meta = primary_cust.extracted_json if isinstance(primary_cust.extracted_json, dict) else {}
+            updates.update(
+                {
+                    "has_customs_doc": True,
+                    "customs_doc_id": primary_cust.id,
+                    "customs_doc_date": (
+                        primary_cust.detected_pickup_date.strftime("%Y-%m-%d")
+                        if primary_cust.detected_pickup_date
+                        else None
+                    ),
+                    "customs_doc_mrn": primary_cust.document_no or cust_meta.get("mrn"),
+                    "customs_doc_office": cust_meta.get("customs_office"),
+                    "customs_doc_broker": primary_cust.detected_warehouse or cust_meta.get("broker_name"),
+                    "customs_doc_status": primary_cust.match_status.value if primary_cust.match_status else None,
                 }
             )
 
@@ -477,6 +508,7 @@ def on_startup():
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}sales_price VARCHAR",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}order_month VARCHAR",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}sales_month VARCHAR",
+            f"ALTER TABLE orders ADD COLUMN {if_not_exists}customs_clearance_date {timestamp_type}",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}pickup_date {timestamp_type}",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}dealer_order_no VARCHAR",
             f"ALTER TABLE custom_users ADD COLUMN {if_not_exists}last_login_at {timestamp_type}",
@@ -1803,6 +1835,8 @@ def update_order_info(
         order.order_month = _normalize_order_month(payload.order_month)
     if "sales_month" in payload.model_fields_set:
         order.sales_month = clean_invoice_month(payload.sales_month)
+    if "customs_clearance_date" in payload.model_fields_set:
+        order.customs_clearance_date = payload.customs_clearance_date
     if "pickup_date" in payload.model_fields_set:
         order.pickup_date = payload.pickup_date
         if payload.pickup_date is not None:

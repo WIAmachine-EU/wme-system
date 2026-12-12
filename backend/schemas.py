@@ -242,6 +242,7 @@ class OrderBase(BaseModel):
     sales_price: Optional[str] = None # 판매가
     order_month: Optional[str] = None # 주문월 (YYYY.MM)
     sales_month: Optional[str] = None # 인보이스월 (매출월)
+    customs_clearance_date: Optional[datetime] = None # 수입통관 완료 일자
     pickup_date: Optional[datetime] = None # 출고/픽업일자
     remark: Optional[str] = None
     dealer_order_date: Optional[datetime] = None
@@ -276,6 +277,7 @@ class OrderCreate(BaseModel):
     sales_price: Optional[str] = None
     order_month: Optional[str] = None
     sales_month: Optional[str] = None
+    customs_clearance_date: Optional[datetime] = None
     pickup_date: Optional[datetime] = None
     dealer_order_date: Optional[datetime] = None
     dealer_order_no: Optional[str] = None
@@ -302,6 +304,13 @@ class OrderOut(OrderBase):
     invoice_doc_id: Optional[int] = None
     invoice_doc_count: int = 0
     invoice_doc_filename: Optional[str] = None
+    has_customs_doc: bool = False
+    customs_doc_id: Optional[int] = None
+    customs_doc_date: Optional[str] = None
+    customs_doc_mrn: Optional[str] = None
+    customs_doc_office: Optional[str] = None
+    customs_doc_broker: Optional[str] = None
+    customs_doc_status: Optional[str] = None
     product_model: Optional[ProductModelOut] = None
     dealer_company: Optional[DealerCompanyOut] = None
     reserved_dealer: Optional[DealerCompanyOut] = None
@@ -331,6 +340,7 @@ class OrderUpdate(BaseModel):
     sales_price: Optional[str] = None
     order_month: Optional[str] = None
     sales_month: Optional[str] = None
+    customs_clearance_date: Optional[datetime] = None
     pickup_date: Optional[datetime] = None
     remark: Optional[str] = None
     dealer_order_date: Optional[datetime] = None

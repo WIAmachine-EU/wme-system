@@ -8,29 +8,7 @@ import PickupDetailModal, {
   hasOrderPickupInfo,
 } from '../../components/PickupDetailModal';
 import OrderSummaryModal, { SummaryIcon } from '../../components/OrderSummaryModal';
-
-const CustomsIcon = ({ size = 15 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    style={{ flexShrink: 0, display: 'block' }}
-    aria-hidden="true"
-  >
-    <path
-      fillRule="evenodd"
-      clipRule="evenodd"
-      d="M24 10H0V7.5C0 6.18 0.72 5.28 1.9 4.68L10.7 0.4C11.52 0.02 12.48 0.02 13.3 0.4L22.1 4.68C23.28 5.28 24 6.18 24 7.5V10ZM22 8V7.22L12 2.02L2 7.22V8H22Z"
-    />
-    <rect x="3" y="10" width="2" height="8" />
-    <rect x="8" y="10" width="2" height="8" />
-    <rect x="14" y="10" width="2" height="8" />
-    <rect x="19" y="10" width="2" height="8" />
-    <rect x="1" y="18" width="22" height="2" />
-    <rect x="0" y="22" width="24" height="2" />
-  </svg>
-);
+import { CustomsIcon, getOrderCustomsDate } from '../../components/CustomsDetailModal';
 
 function CustomsClearanceModal({ isOpen, onClose, order, clearanceDate }) {
   const { t } = useTranslation();
@@ -255,8 +233,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
   const [pickupModalOrder, setPickupModalOrder] = useState(null);
   const [summaryModalOrder, setSummaryModalOrder] = useState(null);
 
-  const getCustomsClearanceDate = (order) =>
-    order?.customs_clearance_date || order?.customs_completed_at || null;
+  const getCustomsClearanceDate = (order) => getOrderCustomsDate(order);
 
   const getWarehouseDisplay = (order) =>
     formatWarehouseLocation(order?.warehouse, order?.destination_port, order?.shipment?.pod);

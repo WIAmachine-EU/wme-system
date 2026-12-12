@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-12] `[WIA 창고]` 출고증 자동 매칭 즉시 반영(방식 A) 전환, 검수 함 분리 및 딜러 `[내 구매 내역]` `PICKUP` 버튼·팝업 동일 연동
+## [2026-12-12] `[WIA 창고]` 출고증·통관서류 자동 판독(방식 A) 및 통합 검수 함, 딜러 `[내 구매 내역]` `PICKUP`·`Summary`·`Complete`·`Customs` 연동
 
 ### 1. 창고 출고증 3중 검증 즉시 자동 반영 및 검수 함 전용 분리 (`backend/warehouse_inbound_router.py`, `backend/main.py`)
 * **`S/N` + `모델명` + `픽업 날짜` 3중 검증 통과 시 즉시 반영 (`_match_machine_to_order`, `_apply_auto_matched_pickup_to_order`)**:
@@ -62,6 +62,18 @@
 * **R2 기반 인보이스 PDF 업로드·삭제·RBAC 격리 다운로드 (`models.py`, `schemas.py`, `main.py`, `warehouse_inbound_router.py`, `AdminSalesArchive.jsx`)**:
   * `DocumentType.INVOICE` 추가 및 `on_startup()` PostgreSQL `documenttype` Enum 자동 확장(`ALTER TYPE ... ADD VALUE IF NOT EXISTS 'INVOICE'`), `_attach_pickup_document_flags()`를 `INVOICE` 문서까지 확장해 `OrderOut` 요약 플래그 부착.
   * `POST /api/warehouse/orders/{order_id}/documents/invoice`(PDF 시그니처 `%PDF`·25MB 검증, R2 `warehouse/invoice/YYYY/MM/...` 저장, `Invoice_<Model>_<SN>_<YYYY-MM>.pdf` 표준 파일명), `DELETE /api/warehouse/documents/{doc_id}`, 딜러 본인 소유 주문 `PICKUP_SLIP`/`INVOICE` 격리 조회·다운로드를 구현하고 `[판매목록]` 상세 수정 팝업에 인보이스 PDF 관리 UI 및 `Paperclip` 표시를 추가(`ko/en translation.json` 다국어 키 포함).
+
+### 10. `[WIA 창고]` `통관` 컬럼·`customs@wmeins.eu` 독일 ATLAS 통관서류 자동 판독·통합 검수 함 및 딜러 포털 자동 동기화 (`backend/models.py`, `schemas.py`, `main.py`, `warehouse_inbound_router.py`, `cloudflare-pickup-worker/`, `CustomsDetailModal.jsx`, `AdminDispatch.jsx`, `DealerSalesArchive.jsx`)
+* **DB·스키마·주문 API 통관 메타데이터 확장 (`models.py`, `schemas.py`, `main.py`)**:
+  * `Order.customs_clearance_date` 컬럼 및 `on_startup()` 자동 `ALTER TABLE` 마이그레이션을 추가하고, `OrderOut`에 통관 요약 필드(`has_customs_doc`, `customs_doc_id`, `customs_doc_date`, `customs_doc_mrn`, `customs_doc_office`, `customs_doc_broker`, `customs_doc_status`)를 `_attach_pickup_document_flags()` 단일 일괄 쿼리(N+1 방지)로 부착. `PATCH /api/orders/{order_id}`에서도 `customs_clearance_date` 수동 보정을 지원.
+* **`customs@wmeins.eu` 통관서류 멀티모달 OCR·2-PDF 중복 제거·R2 임시 PDF 자동 삭제 (`warehouse_inbound_router.py`, `cloudflare-pickup-worker/`)**:
+  * `cloudflare-pickup-worker`(`worker.js`, `wrangler.toml`)에 수신 주소 분기(`resolveInboundRoute`)를 추가해 `customs@wmeins.eu` 수신 시 `warehouse/customs` 임시 R2 저장 및 `POST /api/warehouse/inbound-customs` 웹훅으로 라우팅하고, Cloudflare `wmeins.eu` Email Routing에 `customs@wmeins.eu → wmeins-pickup-worker` 규칙을 등록(기존 발신자 화이트리스트 `tco-transcargo.de`, `jypark@wiamachine.com`, `sales_eu@wiamachine.com` 유지).
+  * `POST /api/warehouse/inbound-customs`는 `Sendungszusammenfassung`을 `Steuerbescheid`보다 우선 판독하며 Gemini(`gemini-3.5-flash-lite`) 시각 PDF OCR로 `S/N`, `모델명`, `Überlassungsdatum(통관 완료 일자)`, `MRN`, `세관`, `통관 대행사`를 추출. `S/N + 모델명 + 통관 완료 일자` 3중 검증 통과 시 `orders.customs_clearance_date`에 즉시 자동 반영(`AUTO_MATCHED`)하고 동일 메일의 동반 2번째 PDF는 중복 레코드 없이 정리(1번째 PDF 실패·2번째 PDF 성공 시 자동 복구 포함).
+  * 통관서류 다운로드 기능은 완전 배제(`/download` 엔드포인트 `CUSTOMS` `404` 차단, 목록/검수 함 응답 `download_url: null`)하고, 자동 매칭·수동 확정(`POST /documents/{id}/confirm-customs`)·제외(`/reject`) 즉시 R2 임시 PDF를 자동 삭제(`NEEDS_REVIEW` 상태에서만 `[재판독]`을 위해 임시 보관).
+* **관리자 `[WIA 창고]` `통관` 컬럼·통합 서류 검수 함 및 딜러 포털 자동 연동 (`CustomsDetailModal.jsx`, `AdminDispatch.jsx`, `DealerSalesArchive.jsx`, `ko/en translation.json`)**:
+  * `[WIA 창고]` 목록의 **`화물정보`와 `픽업` 사이에 `통관` 아이콘 버튼 컬럼**을 추가(13열 레이아웃·모바일 카드 포함)하고, 클릭 시 공용 `CustomsDetailModal`에서 통관 완료 일자·MRN·모델·S/N·P/O·딜러·세관·통관 대행사를 다운로드 버튼 없이 조회하도록 구현.
+  * 통관 미완료 장비에서 `[출고 처리]` 클릭 시 출고 전 경고 확인창을 표시하는 소프트 가드를 적용하고, 상단 검수 함을 **`출고증 (N)` / `통관서류 (M)` 탭 기반 통합 서류 검수 함**으로 확장(통관서류 카드는 PDF 다운로드·`DISPATCHED` 체크박스 미노출, `[재판독]`·`[제외]`·`[확정 반영]` 제공).
+  * `orders.customs_clearance_date` 및 `customs_doc_*` 반영 시 딜러 포털 `[내 구매 내역]`의 `Customs` 아이콘 버튼 및 `Summary` 팝업에도 자동 동기화되도록 공용 `CustomsIcon`/`getOrderCustomsDate`로 통합.
 
 ## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함·`Deliverynote`·`[WIA 창고]` 버튼·`[판매목록]` 수정 팝업 개편 및 Cloudflare 운영 정비
 

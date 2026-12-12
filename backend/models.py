@@ -227,6 +227,7 @@ class Order(Base):
     sales_price = Column(String, nullable=True) # 판매가 (Sales Price)
     order_month = Column(String, nullable=True) # 주문월 (Order Month, YYYY.MM)
     sales_month = Column(String, nullable=True) # 매출월 / 인보이스월 (Invoice Month)
+    customs_clearance_date = Column(DateTime, nullable=True) # 수입통관 완료 일자 (Überlassungsdatum)
     pickup_date = Column(DateTime, nullable=True) # 창고 출고/픽업 일자 (Pickup Date)
     remark = Column(Text, nullable=True)
     dealer_order_date = Column(DateTime, nullable=True)

@@ -170,10 +170,37 @@ async function extractPdfAttachments(parsed, options = {}) {
   return { pdfAttachments: collected, seenLog, nestedBodies };
 }
 
+/**
+ * 수신 주소(envelopeTo) 기준 처리 채널 판별 (pickup@wmeins.eu vs customs@wmeins.eu)
+ */
+function resolveInboundRoute(envelopeTo, env) {
+  const toLower = (envelopeTo || "").trim().toLowerCase();
+  const isCustoms = toLower.startsWith("customs@") || toLower.includes("<customs@");
+  if (isCustoms) {
+    const customsPrefix = (env.R2_CUSTOMS_PREFIX || "warehouse/customs").replace(/\/$/, "");
+    const customsWebhookUrl =
+      env.RENDER_CUSTOMS_WEBHOOK_URL ||
+      (env.RENDER_WEBHOOK_URL || "").replace(/\/inbound-pickup\/?$/, "/inbound-customs");
+    return {
+      channel: "customs",
+      prefix: customsPrefix,
+      webhookUrl: customsWebhookUrl,
+      defaultFilenamePrefix: "customs_doc",
+    };
+  }
+  return {
+    channel: "pickup",
+    prefix: (env.R2_PREFIX || "warehouse/pickup").replace(/\/$/, ""),
+    webhookUrl: env.RENDER_WEBHOOK_URL,
+    defaultFilenamePrefix: "pickup_slip",
+  };
+}
+
 export default {
   async email(message, env, ctx) {
     const envelopeFrom = message.from || "";
     const envelopeTo = message.to || "";
+    const route = resolveInboundRoute(envelopeTo, env);
 
     // 1. 발신자 보안 검증 (등록된 사내 Outlook 전달자 또는 창고 도메인만 허용)
     if (!isAllowedSender(envelopeFrom, env)) {
@@ -196,7 +223,7 @@ export default {
       const receivedAt = new Date().toISOString();
 
       console.log(
-        `[INBOUND] from=${envelopeFrom} to=${envelopeTo} subject=${JSON.stringify(subject)} topAttachments=${(parsed.attachments || []).length}`
+        `[INBOUND:${route.channel.toUpperCase()}] from=${envelopeFrom} to=${envelopeTo} subject=${JSON.stringify(subject)} topAttachments=${(parsed.attachments || []).length}`
       );
 
       // 3. 인라인 서명 로고(GIF/PNG) 제외, 순수 PDF 첨부파일 추출 (inline PDF 및 중첩 .eml 포함)
@@ -204,7 +231,7 @@ export default {
 
       if (pdfAttachments.length === 0) {
         console.log(
-          `[SKIP] No PDF attachment found in email: ${JSON.stringify(subject)} | seenAttachments=${JSON.stringify(seenLog)}`
+          `[SKIP:${route.channel.toUpperCase()}] No PDF attachment found in email: ${JSON.stringify(subject)} | seenAttachments=${JSON.stringify(seenLog)}`
         );
         return;
       }
@@ -214,7 +241,7 @@ export default {
       const yyyy = String(now.getUTCFullYear());
       const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
       const msgHash = (await sha256Hex(new TextEncoder().encode(messageId))).slice(0, 12);
-      const prefix = (env.R2_PREFIX || "warehouse/pickup").replace(/\/$/, "");
+      const prefix = route.prefix;
 
       const uploadedFiles = [];
       for (const att of pdfAttachments) {
@@ -267,7 +294,7 @@ export default {
         attachments: uploadedFiles,
       };
 
-      const resp = await fetch(env.RENDER_WEBHOOK_URL, {
+      const resp = await fetch(route.webhookUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -278,11 +305,11 @@ export default {
 
       if (!resp.ok) {
         const errText = await resp.text();
-        throw new Error(`Render webhook returned HTTP ${resp.status}: ${errText}`);
+        throw new Error(`Render webhook (${route.channel}) returned HTTP ${resp.status}: ${errText}`);
       }
 
       const result = await resp.json();
-      console.log(`[OK] Processed ${uploadedFiles.length} PDFs:`, JSON.stringify(result));
+      console.log(`[OK:${route.channel.toUpperCase()}] Processed ${uploadedFiles.length} PDFs:`, JSON.stringify(result));
     } catch (err) {
       console.error(`[ERROR] Email Worker failed:`, err);
       // 장애 시 원본 메일 유실 방지를 위해 지정 백업 주소로 포워딩

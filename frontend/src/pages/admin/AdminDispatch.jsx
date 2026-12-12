@@ -7,6 +7,10 @@ import PickupDetailModal, {
   formatPickupDateOnly,
   hasOrderPickupInfo,
 } from '../../components/PickupDetailModal';
+import CustomsDetailModal, {
+  CustomsIcon,
+  hasOrderCustomsInfo,
+} from '../../components/CustomsDetailModal';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 import {
   WAREHOUSE_OPTIONS,
@@ -130,6 +134,7 @@ function CargoDetailModal({ isOpen, onClose, serialNumber, modelName }) {
 
 function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, onRefresh }) {
   const { t } = useTranslation();
+  const [activeDocTab, setActiveDocTab] = useState('PICKUP_SLIP');
   const [selectedOrderMap, setSelectedOrderMap] = useState({});
   const [pickupDateMap, setPickupDateMap] = useState({});
   const [alsoDispatchMap, setAlsoDispatchMap] = useState({});
@@ -138,13 +143,17 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  const pickupItems = (queueItems || []).filter(item => item.doc_type !== 'CUSTOMS');
+  const customsItems = (queueItems || []).filter(item => item.doc_type === 'CUSTOMS');
+  const visibleItems = activeDocTab === 'CUSTOMS' ? customsItems : pickupItems;
+
   useEffect(() => {
     if (!isOpen) return;
     const initOrder = {};
     const initDate = {};
     (queueItems || []).forEach(item => {
       initOrder[item.id] = item.order_id || item.suggested_order_id || '';
-      initDate[item.id] = formatPickupDateOnly(item.detected_pickup_date) || '';
+      initDate[item.id] = formatPickupDateOnly(item.detected_clearance_date || item.detected_pickup_date) || '';
     });
     setSelectedOrderMap(initOrder);
     setPickupDateMap(initDate);
@@ -153,7 +162,13 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
   }, [isOpen, queueItems]);
 
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      if (customsItems.length > 0 && pickupItems.length === 0) {
+        setActiveDocTab('CUSTOMS');
+      } else if (pickupItems.length > 0 && customsItems.length === 0) {
+        setActiveDocTab('PICKUP_SLIP');
+      }
+    } else {
       setSuccessMsg('');
     }
   }, [isOpen]);
@@ -166,17 +181,27 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
       setErrorMsg('먼저 연결할 장비(P/O / S/N)를 선택해 주세요.');
       return;
     }
+    const isCustomsItem = item.doc_type === 'CUSTOMS';
     setBusyDocId(item.id);
     setErrorMsg('');
     try {
-      const res = await fetch(`/api/warehouse/documents/${item.id}/confirm-pickup`, {
+      const endpoint = isCustomsItem
+        ? `/api/warehouse/documents/${item.id}/confirm-customs`
+        : `/api/warehouse/documents/${item.id}/confirm-pickup`;
+      const bodyPayload = isCustomsItem
+        ? {
+            order_id: targetOrderId,
+            clearance_date: pickupDateMap[item.id] || null,
+          }
+        : {
+            order_id: targetOrderId,
+            pickup_date: pickupDateMap[item.id] || null,
+            update_order_status: Boolean(alsoDispatchMap[item.id]),
+          };
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          order_id: targetOrderId,
-          pickup_date: pickupDateMap[item.id] || null,
-          update_order_status: Boolean(alsoDispatchMap[item.id]),
-        }),
+        body: JSON.stringify(bodyPayload),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -191,7 +216,10 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
   };
 
   const handleReject = async (item) => {
-    if (!window.confirm('이 출고증을 검수 함에서 제외하시겠습니까?')) return;
+    const confirmMsg = item.doc_type === 'CUSTOMS'
+      ? '이 통관서류를 검수 함에서 제외하시겠습니까?'
+      : '이 출고증을 검수 함에서 제외하시겠습니까?';
+    if (!window.confirm(confirmMsg)) return;
     setBusyDocId(item.id);
     setErrorMsg('');
     try {
@@ -263,14 +291,22 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
       } else if (data.auto_applied) {
         const refLabel = data.reference_no || `#${data.order_id || ''}`;
         const snLabel = data.detected_sn || '-';
-        const dateLabel = data.detected_pickup_date || '-';
+        const isCustomsDoc = data.doc_type === 'CUSTOMS' || item.doc_type === 'CUSTOMS';
+        const dateLabel = (isCustomsDoc ? data.detected_clearance_date : data.detected_pickup_date) || '-';
         setSuccessMsg(
-          t('dispatch.review_queue_auto_applied_notice', {
-            po: refLabel,
-            sn: snLabel,
-            date: dateLabel,
-            defaultValue: `자동 매칭 완료: ${refLabel} (${snLabel})의 픽업일(${dateLabel})이 시스템에 즉시 반영되었습니다.`
-          })
+          isCustomsDoc
+            ? t('dispatch.review_queue_customs_auto_applied_notice', {
+                po: refLabel,
+                sn: snLabel,
+                date: dateLabel,
+                defaultValue: `자동 매칭 완료: ${refLabel} (${snLabel})의 통관 완료일(${dateLabel})이 시스템에 즉시 반영되었습니다.`
+              })
+            : t('dispatch.review_queue_auto_applied_notice', {
+                po: refLabel,
+                sn: snLabel,
+                date: dateLabel,
+                defaultValue: `자동 매칭 완료: ${refLabel} (${snLabel})의 픽업일(${dateLabel})이 시스템에 즉시 반영되었습니다.`
+              })
         );
       }
       if (onRefresh) await onRefresh();
@@ -311,10 +347,72 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
           <X size={20} />
         </button>
 
-        <h2 style={{ margin: '0 0 16px 0', fontSize: '1.15rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <h2 style={{ margin: '0 0 14px 0', fontSize: '1.15rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Inbox size={20} color="rgb(10, 28, 143)" />
-          <span>{t('dispatch.review_queue_title', '창고 출고증 자동 수집 검수 함')}</span>
+          <span>{t('dispatch.review_queue_unified_title', '창고 서류 자동 수집 검수 함')}</span>
         </h2>
+
+        {/* 출고증 / 통관서류 탭 전환 */}
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>
+          <button
+            type="button"
+            onClick={() => setActiveDocTab('PICKUP_SLIP')}
+            style={{
+              padding: '7px 14px',
+              borderRadius: '8px',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: activeDocTab === 'PICKUP_SLIP' ? 'rgb(10, 28, 143)' : 'var(--bg-secondary)',
+              color: activeDocTab === 'PICKUP_SLIP' ? '#ffffff' : 'var(--text-secondary)',
+              border: `1px solid ${activeDocTab === 'PICKUP_SLIP' ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <Truck size={14} />
+            <span>{t('dispatch.review_queue_tab_pickup', '출고증')}</span>
+            <span style={{
+              minWidth: '18px', height: '18px', padding: '0 5px', borderRadius: '999px',
+              fontSize: '0.72rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              background: activeDocTab === 'PICKUP_SLIP' ? 'rgba(255,255,255,0.22)' : 'rgba(10, 28, 143, 0.12)',
+              color: activeDocTab === 'PICKUP_SLIP' ? '#ffffff' : 'rgb(10, 28, 143)'
+            }}>
+              {pickupItems.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveDocTab('CUSTOMS')}
+            style={{
+              padding: '7px 14px',
+              borderRadius: '8px',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: activeDocTab === 'CUSTOMS' ? 'rgb(10, 28, 143)' : 'var(--bg-secondary)',
+              color: activeDocTab === 'CUSTOMS' ? '#ffffff' : 'var(--text-secondary)',
+              border: `1px solid ${activeDocTab === 'CUSTOMS' ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <CustomsIcon size={14} />
+            <span>{t('dispatch.review_queue_tab_customs', '통관서류')}</span>
+            <span style={{
+              minWidth: '18px', height: '18px', padding: '0 5px', borderRadius: '999px',
+              fontSize: '0.72rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              background: activeDocTab === 'CUSTOMS' ? 'rgba(255,255,255,0.22)' : 'rgba(10, 28, 143, 0.12)',
+              color: activeDocTab === 'CUSTOMS' ? '#ffffff' : 'rgb(10, 28, 143)'
+            }}>
+              {customsItems.length}
+            </span>
+          </button>
+        </div>
 
         {successMsg && (
           <div style={{
@@ -338,14 +436,17 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
           </div>
         )}
 
-        {(!queueItems || queueItems.length === 0) ? (
+        {visibleItems.length === 0 ? (
           <div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            {t('dispatch.review_queue_empty', '검수 대기 중인 창고 출고증이 없습니다.')}
+            {activeDocTab === 'CUSTOMS'
+              ? t('dispatch.review_queue_customs_empty', '검수 대기 중인 통관서류가 없습니다.')
+              : t('dispatch.review_queue_empty', '검수 대기 중인 창고 출고증이 없습니다.')}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {queueItems.map(item => {
+            {visibleItems.map(item => {
               const isNeedsReview = item.match_status === 'NEEDS_REVIEW';
+              const isCustomsItem = item.doc_type === 'CUSTOMS';
               return (
                 <div
                   key={item.id}
@@ -367,9 +468,19 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '3px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                         <span>{t('dispatch.pickup_model_label', '모델')}: <strong>{item.detected_model || '-'}</strong></span>
                         <span>{t('dispatch.pickup_sn_label', 'S/N')}: <strong style={{ color: 'var(--accent-cyan)' }}>{item.detected_serial_number || '-'}</strong></span>
-                        <span>{t('dispatch.pickup_date_label', '픽업 날짜')}: <strong>{formatPickupDateOnly(item.detected_pickup_date) || '-'}</strong></span>
-                        {item.detected_warehouse && <span>창고: <strong>{item.detected_warehouse}</strong></span>}
-                        {item.recipient && <span>{t('dispatch.pickup_dealer_label', '딜러')}: <strong>{item.recipient}</strong></span>}
+                        {isCustomsItem ? (
+                          <>
+                            <span>{t('dealer_sales_archive.customs_clearance_date', '통관 완료 일자')}: <strong>{formatPickupDateOnly(item.detected_clearance_date || item.detected_pickup_date) || '-'}</strong></span>
+                            {item.mrn && <span>MRN: <strong>{item.mrn}</strong></span>}
+                            {item.customs_office && <span>{t('dispatch.customs_office_label', '세관')}: <strong>{item.customs_office}</strong></span>}
+                          </>
+                        ) : (
+                          <>
+                            <span>{t('dispatch.pickup_date_label', '픽업 날짜')}: <strong>{formatPickupDateOnly(item.detected_pickup_date) || '-'}</strong></span>
+                            {item.detected_warehouse && <span>창고: <strong>{item.detected_warehouse}</strong></span>}
+                            {item.recipient && <span>{t('dispatch.pickup_dealer_label', '딜러')}: <strong>{item.recipient}</strong></span>}
+                          </>
+                        )}
                       </div>
                       {item.ocr_error && (
                         <div style={{
@@ -400,11 +511,19 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                           </span>
                         </div>
                       )}
+                      {item.match_reason === 'missing_clearance_date' && (
+                        <div style={{ marginTop: '6px', fontSize: '0.76rem', color: '#d97706', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                          <span>
+                            장비({item.suggested_reference_no} / {item.suggested_model})는 일치하나 통관서류에서 통관 완료 일자를 인식하지 못해 수동 입력이 필요합니다.
+                          </span>
+                        </div>
+                      )}
                       {item.match_reason === 'model_unverified' && (
                         <div style={{ marginTop: '6px', fontSize: '0.76rem', color: '#d97706', display: 'flex', alignItems: 'center', gap: '5px' }}>
                           <AlertTriangle size={14} style={{ flexShrink: 0 }} />
                           <span>
-                            S/N은 주문({item.suggested_reference_no} / {item.suggested_model})과 일치하나 출고증 모델명 교차 확인이 필요합니다.
+                            S/N은 주문({item.suggested_reference_no} / {item.suggested_model})과 일치하나 서류 모델명 교차 확인이 필요합니다.
                           </span>
                         </div>
                       )}
@@ -461,7 +580,9 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                       </div>
                       <div>
                         <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                          {t('dispatch.pickup_date_label', '픽업 날짜')}
+                          {isCustomsItem
+                            ? t('dealer_sales_archive.customs_clearance_date', '통관 완료 일자')
+                            : t('dispatch.pickup_date_label', '픽업 날짜')}
                         </label>
                         <input
                           type="date"
@@ -478,7 +599,7 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                   )}
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', paddingTop: '4px' }}>
-                    {isAdmin ? (
+                    {isAdmin && !isCustomsItem ? (
                       <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
                         <input
                           type="checkbox"
@@ -490,15 +611,17 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                     ) : <span />}
 
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleDownload(item)}
-                        disabled={busyDocId === item.id}
-                        className="btn btn-outline"
-                        style={{ padding: '5px 10px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-                      >
-                        <Download size={13} /> PDF
-                      </button>
+                      {!isCustomsItem && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownload(item)}
+                          disabled={busyDocId === item.id}
+                          className="btn btn-outline"
+                          style={{ padding: '5px 10px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                        >
+                          <Download size={13} /> PDF
+                        </button>
+                      )}
                       {isAdmin && (
                         <>
                           <button
@@ -706,6 +829,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
   const [selectedModel, setSelectedModel] = useState(null);
 
   const [pickupModalOrder, setPickupModalOrder] = useState(null);
+  const [customsModalOrder, setCustomsModalOrder] = useState(null);
   const [reviewQueue, setReviewQueue] = useState([]);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
 
@@ -721,9 +845,14 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
     setPickupModalOrder(order);
   };
 
+  const openCustomsModal = (order) => {
+    if (!order) return;
+    setCustomsModalOrder(order);
+  };
+
   const fetchReviewQueue = async () => {
     try {
-      const res = await fetch('/api/warehouse/documents/review-queue');
+      const res = await fetch('/api/warehouse/documents/review-queue?doc_type=ALL');
       if (res.ok) {
         const data = await res.json();
         setReviewQueue(Array.isArray(data) ? data : []);
@@ -850,9 +979,20 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
     }
   };
 
-  const handleDispatchOrder = async (orderId) => {
+  const handleDispatchOrder = async (orderOrId) => {
     if (!isAdmin) return;
-    if (!window.confirm("이 장비를 출고 처리하시겠습니까? (출고 처리 시 창고 리스트에서 제외됩니다)")) return;
+    const orderObj = typeof orderOrId === 'object' && orderOrId !== null
+      ? orderOrId
+      : orders.find(o => o.id === orderOrId);
+    const orderId = orderObj ? orderObj.id : orderOrId;
+    const isCustomsCleared = orderObj ? hasOrderCustomsInfo(orderObj) : true;
+    const confirmMessage = isCustomsCleared
+      ? t('dispatch.confirm_dispatch', '이 장비를 출고 처리하시겠습니까? (출고 처리 시 창고 리스트에서 제외됩니다)')
+      : t(
+          'dispatch.confirm_dispatch_without_customs',
+          '아직 통관 완료 정보가 등록되지 않은 장비입니다.\n원칙적으로 통관 완료 후 출고/픽업이 진행됩니다.\n그래도 출고 처리하시겠습니까? (출고 처리 시 창고 리스트에서 제외됩니다)'
+        );
+    if (!window.confirm(confirmMessage)) return;
     try {
       const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PATCH',
@@ -1017,6 +1157,11 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
           await Promise.all([fetchDispatchOrders(), fetchReviewQueue()]);
         }}
       />
+      <CustomsDetailModal
+        isOpen={Boolean(customsModalOrder)}
+        onClose={() => setCustomsModalOrder(null)}
+        order={orders.find(o => o.id === customsModalOrder?.id) || customsModalOrder}
+      />
       <PickupReviewQueueModal
         isOpen={reviewModalOpen}
         onClose={() => setReviewModalOpen(false)}
@@ -1067,7 +1212,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
               }}
             >
               <Inbox size={15} />
-              <span>{t('dispatch.review_queue_btn', '출고증 검수 함')}</span>
+              <span>{t('dispatch.review_queue_unified_btn', '서류 검수 함')}</span>
               {reviewQueue.length > 0 && (
                 <span
                   style={{
@@ -1216,6 +1361,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                 const aging = getAgingStatus(order.etd);
                 const stockBadge = getStockTypeBadge(getEffectiveStockType(order));
                 const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
+                const hasCustoms = hasOrderCustomsInfo(order);
                 const hasPickup = hasOrderPickupInfo(order);
 
                 return (
@@ -1298,6 +1444,36 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                       </button>
                       <button
                         type="button"
+                        onClick={() => hasCustoms && openCustomsModal(order)}
+                        disabled={!hasCustoms}
+                        className={hasCustoms ? 'btn btn-wia-gold-hover' : 'btn'}
+                        title={
+                          hasCustoms
+                            ? t('dispatch.customs_completed_tooltip', '수입통관 완료 정보 확인')
+                            : t('dispatch.customs_pending', '수입통관 대기 중')
+                        }
+                        aria-label={t('dispatch.header_customs', '통관')}
+                        style={{
+                          padding: '8px 12px',
+                          fontSize: '0.85rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '5px',
+                          background: hasCustoms ? 'rgb(10, 28, 143)' : 'transparent',
+                          border: `1px solid ${hasCustoms ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
+                          color: hasCustoms ? '#ffffff' : 'var(--text-muted)',
+                          fontWeight: hasCustoms ? 600 : 400,
+                          opacity: hasCustoms ? 1 : 0.45,
+                          cursor: hasCustoms ? 'pointer' : 'not-allowed',
+                          borderRadius: '8px',
+                          transition: 'all 0.2s'
+                        }}
+                      >
+                        <CustomsIcon size={15} />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => hasPickup && openPickupModal(order)}
                         disabled={!hasPickup}
                         className={hasPickup ? 'btn btn-wia-gold-hover' : 'btn'}
@@ -1328,7 +1504,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                       </button>
                       {isAdmin && (
                         <button
-                          onClick={() => handleDispatchOrder(order.id)}
+                          onClick={() => handleDispatchOrder(order)}
                           className="btn btn-primary btn-wia-gold-hover"
                           style={{ flex: 1, padding: '8px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                         >
@@ -1385,29 +1561,31 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                   >
                     {t('dispatch.header_no', '*')}
                   </th>
-                  {renderSortHeader('model', t('dispatch.header_model', '모델'), '10%', 'center')}
-                  {renderSortHeader('nc', t('dispatch.header_nc', 'NC'), '6%', 'center')}
-                  {renderSortHeader('sn', t('dispatch.header_sn', 'S/N'), '10%')}
-                  {renderSortHeader('po', t('dispatch.header_po', 'P/O'), '9%')}
-                  {renderSortHeader('dealer', t('dispatch.header_dealer', '딜러'), '10%')}
-                  {renderSortHeader('stock_type', t('dispatch.header_status', '상태'), '8%')}
-                  {renderSortHeader('warehouse', t('dispatch.header_location', '위치'), '11%')}
-                  {renderSortHeader('aging', t('dispatch.header_aging', '에이징'), '7%')}
-                  <th style={{ width: '7%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_dimension', '화물정보')}</th>
+                  {renderSortHeader('model', t('dispatch.header_model', '모델'), '9.5%', 'center')}
+                  {renderSortHeader('nc', t('dispatch.header_nc', 'NC'), '5.5%', 'center')}
+                  {renderSortHeader('sn', t('dispatch.header_sn', 'S/N'), '9.5%')}
+                  {renderSortHeader('po', t('dispatch.header_po', 'P/O'), '8.5%')}
+                  {renderSortHeader('dealer', t('dispatch.header_dealer', '딜러'), '9.5%')}
+                  {renderSortHeader('stock_type', t('dispatch.header_status', '상태'), '7.5%')}
+                  {renderSortHeader('warehouse', t('dispatch.header_location', '위치'), '10%')}
+                  {renderSortHeader('aging', t('dispatch.header_aging', '에이징'), '6.5%')}
+                  <th style={{ width: '6.5%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_dimension', '화물정보')}</th>
+                  <th style={{ width: '5%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_customs', '통관')}</th>
                   <th style={{ width: '5%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_pickup', '픽업')}</th>
                   <th style={{ width: '14%', textAlign: 'center', fontWeight: 'bold' }}>{t('dispatch.header_progress', '진행')}</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={12} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</td></tr>
+                  <tr><td colSpan={13} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</td></tr>
                 ) : sortedOrders.length === 0 ? (
-                  <tr><td colSpan={12} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('dispatch.no_data', '조건에 맞는 입고 장비가 없습니다.')}</td></tr>
+                  <tr><td colSpan={13} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('dispatch.no_data', '조건에 맞는 입고 장비가 없습니다.')}</td></tr>
                 ) : (
                   sortedOrders.map((order, index) => {
                     const aging = getAgingStatus(order.etd);
                     const stockBadge = getStockTypeBadge(getEffectiveStockType(order));
                     const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
+                    const hasCustoms = hasOrderCustomsInfo(order);
                     const hasPickup = hasOrderPickupInfo(order);
 
                     return (
@@ -1507,7 +1685,36 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               {t('dispatch.btn_dimension_text', 'cm/kg')}
                             </button>
                           </td>
-                          {/* 11. 픽업 */}
+                          {/* 11. 통관 */}
+                          <td onClick={e => e.stopPropagation()} style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
+                            <button
+                              type="button"
+                              onClick={() => hasCustoms && openCustomsModal(order)}
+                              disabled={!hasCustoms}
+                              className={hasCustoms ? 'btn-wia-gold-hover' : undefined}
+                              title={
+                                hasCustoms
+                                  ? t('dispatch.customs_completed_tooltip', '수입통관 완료 정보 확인')
+                                  : t('dispatch.customs_pending', '수입통관 대기 중')
+                              }
+                              aria-label={t('dispatch.header_customs', '통관')}
+                              style={{
+                                background: hasCustoms ? 'rgb(10, 28, 143)' : 'transparent',
+                                border: `1px solid ${hasCustoms ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
+                                color: hasCustoms ? '#ffffff' : 'var(--text-muted)',
+                                fontFamily: 'SUITE, sans-serif',
+                                fontWeight: hasCustoms ? 600 : 400,
+                                opacity: hasCustoms ? 1 : 0.45,
+                                padding: '5px 10px', borderRadius: '6px', fontSize: '11px',
+                                cursor: hasCustoms ? 'pointer' : 'not-allowed',
+                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                transition: 'all 0.2s'
+                              }}
+                            >
+                              <CustomsIcon size={15} />
+                            </button>
+                          </td>
+                          {/* 12. 픽업 */}
                           <td onClick={e => e.stopPropagation()} style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
                             <button
                               type="button"
@@ -1536,12 +1743,12 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               <Truck size={15} />
                             </button>
                           </td>
-                          {/* 12. 진행 */}
+                          {/* 13. 진행 */}
                           <td onClick={e => e.stopPropagation()} style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', textAlign: 'center' }}>
                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' }}>
                               {isAdmin && (
                                 <button
-                                  onClick={() => handleDispatchOrder(order.id)}
+                                  onClick={() => handleDispatchOrder(order)}
                                   className="btn btn-primary btn-wia-gold-hover"
                                   style={{ padding: '4px 12px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                                 >
@@ -1563,7 +1770,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                         </tr>
                         {expandedRows.has(order.id) && (
                           <tr>
-                            <td colSpan={12} style={{ backgroundColor: 'var(--bg-card)', paddingTop: '14px', borderTop: '1px dashed var(--border-color)', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
+                            <td colSpan={13} style={{ backgroundColor: 'var(--bg-card)', paddingTop: '14px', borderTop: '1px dashed var(--border-color)', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px', paddingLeft: '16px', paddingRight: '16px' }}>
                                 {/* [왼쪽] */}
                                 <div style={{

@@ -63,6 +63,11 @@ class ConfirmPickupRequest(BaseModel):
     update_order_status: bool = Field(True, description="True 시 주문 상태를 DISPATCHED로 전환 (이미 SOLD면 유지)")
 
 
+class ConfirmCustomsRequest(BaseModel):
+    order_id: Optional[int] = Field(None, description="미매칭 통관서류 수동 연결 시 대상 orders.id")
+    clearance_date: Optional[str] = Field(None, description="수동 보정 통관 완료 일자 (YYYY-MM-DD), 미입력 시 판독일 사용")
+
+
 class RejectDocumentRequest(BaseModel):
     reason: Optional[str] = Field(None, description="제외 처리 사유 (선택)")
 
@@ -238,6 +243,35 @@ Rules:
 - Return ONLY valid JSON without markdown fences.
 """
 
+CUSTOMS_EXTRACTION_PROMPT = """
+You are a German ATLAS customs clearance document extraction specialist for WIA Machine Tools Europe GmbH.
+Analyze the attached German import customs PDF (typically 'Sendungszusammenfassung' or 'Einfuhrabgabenbescheid / Befund (Steuerbescheid)') together with the email subject/body context.
+Extract the following fields strictly as JSON:
+{
+  "document_kind": "SENDUNGSZUSAMMENFASSUNG or STEUERBESCHEID or OTHER",
+  "mrn": "ATLAS registration/MRN code such as '26DE4851LCB0006BR0'",
+  "atlas_registration_no": "ATLAS-Registriernummer if shown (e.g., 'AT-C-42-000221-12-2026-4851')",
+  "clearance_date": "Customs release/clearance date ('Überlassen' or 'Überlassungsdatum'; fallback to 'Bescheid' / 'Datum der Erstellung des Bescheids') strictly formatted as YYYY-MM-DD (convert DD.MM.YYYY like 02.12.2026 -> 2026-12-02)",
+  "customs_office": "Abfertigungszollstelle or Hauptzollamt (e.g., 'DE004851 - Zollamt Hamburg')",
+  "port_or_location": "Ort des Verbringens (e.g., 'Hamburg')",
+  "broker_name": "Mandant / Vertretung / customs broker name (e.g., 'TCO' or 'TCO TRANSCARGO')",
+  "bl_no": "B/L number from Unterlagen 4-7HHF / 7HHF-4 if present (e.g., 'SELE80907400')",
+  "machines": [
+    {
+      "serial_number": "Equipment S/N from Warenbezeichnung or Zeichen und Nummern after 'S/No.' or 'S/N' (e.g., 'G1735-0062', uppercase, deduplicated per machine)",
+      "model": "Base machine model from Warenbezeichnung (e.g., 'HD3100Y' from '1x HD3100Y mit Fanuc 0i Controller', excluding controller/options text)"
+    }
+  ],
+  "confidence": 0.98
+}
+Rules:
+- Read directly from the visual PDF pages (do not rely on corrupted text encodings).
+- Check 'Warenbezeichnung' (page 1 of Sendungszusammenfassung / page 3 of Einfuhrabgabenbescheid) and 'Zeichen und Nummern' (page 2 of Sendungszusammenfassung) for S/No. and machine model.
+- Prioritize 'Überlassen' / 'Überlassungsdatum' for clearance_date; fall back to 'Bescheid' / 'Datum der Erstellung des Bescheids' only if absent.
+- Deduplicate machines by serial_number. If multiple distinct machines exist in one declaration, list each in "machines".
+- Return ONLY valid JSON without markdown fences.
+"""
+
 
 def _parse_json_object_text(raw_text: str) -> Dict[str, Any]:
     cleaned = (raw_text or "").strip()
@@ -332,8 +366,9 @@ def _invoke_gemini_pdf_ocr(
     return _parse_json_object_text(getattr(resp, "text", "") or "")
 
 
-def extract_pickup_slip_with_gemini(
+def _run_gemini_pdf_extraction(
     pdf_bytes: bytes,
+    prompt_body: str,
     email_subject: str = "",
     email_body: str = "",
 ) -> Dict[str, Any]:
@@ -350,7 +385,7 @@ def extract_pickup_slip_with_gemini(
         f"Email Subject: {email_subject}\n"
         f"Email Body Snippet: {(email_body or '')[:1000]}\n"
     )
-    full_prompt = context_text + "\n" + EXTRACTION_PROMPT
+    full_prompt = context_text + "\n" + prompt_body
 
     last_exc: Optional[Exception] = None
     for idx, model_name in enumerate(candidate_models):
@@ -385,6 +420,32 @@ def extract_pickup_slip_with_gemini(
     if last_exc is not None:
         raise last_exc
     return {"machines": []}
+
+
+def extract_pickup_slip_with_gemini(
+    pdf_bytes: bytes,
+    email_subject: str = "",
+    email_body: str = "",
+) -> Dict[str, Any]:
+    return _run_gemini_pdf_extraction(
+        pdf_bytes,
+        EXTRACTION_PROMPT,
+        email_subject=email_subject,
+        email_body=email_body,
+    )
+
+
+def extract_customs_doc_with_gemini(
+    pdf_bytes: bytes,
+    email_subject: str = "",
+    email_body: str = "",
+) -> Dict[str, Any]:
+    return _run_gemini_pdf_extraction(
+        pdf_bytes,
+        CUSTOMS_EXTRACTION_PROMPT,
+        email_subject=email_subject,
+        email_body=email_body,
+    )
 
 
 # =============================================================================
@@ -572,9 +633,33 @@ def _build_invoice_display_filename(
     return "_".join(parts) + ".pdf"
 
 
+def _build_customs_display_name(
+    model_name: Optional[str],
+    serial_number: Optional[str],
+    clearance_dt: Optional[datetime.datetime],
+    original_filename: str,
+) -> str:
+    parts = ["Customs"]
+    if model_name:
+        cleaned_model = re.sub(r"[^A-Za-z0-9_-]", "", str(model_name))
+        if cleaned_model:
+            parts.append(cleaned_model)
+    if serial_number:
+        cleaned_sn = re.sub(r"[^A-Za-z0-9_-]", "", str(serial_number))
+        if cleaned_sn:
+            parts.append(cleaned_sn)
+    if clearance_dt:
+        parts.append(clearance_dt.strftime("%Y-%m-%d"))
+    if len(parts) == 1:
+        return original_filename or "Customs.pdf"
+    return "_".join(parts) + ".pdf"
+
+
 def _resolve_document_display_filename(doc: models.OrderDocument) -> str:
     if doc.doc_type == models.DocumentType.PICKUP_SLIP:
         return normalize_pickup_display_filename(doc.display_filename, doc.original_filename)
+    if doc.doc_type == models.DocumentType.CUSTOMS:
+        return (doc.display_filename or doc.original_filename or "Customs.pdf").strip()
     fallback = "Invoice.pdf" if doc.doc_type == models.DocumentType.INVOICE else "document.pdf"
     return (doc.display_filename or doc.original_filename or fallback).strip()
 
@@ -776,6 +861,81 @@ def _apply_auto_matched_pickup_to_order(
         and (not order.warehouse or order.warehouse == EXPLICIT_EMPTY_WAREHOUSE)
     ):
         order.warehouse = normalized_wh
+
+
+def _apply_auto_matched_customs_to_order(
+    doc: models.OrderDocument,
+    order: models.Order,
+    clearance_dt: datetime.datetime,
+    now: datetime.datetime,
+) -> None:
+    """
+    통관서류 자동 매칭 즉시 반영:
+    S/N + 모델명 + 통관 완료 일자(Überlassungsdatum) 3중 검증 통과 시
+    orders.customs_clearance_date에 즉시 반영하고 검수 함 대기에서 제외합니다.
+    """
+    doc.order_id = order.id
+    doc.match_status = models.DocumentMatchStatus.AUTO_MATCHED
+    doc.pickup_applied_to_order = True
+    doc.pickup_applied_at = now
+    doc.detected_pickup_date = clearance_dt
+
+    order_model_name = order.product_model.model_name if order.product_model else doc.detected_model
+    order_sn = order.serial_number or doc.detected_serial_number
+    doc.display_filename = _build_customs_display_name(
+        order_model_name,
+        order_sn,
+        clearance_dt,
+        doc.original_filename,
+    )
+
+    order.customs_clearance_date = clearance_dt
+
+
+async def _cleanup_customs_temp_r2(storage_key: Optional[str], db: Session) -> bool:
+    """
+    통관서류는 시스템 내 PDF 다운로드 기능을 제공하지 않으므로,
+    검수 대기(NEEDS_REVIEW) 중인 통관 문서나 타 문서가 더 이상 해당 storage_key를
+    필요로 하지 않는 즉시 R2 임시 PDF 객체를 삭제합니다.
+    """
+    if not storage_key:
+        return False
+    still_needed = (
+        db.execute(
+            select(models.OrderDocument.id)
+            .where(
+                models.OrderDocument.storage_key == storage_key,
+                (
+                    (models.OrderDocument.doc_type != models.DocumentType.CUSTOMS)
+                    | (
+                        (models.OrderDocument.doc_type == models.DocumentType.CUSTOMS)
+                        & (models.OrderDocument.match_status == models.DocumentMatchStatus.NEEDS_REVIEW)
+                        & (models.OrderDocument.pickup_applied_to_order == False)  # noqa: E712
+                    )
+                ),
+            )
+            .limit(1)
+        )
+        .scalar()
+    )
+    if still_needed is not None:
+        return False
+    try:
+        await asyncio.to_thread(delete_r2_object, storage_key)
+        return True
+    except Exception as exc:
+        logger.warning("통관서류 R2 임시 PDF 정리 실패 (key=%s): %s", storage_key, exc)
+        return False
+
+
+def _customs_attachment_priority(att: InboundAttachmentMeta) -> Tuple[int, str]:
+    """Sendungszusammenfassung PDF를 Steuerbescheid보다 우선 판독하도록 정렬 키를 반환합니다."""
+    fname = (att.original_filename or "").lower()
+    if "sendungszusammenfassung" in fname or "zusammenfassung" in fname:
+        return (0, fname)
+    if "steuerbescheid" in fname or "einfuhrabgabenbescheid" in fname or "bescheid" in fname:
+        return (2, fname)
+    return (1, fname)
 
 
 def auto_apply_pending_matched_pickup_slips(db: Session) -> Dict[str, int]:
@@ -1011,6 +1171,196 @@ def create_warehouse_inbound_router(
             }
         )
 
+    # (1-2) Cloudflare Email Worker -> Render FastAPI 통관서류(customs@wmeins.eu) 수신 Webhook
+    @root_router.post("/inbound-customs")
+    async def receive_inbound_customs_email(
+        payload: InboundPickupEmailPayload,
+        x_inbound_secret: Optional[str] = Header(None, alias="X-Inbound-Secret"),
+        db: Session = Depends(get_db),
+    ):
+        _verify_webhook_secret(x_inbound_secret)
+
+        if not payload.attachments:
+            return JSONResponse({"status": "ignored", "reason": "no_attachments"})
+
+        processed_docs: List[Dict[str, Any]] = []
+        skipped_duplicates = 0
+        deduplicated_companions = 0
+        r2_cleaned_keys: List[str] = []
+
+        # Sendungszusammenfassung을 Steuerbescheid보다 우선 판독
+        sorted_attachments = sorted(payload.attachments, key=_customs_attachment_priority)
+        matched_order_ids_in_email: set[int] = set()
+        matched_mrns_in_email: set[str] = set()
+        pending_review_docs_in_email: List[models.OrderDocument] = []
+
+        for att in sorted_attachments:
+            existing_same = (
+                db.execute(
+                    select(models.OrderDocument).where(
+                        models.OrderDocument.email_message_id == payload.email_message_id,
+                        models.OrderDocument.file_sha256 == att.file_sha256,
+                        models.OrderDocument.doc_type == models.DocumentType.CUSTOMS,
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            if existing_same is not None:
+                skipped_duplicates += 1
+                continue
+
+            now = datetime.datetime.utcnow()
+            try:
+                pdf_bytes = await asyncio.to_thread(download_r2_bytes, att.storage_key)
+                extracted = await asyncio.to_thread(
+                    extract_customs_doc_with_gemini,
+                    pdf_bytes,
+                    payload.subject,
+                    payload.body_text,
+                )
+            except Exception as exc:
+                logger.exception("통관서류 PDF OCR 처리 실패 (%s): %s", att.storage_key, exc)
+                extracted = {"error": str(exc), "machines": []}
+
+            if not isinstance(extracted, dict):
+                extracted = {"machines": []}
+
+            clearance_dt = _parse_iso_date(extracted.get("clearance_date"))
+            mrn = str(extracted.get("mrn") or extracted.get("atlas_registration_no") or "").strip() or None
+            mrn_key = mrn.upper() if mrn else None
+            broker_name = (extracted.get("broker_name") or "").strip() or None
+            dedup_machines = _deduplicate_extracted_machines(extracted)
+
+            # 동일 메일의 1번째 PDF(Sendungszusammenfassung 등)가 이미 동일 MRN 또는 동일 장비 전체를 자동 매칭 완료했다면
+            # 동반 2번째 PDF(Steuerbescheid 등)는 중복 레코드를 만들지 않고 임시 R2 파일만 즉시 정리합니다.
+            if mrn_key and mrn_key in matched_mrns_in_email and not extracted.get("error"):
+                deduplicated_companions += 1
+                if await _cleanup_customs_temp_r2(att.storage_key, db):
+                    r2_cleaned_keys.append(att.storage_key)
+                continue
+
+            # 이미 같은 메일에서 자동 매칭된 주문이 있고 현재 PDF 판독이 실패했다면 불필요한 중복 검수 카드를 만들지 않음
+            if extracted.get("error") and matched_order_ids_in_email:
+                deduplicated_companions += 1
+                if await _cleanup_customs_temp_r2(att.storage_key, db):
+                    r2_cleaned_keys.append(att.storage_key)
+                continue
+
+            created_any_for_att = False
+            auto_applied_in_att = False
+            for m_item in dedup_machines:
+                sn = m_item["serial_number"]
+                model_str = m_item["model"]
+                linked_order, match_status, doc_extracted, should_auto_apply = _match_machine_to_order(
+                    db, sn, model_str, extracted, pickup_dt=clearance_dt
+                )
+
+                # 동일 메일 내 동반 PDF에서 이미 같은 주문이 자동 매칭된 경우 중복 레코드 생략
+                if linked_order is not None and linked_order.id in matched_order_ids_in_email:
+                    deduplicated_companions += 1
+                    continue
+
+                if isinstance(doc_extracted.get("_matching"), dict):
+                    if doc_extracted["_matching"].get("reason") == "missing_pickup_date":
+                        doc_extracted["_matching"]["reason"] = "missing_clearance_date"
+
+                effective_model = (
+                    (linked_order.product_model.model_name if linked_order and linked_order.product_model else None)
+                    or model_str
+                )
+                effective_sn = (linked_order.serial_number if linked_order and linked_order.serial_number else None) or sn
+                display_name = _build_customs_display_name(
+                    effective_model,
+                    effective_sn,
+                    clearance_dt,
+                    att.original_filename,
+                )
+
+                doc = models.OrderDocument(
+                    order_id=linked_order.id if linked_order else None,
+                    doc_type=models.DocumentType.CUSTOMS,
+                    match_status=match_status,
+                    storage_key=att.storage_key,
+                    original_filename=att.original_filename,
+                    display_filename=display_name,
+                    file_size=att.file_size,
+                    mime_type=att.mime_type or "application/pdf",
+                    file_sha256=att.file_sha256,
+                    email_message_id=payload.email_message_id,
+                    sender_email=payload.header_from or payload.envelope_from,
+                    email_subject=payload.subject,
+                    detected_serial_number=sn,
+                    detected_model=model_str,
+                    detected_pickup_date=clearance_dt,
+                    detected_warehouse=broker_name,
+                    document_no=mrn,
+                    extracted_json=doc_extracted,
+                    pickup_applied_to_order=False,
+                )
+                db.add(doc)
+                db.flush()
+                created_any_for_att = True
+
+                if should_auto_apply and linked_order is not None and clearance_dt is not None:
+                    _apply_auto_matched_customs_to_order(doc, linked_order, clearance_dt, now)
+                    matched_order_ids_in_email.add(linked_order.id)
+                    if mrn_key:
+                        matched_mrns_in_email.add(mrn_key)
+                    auto_applied_in_att = True
+                else:
+                    pending_review_docs_in_email.append(doc)
+
+                processed_docs.append(
+                    {
+                        "doc_id": doc.id,
+                        "doc_type": doc.doc_type.value,
+                        "order_id": doc.order_id,
+                        "reference_no": linked_order.reference_no if linked_order else None,
+                        "detected_sn": sn,
+                        "detected_model": model_str,
+                        "detected_clearance_date": _format_date_only(clearance_dt),
+                        "mrn": mrn,
+                        "match_status": doc.match_status.value,
+                        "auto_applied": bool(doc.pickup_applied_to_order),
+                        "display_filename": doc.display_filename,
+                    }
+                )
+
+            # 2번째 PDF가 자동 매칭에 성공했다면, 같은 메일에서 판독 실패해 검수 대기 중이던 1번째 PDF는 자동 정리
+            if auto_applied_in_att and pending_review_docs_in_email:
+                still_pending: List[models.OrderDocument] = []
+                for pdoc in pending_review_docs_in_email:
+                    if pdoc.order_id is None or pdoc.order_id in matched_order_ids_in_email:
+                        pdoc.match_status = models.DocumentMatchStatus.REJECTED
+                        pmeta = dict(pdoc.extracted_json) if isinstance(pdoc.extracted_json, dict) else {}
+                        pmeta["_reject_reason"] = "companion_pdf_auto_matched"
+                        pdoc.extracted_json = pmeta
+                        db.flush()
+                        if await _cleanup_customs_temp_r2(pdoc.storage_key, db):
+                            r2_cleaned_keys.append(pdoc.storage_key)
+                    else:
+                        still_pending.append(pdoc)
+                pending_review_docs_in_email = still_pending
+
+            # 검수 대기가 없는 경우(자동 매칭 완료 또는 동반 중복) 임시 통관 PDF를 R2에서 즉시 삭제
+            db.flush()
+            if not created_any_for_att or auto_applied_in_att:
+                if await _cleanup_customs_temp_r2(att.storage_key, db):
+                    r2_cleaned_keys.append(att.storage_key)
+
+        db.commit()
+        return JSONResponse(
+            {
+                "status": "processed",
+                "created_documents": len(processed_docs),
+                "skipped_duplicates": skipped_duplicates,
+                "deduplicated_companions": deduplicated_companions,
+                "r2_cleaned_count": len(r2_cleaned_keys),
+                "documents": processed_docs,
+            }
+        )
+
     # (2) WIA 창고 및 딜러 내 구매 내역: 특정 주문(order_id)의 출고증 목록 조회 (DEALER는 본인 소유 주문만 허용)
     @root_router.get("/orders/{order_id}/documents")
     async def list_order_documents(
@@ -1082,16 +1432,27 @@ def create_warehouse_inbound_router(
                 ),
                 "pickup_applied_to_order": d.pickup_applied_to_order,
                 "pickup_applied_at": _format_date_only(d.pickup_applied_at),
-                "download_url": f"/api/warehouse/documents/{d.id}/download",
-                "download_url_json": f"/api/warehouse/documents/{d.id}/download?mode=url",
+                "download_url": None if d.doc_type == models.DocumentType.CUSTOMS else f"/api/warehouse/documents/{d.id}/download",
+                "download_url_json": None if d.doc_type == models.DocumentType.CUSTOMS else f"/api/warehouse/documents/{d.id}/download?mode=url",
                 "created_at": d.created_at.isoformat() if d.created_at else None,
             }
             for d in docs
         ]
 
-    # (3) WIA 창고 페이지 상단: 판독 실패·미매칭·모델 불일치·날짜 누락(NEEDS_REVIEW) 출고증만 노출
+    # (3) WIA 창고 페이지 상단: 판독 실패·미매칭·모델 불일치·날짜 누락(NEEDS_REVIEW) 출고증/통관서류 노출
     @root_router.get("/documents/review-queue", dependencies=user_deps)
-    async def list_pickup_review_queue(db: Session = Depends(get_db)):
+    async def list_pickup_review_queue(
+        doc_type: Optional[str] = Query("ALL", description="ALL | PICKUP_SLIP | CUSTOMS"),
+        db: Session = Depends(get_db),
+    ):
+        req_type = (doc_type or "ALL").strip().upper()
+        if req_type == "PICKUP_SLIP":
+            target_types = [models.DocumentType.PICKUP_SLIP]
+        elif req_type == "CUSTOMS":
+            target_types = [models.DocumentType.CUSTOMS]
+        else:
+            target_types = [models.DocumentType.PICKUP_SLIP, models.DocumentType.CUSTOMS]
+
         docs = (
             db.execute(
                 select(models.OrderDocument)
@@ -1100,7 +1461,7 @@ def create_warehouse_inbound_router(
                     joinedload(models.OrderDocument.order).joinedload(models.Order.dealer_company),
                 )
                 .where(
-                    models.OrderDocument.doc_type == models.DocumentType.PICKUP_SLIP,
+                    models.OrderDocument.doc_type.in_(target_types),
                     models.OrderDocument.pickup_applied_to_order == False,  # noqa: E712
                     models.OrderDocument.match_status == models.DocumentMatchStatus.NEEDS_REVIEW,
                 )
@@ -1114,19 +1475,26 @@ def create_warehouse_inbound_router(
         for d in docs:
             ord_obj = d.order
             match_meta = _extract_match_meta_from_doc(d)
+            ext_meta = d.extracted_json if isinstance(d.extracted_json, dict) else {}
+            is_customs = d.doc_type == models.DocumentType.CUSTOMS
             result.append(
                 {
                     "id": d.id,
+                    "doc_type": d.doc_type.value,
                     "order_id": d.order_id,
                     "match_status": d.match_status.value,
-                    "display_filename": normalize_pickup_display_filename(d.display_filename, d.original_filename),
+                    "display_filename": _resolve_document_display_filename(d),
                     "original_filename": d.original_filename,
                     "file_size": d.file_size,
                     "detected_serial_number": d.detected_serial_number,
                     "detected_model": d.detected_model,
                     "detected_pickup_date": _format_date_only(d.detected_pickup_date),
+                    "detected_clearance_date": _format_date_only(d.detected_pickup_date) if is_customs else None,
                     "detected_warehouse": d.detected_warehouse,
                     "document_no": d.document_no,
+                    "mrn": (d.document_no or ext_meta.get("mrn")) if is_customs else None,
+                    "customs_office": ext_meta.get("customs_office") if is_customs else None,
+                    "broker_name": (d.detected_warehouse or ext_meta.get("broker_name")) if is_customs else None,
                     "recipient": _extract_recipient_from_doc(d),
                     "email_subject": d.email_subject,
                     "sender_email": d.sender_email,
@@ -1145,14 +1513,14 @@ def create_warehouse_inbound_router(
                     ),
                     "order_warehouse": ord_obj.warehouse if ord_obj else None,
                     "order_status": ord_obj.current_status.value if ord_obj and ord_obj.current_status else None,
-                    "download_url": f"/api/warehouse/documents/{d.id}/download",
-                    "download_url_json": f"/api/warehouse/documents/{d.id}/download?mode=url",
+                    "download_url": None if is_customs else f"/api/warehouse/documents/{d.id}/download",
+                    "download_url_json": None if is_customs else f"/api/warehouse/documents/{d.id}/download?mode=url",
                     "created_at": d.created_at.isoformat() if d.created_at else None,
                 }
             )
         return result
 
-    # (3-2) 검수 함 출고증 AI OCR 재판독 (R2 원본 PDF 재조회 -> Gemini OCR -> S/N·모델 재매칭)
+    # (3-2) 검수 함 출고증/통관서류 OCR 재판독 (R2 원본 PDF 재조회 -> Gemini OCR -> S/N·모델 재매칭)
     @root_router.post("/documents/{doc_id}/reprocess-ocr", dependencies=user_deps)
     async def reprocess_pickup_document_ocr(
         doc_id: int,
@@ -1160,23 +1528,25 @@ def create_warehouse_inbound_router(
     ):
         doc = db.get(models.OrderDocument, doc_id)
         if not doc:
-            raise HTTPException(status_code=404, detail="출고증 문서를 찾을 수 없습니다.")
-        if doc.doc_type != models.DocumentType.PICKUP_SLIP:
-            raise HTTPException(status_code=400, detail="출고증(PICKUP_SLIP) 문서만 재판독할 수 있습니다.")
+            raise HTTPException(status_code=404, detail="문서를 찾을 수 없습니다.")
+        if doc.doc_type not in (models.DocumentType.PICKUP_SLIP, models.DocumentType.CUSTOMS):
+            raise HTTPException(status_code=400, detail="출고증(PICKUP_SLIP) 또는 통관서류(CUSTOMS)만 재판독할 수 있습니다.")
         if doc.pickup_applied_to_order or doc.match_status == models.DocumentMatchStatus.CONFIRMED:
-            raise HTTPException(status_code=400, detail="이미 검수 확정된 출고증은 재판독할 수 없습니다.")
+            raise HTTPException(status_code=400, detail="이미 검수 확정된 문서는 재판독할 수 없습니다.")
 
+        is_customs = doc.doc_type == models.DocumentType.CUSTOMS
         now = datetime.datetime.utcnow()
         try:
             pdf_bytes = await asyncio.to_thread(download_r2_bytes, doc.storage_key)
+            extractor = extract_customs_doc_with_gemini if is_customs else extract_pickup_slip_with_gemini
             extracted = await asyncio.to_thread(
-                extract_pickup_slip_with_gemini,
+                extractor,
                 pdf_bytes,
                 doc.email_subject or "",
                 "",
             )
         except Exception as exc:
-            logger.exception("출고증 PDF OCR 재판독 실패 (doc_id=%s, key=%s): %s", doc.id, doc.storage_key, exc)
+            logger.exception("문서 PDF OCR 재판독 실패 (doc_id=%s, key=%s): %s", doc.id, doc.storage_key, exc)
             prev_meta = dict(doc.extracted_json) if isinstance(doc.extracted_json, dict) else {}
             prev_meta["error"] = str(exc)
             prev_meta["_reprocessed_at"] = now.isoformat()
@@ -1186,6 +1556,7 @@ def create_warehouse_inbound_router(
                 {
                     "status": "ocr_failed",
                     "doc_id": doc.id,
+                    "doc_type": doc.doc_type.value,
                     "match_status": doc.match_status.value,
                     "ocr_error": _extract_ocr_error_from_doc(doc),
                 }
@@ -1203,22 +1574,31 @@ def create_warehouse_inbound_router(
                 {
                     "status": "ocr_failed",
                     "doc_id": doc.id,
+                    "doc_type": doc.doc_type.value,
                     "match_status": doc.match_status.value,
                     "ocr_error": _extract_ocr_error_from_doc(doc),
                 }
             )
 
-        pickup_dt = _parse_iso_date(extracted.get("pickup_date"))
-        warehouse = (extracted.get("warehouse_name") or "").strip() or None
-        doc_no = str(extracted.get("document_no") or "").strip() or None
+        if is_customs:
+            event_dt = _parse_iso_date(extracted.get("clearance_date"))
+            warehouse = (extracted.get("broker_name") or "").strip() or None
+            doc_no = str(extracted.get("mrn") or extracted.get("atlas_registration_no") or "").strip() or None
+        else:
+            event_dt = _parse_iso_date(extracted.get("pickup_date"))
+            warehouse = (extracted.get("warehouse_name") or "").strip() or None
+            doc_no = str(extracted.get("document_no") or "").strip() or None
         dedup_machines = _deduplicate_extracted_machines(extracted)
 
         first = dedup_machines[0]
         first_sn = first["serial_number"]
         first_model = first["model"]
         linked_order, match_status, doc_extracted, should_auto_apply = _match_machine_to_order(
-            db, first_sn, first_model, extracted, pickup_dt=pickup_dt
+            db, first_sn, first_model, extracted, pickup_dt=event_dt
         )
+        if is_customs and isinstance(doc_extracted.get("_matching"), dict):
+            if doc_extracted["_matching"].get("reason") == "missing_pickup_date":
+                doc_extracted["_matching"]["reason"] = "missing_clearance_date"
         doc_extracted.pop("error", None)
         doc_extracted["_reprocessed_at"] = now.isoformat()
 
@@ -1227,25 +1607,27 @@ def create_warehouse_inbound_router(
             or first_model
         )
         effective_sn = (linked_order.serial_number if linked_order and linked_order.serial_number else None) or first_sn
-        display_name = _build_display_filename(
-            effective_model,
-            effective_sn,
-            pickup_dt,
-            doc.original_filename,
+        display_name = (
+            _build_customs_display_name(effective_model, effective_sn, event_dt, doc.original_filename)
+            if is_customs
+            else _build_display_filename(effective_model, effective_sn, event_dt, doc.original_filename)
         )
 
         doc.order_id = linked_order.id if linked_order else None
         doc.match_status = match_status
         doc.detected_serial_number = first_sn
         doc.detected_model = first_model
-        doc.detected_pickup_date = pickup_dt
+        doc.detected_pickup_date = event_dt
         doc.detected_warehouse = warehouse
         doc.document_no = doc_no
         doc.display_filename = display_name
         doc.extracted_json = doc_extracted
 
-        if should_auto_apply and linked_order is not None and pickup_dt is not None:
-            _apply_auto_matched_pickup_to_order(doc, linked_order, pickup_dt, now)
+        if should_auto_apply and linked_order is not None and event_dt is not None:
+            if is_customs:
+                _apply_auto_matched_customs_to_order(doc, linked_order, event_dt, now)
+            else:
+                _apply_auto_matched_pickup_to_order(doc, linked_order, event_dt, now)
 
         additional_created = 0
         auto_applied_additional = 0
@@ -1263,8 +1645,11 @@ def create_warehouse_inbound_router(
                 continue
 
             extra_order, extra_status, extra_extracted, extra_auto_apply = _match_machine_to_order(
-                db, extra_sn, extra_model, extracted, pickup_dt=pickup_dt
+                db, extra_sn, extra_model, extracted, pickup_dt=event_dt
             )
+            if is_customs and isinstance(extra_extracted.get("_matching"), dict):
+                if extra_extracted["_matching"].get("reason") == "missing_pickup_date":
+                    extra_extracted["_matching"]["reason"] = "missing_clearance_date"
             extra_extracted.pop("error", None)
             extra_extracted["_reprocessed_at"] = now.isoformat()
             extra_eff_model = (
@@ -1272,15 +1657,14 @@ def create_warehouse_inbound_router(
                 or extra_model
             )
             extra_eff_sn = (extra_order.serial_number if extra_order and extra_order.serial_number else None) or extra_sn
-            extra_display_name = _build_display_filename(
-                extra_eff_model,
-                extra_eff_sn,
-                pickup_dt,
-                doc.original_filename,
+            extra_display_name = (
+                _build_customs_display_name(extra_eff_model, extra_eff_sn, event_dt, doc.original_filename)
+                if is_customs
+                else _build_display_filename(extra_eff_model, extra_eff_sn, event_dt, doc.original_filename)
             )
             extra_doc = models.OrderDocument(
                 order_id=extra_order.id if extra_order else None,
-                doc_type=models.DocumentType.PICKUP_SLIP,
+                doc_type=doc.doc_type,
                 match_status=extra_status,
                 storage_key=doc.storage_key,
                 original_filename=doc.original_filename,
@@ -1293,7 +1677,7 @@ def create_warehouse_inbound_router(
                 email_subject=doc.email_subject,
                 detected_serial_number=extra_sn,
                 detected_model=extra_model,
-                detected_pickup_date=pickup_dt,
+                detected_pickup_date=event_dt,
                 detected_warehouse=warehouse,
                 document_no=doc_no,
                 extracted_json=extra_extracted,
@@ -1301,15 +1685,22 @@ def create_warehouse_inbound_router(
             )
             db.add(extra_doc)
             db.flush()
-            if extra_auto_apply and extra_order is not None and pickup_dt is not None:
-                _apply_auto_matched_pickup_to_order(extra_doc, extra_order, pickup_dt, now)
+            if extra_auto_apply and extra_order is not None and event_dt is not None:
+                if is_customs:
+                    _apply_auto_matched_customs_to_order(extra_doc, extra_order, event_dt, now)
+                else:
+                    _apply_auto_matched_pickup_to_order(extra_doc, extra_order, event_dt, now)
                 auto_applied_additional += 1
             additional_created += 1
 
         db.commit()
+        if is_customs and doc.pickup_applied_to_order:
+            await _cleanup_customs_temp_r2(doc.storage_key, db)
+
         return JSONResponse(
             {
                 "status": "reprocessed_and_applied" if doc.pickup_applied_to_order else "reprocessed",
+                "doc_type": doc.doc_type.value,
                 "auto_applied": bool(doc.pickup_applied_to_order),
                 "auto_applied_additional": auto_applied_additional,
                 "doc_id": doc.id,
@@ -1318,6 +1709,7 @@ def create_warehouse_inbound_router(
                 "detected_sn": doc.detected_serial_number,
                 "detected_model": doc.detected_model,
                 "detected_pickup_date": _format_date_only(doc.detected_pickup_date),
+                "detected_clearance_date": _format_date_only(doc.detected_pickup_date) if is_customs else None,
                 "detected_warehouse": doc.detected_warehouse,
                 "document_no": doc.document_no,
                 "match_status": doc.match_status.value,
@@ -1436,6 +1828,75 @@ def create_warehouse_inbound_router(
             "current_status": order.current_status.value,
         }
 
+    # (4-2) 통관서류 검수 승인 및 orders.customs_clearance_date 반영 (+ R2 임시 PDF 자동 삭제)
+    @root_router.post("/documents/{doc_id}/confirm-customs", dependencies=user_deps)
+    async def confirm_customs_document(
+        doc_id: int,
+        req: ConfirmCustomsRequest,
+        db: Session = Depends(get_db),
+    ):
+        doc = db.get(models.OrderDocument, doc_id)
+        if not doc:
+            raise HTTPException(status_code=404, detail="통관 문서를 찾을 수 없습니다.")
+        if doc.doc_type != models.DocumentType.CUSTOMS:
+            raise HTTPException(status_code=400, detail="통관서류(CUSTOMS) 문서만 확정할 수 있습니다.")
+
+        target_order_id = req.order_id or doc.order_id
+        if not target_order_id:
+            raise HTTPException(status_code=400, detail="연결할 주문 ID(order_id)를 지정해 주세요.")
+
+        order = (
+            db.execute(
+                select(models.Order)
+                .options(
+                    joinedload(models.Order.product_model),
+                    joinedload(models.Order.dealer_company),
+                )
+                .where(models.Order.id == target_order_id)
+            )
+            .scalars()
+            .first()
+        )
+        if not order:
+            raise HTTPException(status_code=404, detail=f"주문(id={target_order_id})이 존재하지 않습니다.")
+
+        now = datetime.datetime.utcnow()
+        applied_dt = _parse_iso_date(req.clearance_date) or doc.detected_pickup_date or now
+
+        doc.order_id = order.id
+        doc.match_status = models.DocumentMatchStatus.CONFIRMED
+        doc.pickup_applied_to_order = True
+        doc.pickup_applied_at = now
+        doc.detected_pickup_date = applied_dt
+
+        order_model_name = order.product_model.model_name if order.product_model else doc.detected_model
+        order_sn = order.serial_number or doc.detected_serial_number
+        doc.display_filename = _build_customs_display_name(
+            order_model_name,
+            order_sn,
+            applied_dt,
+            doc.original_filename,
+        )
+
+        order.customs_clearance_date = applied_dt
+        db.commit()
+
+        # 확정 완료 후 다운로드 불필요한 임시 통관 PDF를 R2에서 자동 삭제
+        await _cleanup_customs_temp_r2(doc.storage_key, db)
+
+        return {
+            "status": "confirmed",
+            "doc_id": doc.id,
+            "order_id": order.id,
+            "reference_no": order.reference_no,
+            "serial_number": order.serial_number,
+            "model_name": order_model_name,
+            "dealer_name": order.dealer_company.name if order.dealer_company else None,
+            "clearance_date": _format_date_only(order.customs_clearance_date),
+            "mrn": doc.document_no,
+            "display_filename": doc.display_filename,
+        }
+
     # (5) 검수 함 무관/중복 문서 제외 처리
     @root_router.post("/documents/{doc_id}/reject", dependencies=user_deps)
     async def reject_pickup_document(
@@ -1447,6 +1908,8 @@ def create_warehouse_inbound_router(
         if not doc:
             raise HTTPException(status_code=404, detail="문서를 찾을 수 없습니다.")
 
+        is_customs = doc.doc_type == models.DocumentType.CUSTOMS
+        storage_key = doc.storage_key
         doc.match_status = models.DocumentMatchStatus.REJECTED
         doc.order_id = None
         if req and req.reason:
@@ -1455,6 +1918,8 @@ def create_warehouse_inbound_router(
             doc.extracted_json = meta
 
         db.commit()
+        if is_customs:
+            await _cleanup_customs_temp_r2(storage_key, db)
         return {"status": "rejected", "doc_id": doc.id}
 
     # (6) 보안 PDF 다운로드 (mode=url: 인증 fetch용 JSON Presigned URL / mode=presigned: 307 / mode=stream: 스트리밍)
@@ -1478,7 +1943,9 @@ def create_warehouse_inbound_router(
             .first()
         )
         if not doc:
-            raise HTTPException(status_code=404, detail="요청한 출고증 문서를 찾을 수 없습니다.")
+            raise HTTPException(status_code=404, detail="요청한 문서를 찾을 수 없습니다.")
+        if doc.doc_type == models.DocumentType.CUSTOMS:
+            raise HTTPException(status_code=404, detail="통관서류 PDF는 다운로드 대상이 아니며 판독 완료 후 자동 정리됩니다.")
 
         if _is_dealer_user(current_user):
             if (

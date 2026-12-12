@@ -18,7 +18,9 @@ bucket_name = "wmeins"
 
 [vars]
 RENDER_WEBHOOK_URL = "https://wme-system-backend.onrender.com/api/warehouse/inbound-pickup"
+RENDER_CUSTOMS_WEBHOOK_URL = "https://wme-system-backend.onrender.com/api/warehouse/inbound-customs"
 ALLOWED_FORWARDERS = "jypark@wiamachine.com,sales_eu@wiamachine.com"
 ALLOWED_WAREHOUSE_DOMAINS = "tco-transcargo.de"
 FALLBACK_BACKUP_EMAIL = "jypark@wiamachine.com"
 R2_PREFIX = "warehouse/pickup"
+R2_CUSTOMS_PREFIX = "warehouse/customs"
