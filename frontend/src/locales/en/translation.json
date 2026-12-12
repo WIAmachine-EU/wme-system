@@ -615,7 +615,7 @@
   },
   "dealer_sales_archive": {
     "list_title": "My Order List",
-    "header_customs": "CUSTOMS",
+    "header_customs": "Customs",
     "customs_pending": "Customs Clearance Pending",
     "customs_completed": "Cleared",
     "customs_modal_title": "Import Customs Clearance",

@@ -615,7 +615,7 @@
   },
   "dealer_sales_archive": {
     "list_title": "내 구매 내역",
-    "header_customs": "CUSTOMS",
+    "header_customs": "Customs",
     "customs_pending": "수입통관 대기 중",
     "customs_completed": "통관 완료",
     "customs_modal_title": "수입통관 완료 정보",

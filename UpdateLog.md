@@ -37,6 +37,12 @@
 * **통관 버튼 벡터 아이콘 교체**: `CustomsIcon` SVG를 4개 기둥·둥근 삼각 지붕·2단 하단 바 구조의 세관/관청형 `24x24` 벡터 아이콘으로 교체하여 데스크톱 테이블 버튼·모바일 카드 버튼·통관 완료 모달 제목 아이콘에 일괄 적용.
 * **한/영 리스트 항목명 `CUSTOMS` 통일**: `ko/translation.json`의 `dealer_sales_archive.header_customs` 및 `DealerSalesArchive.jsx` 폴백 문구를 `'CUSTOMS'`로 변경해 테이블 헤더·정렬 드롭다운(`CUSTOMS ▲/▼`)·모바일 버튼·`aria-label`이 한국어/영어 환경 모두 `CUSTOMS`로 일관되게 표시되도록 적용.
 
+### 7. `[내 구매 내역]` 리스트 항목 순서 재배치 및 대/소문자 구분 표기 적용 (`frontend/src/pages/dealer/DealerSalesArchive.jsx`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
+* **리스트 컬럼 순서 및 정확한 대/소문자 표기 반영**:
+  * 데스크톱 테이블 헤더·본문 셀, 정렬 드롭다운(`<select>`), 모바일 카드 메타 라벨, CSV `Export`의 컬럼 순서와 항목명을 **`*` → `Date` → `Order No` → `Model` → `NC` → `S/N` → `P/O` → `Port` → `Cargo` → `Customs` → `Pickup` → `Status`** 순으로 통일(`Port`를 `P/O` 우측으로 이동하고 `Status`를 `Pickup` 우측 끝으로 배치).
+  * 전역 `index.css`(`.data-table th { text-transform: uppercase; }`)에 의해 헤더 영문이 강제 대문자로 렌더링되지 않도록 `DealerSalesArchive.jsx`의 `renderSortHeader` `<th>` 스타일에 `textTransform: 'none'`을 적용해 다른 페이지에 영향 없이 원문 대/소문자 표기를 유지.
+  * `ko/translation.json`·`en/translation.json`의 `dealer_sales_archive.header_customs` 값도 `"Customs"`로 수정.
+
 ## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함·`Deliverynote`·`[WIA 창고]` 버튼·`[판매목록]` 수정 팝업 개편 및 Cloudflare 운영 정비
 
 ### 1. 백엔드 Gemini 기본 모델 `gemini-3.5-flash-lite` 통일 및 404 자동 폴백 (`backend/warehouse_inbound_router.py`, `backend/erp_upload_router.py`, `cloudflare-pickup-worker/README.md`)

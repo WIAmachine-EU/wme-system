@@ -341,7 +341,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
   const handleExportCSV = () => {
     if (sortedOrders.length === 0) return;
 
-    const headers = ['DATE', 'ORDER NO', 'MODEL', 'NC', 'S/N', 'P/O', 'STATUS', 'PORT', 'CARGO', 'CUSTOMS', 'PICKUP'];
+    const headers = ['Date', 'Order No', 'Model', 'NC', 'S/N', 'P/O', 'Port', 'Cargo', 'Customs', 'Pickup', 'Status'];
     const escapeCsv = (val) => `"${String(val ?? '-').replace(/"/g, '""')}"`;
     const rows = sortedOrders.map(order => {
       const clearanceDate = getCustomsClearanceDate(order);
@@ -352,14 +352,14 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
         escapeCsv(order.nc || '-'),
         escapeCsv(order.serial_number || '-'),
         escapeCsv(order.reference_no || '-'),
-        escapeCsv(getStatusLabel(order.current_status)),
         escapeCsv(getOrderPort(order)),
         escapeCsv(order.serial_number && order.has_cargo_detail ? 'cm / kg' : '-'),
         escapeCsv(clearanceDate ? new Date(clearanceDate).toLocaleDateString() : '-'),
         escapeCsv(
           formatPickupDateOnly(order.pickup_date || order.pickup_doc_date) ||
           (hasOrderPickupInfo(order) ? 'Picked Up' : '-')
-        )
+        ),
+        escapeCsv(getStatusLabel(order.current_status))
       ];
     });
 
@@ -469,6 +469,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
           width,
           textAlign: align,
           fontWeight: 'bold',
+          textTransform: 'none',
           cursor: 'pointer',
           userSelect: 'none',
           transition: 'all 0.2s',
@@ -591,28 +592,28 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
               title={t('common.sort_by', '정렬 기준')}
             >
               <option value="">{t('common.sort_default', '기본 정렬')}</option>
-              <option value="order_date_asc">DATE ▲ {t('common.sort_oldest', '(과거순)')}</option>
-              <option value="order_date_desc">DATE ▼ {t('common.sort_newest', '(최신순)')}</option>
-              <option value="order_no_asc">ORDER NO ▲</option>
-              <option value="order_no_desc">ORDER NO ▼</option>
-              <option value="model_asc">MODEL ▲ {t('common.sort_asc', '(오름차순)')}</option>
-              <option value="model_desc">MODEL ▼ {t('common.sort_desc', '(내림차순)')}</option>
+              <option value="order_date_asc">Date ▲ {t('common.sort_oldest', '(과거순)')}</option>
+              <option value="order_date_desc">Date ▼ {t('common.sort_newest', '(최신순)')}</option>
+              <option value="order_no_asc">Order No ▲</option>
+              <option value="order_no_desc">Order No ▼</option>
+              <option value="model_asc">Model ▲ {t('common.sort_asc', '(오름차순)')}</option>
+              <option value="model_desc">Model ▼ {t('common.sort_desc', '(내림차순)')}</option>
               <option value="nc_asc">NC ▲</option>
               <option value="nc_desc">NC ▼</option>
               <option value="sn_asc">S/N ▲</option>
               <option value="sn_desc">S/N ▼</option>
               <option value="po_asc">P/O ▲</option>
               <option value="po_desc">P/O ▼</option>
-              <option value="status_asc">STATUS ▲</option>
-              <option value="status_desc">STATUS ▼</option>
-              <option value="port_asc">PORT ▲</option>
-              <option value="port_desc">PORT ▼</option>
-              <option value="cargo_asc">CARGO ▲</option>
-              <option value="cargo_desc">CARGO ▼</option>
-              <option value="customs_asc">{t('dealer_sales_archive.header_customs', 'CUSTOMS')} ▲</option>
-              <option value="customs_desc">{t('dealer_sales_archive.header_customs', 'CUSTOMS')} ▼</option>
-              <option value="pickup_asc">PICKUP ▲</option>
-              <option value="pickup_desc">PICKUP ▼</option>
+              <option value="port_asc">Port ▲</option>
+              <option value="port_desc">Port ▼</option>
+              <option value="cargo_asc">Cargo ▲</option>
+              <option value="cargo_desc">Cargo ▼</option>
+              <option value="customs_asc">{t('dealer_sales_archive.header_customs', 'Customs')} ▲</option>
+              <option value="customs_desc">{t('dealer_sales_archive.header_customs', 'Customs')} ▼</option>
+              <option value="pickup_asc">Pickup ▲</option>
+              <option value="pickup_desc">Pickup ▼</option>
+              <option value="status_asc">Status ▲</option>
+              <option value="status_desc">Status ▼</option>
             </select>
             <button onClick={handleExportCSV} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', fontSize: '0.85rem' }}>
               <Download size={16} /> Export
@@ -659,14 +660,14 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                       </div>
                       
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>DATE</span>{order.dealer_order_date || order.created_at ? new Date(order.dealer_order_date || order.created_at).toLocaleDateString() : '-'}</div>
-                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>ORDER NO</span><span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{order.dealer_order_no || '-'}</span></div>
+                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Date</span>{order.dealer_order_date || order.created_at ? new Date(order.dealer_order_date || order.created_at).toLocaleDateString() : '-'}</div>
+                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Order No</span><span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{order.dealer_order_no || '-'}</span></div>
                         <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>NC</span>{order.nc || '-'}</div>
                         <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>S/N</span><span style={{ fontWeight: 600 }}>{order.serial_number || '-'}</span></div>
                         <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>P/O</span><span style={{ fontWeight: 500 }}>{order.reference_no || '-'}</span></div>
-                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>PORT</span><span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{getOrderPort(order)}</span></div>
+                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Port</span><span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{getOrderPort(order)}</span></div>
                         <div>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>PICKUP</span>
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Pickup</span>
                           {hasPickup ? (
                             <span style={{ color: 'rgb(10, 28, 143)', fontWeight: 600 }}>
                               {pickupDateText || t('dispatch.btn_pickup', '픽업')}
@@ -723,7 +724,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                             transition: 'all 0.2s'
                           }}
                         >
-                          <CustomsIcon size={15} /> {t('dealer_sales_archive.header_customs', 'CUSTOMS')}
+                          <CustomsIcon size={15} /> {t('dealer_sales_archive.header_customs', 'Customs')}
                         </button>
                         <button
                           type="button"
@@ -773,17 +774,17 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                   >
                     *
                   </th>
-                  {renderSortHeader('order_date', 'DATE', '8%', 'center')}
-                  {renderSortHeader('order_no', 'ORDER NO', '9%', 'center')}
-                  {renderSortHeader('model', 'MODEL', '11%', 'center')}
+                  {renderSortHeader('order_date', 'Date', '8%', 'center')}
+                  {renderSortHeader('order_no', 'Order No', '9%', 'center')}
+                  {renderSortHeader('model', 'Model', '11%', 'center')}
                   {renderSortHeader('nc', 'NC', '6%', 'center')}
                   {renderSortHeader('sn', 'S/N', '9%', 'center')}
                   {renderSortHeader('po', 'P/O', '9%', 'center')}
-                  {renderSortHeader('status', 'STATUS', '10%', 'center')}
-                  {renderSortHeader('port', 'PORT', '9%', 'center')}
-                  {renderSortHeader('cargo', 'CARGO', '9%', 'center')}
-                  {renderSortHeader('customs', t('dealer_sales_archive.header_customs', 'CUSTOMS'), '8%', 'center')}
-                  {renderSortHeader('pickup', 'PICKUP', '9%', 'center')}
+                  {renderSortHeader('port', 'Port', '9%', 'center')}
+                  {renderSortHeader('cargo', 'Cargo', '9%', 'center')}
+                  {renderSortHeader('customs', t('dealer_sales_archive.header_customs', 'Customs'), '8%', 'center')}
+                  {renderSortHeader('pickup', 'Pickup', '9%', 'center')}
+                  {renderSortHeader('status', 'Status', '10%', 'center')}
                 </tr>
               </thead>
               <tbody>
@@ -817,15 +818,6 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                         </td>
                         <td style={{ padding: '13px 12px', textAlign: 'center', fontWeight: 500, fontSize: '11px' }}>
                           {order.reference_no || '-'}
-                        </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
-                          <span style={{
-                            display: 'inline-block', width: '95px', textAlign: 'center', padding: '4px 8px', borderRadius: '4px',
-                            fontWeight: 600, whiteSpace: 'nowrap', fontSize: '11px',
-                            backgroundColor: `${statusColor}20`, color: statusColor, border: `1px solid ${statusColor}40`
-                          }}>
-                            {getStatusLabel(order.current_status)}
-                          </span>
                         </td>
                         <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
                           <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
@@ -865,7 +857,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                                 ? t('dealer_sales_archive.customs_btn_tooltip', '통관 완료 일자 확인')
                                 : t('dealer_sales_archive.customs_pending', '수입통관 대기 중')
                             }
-                            aria-label={t('dealer_sales_archive.header_customs', 'CUSTOMS')}
+                            aria-label={t('dealer_sales_archive.header_customs', 'Customs')}
                             style={{
                               background: isCustomsCleared ? 'rgb(10, 28, 143)' : 'transparent',
                               border: `1px solid ${isCustomsCleared ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
@@ -909,6 +901,15 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                           >
                             <Truck size={15} />
                           </button>
+                        </td>
+                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                          <span style={{
+                            display: 'inline-block', width: '95px', textAlign: 'center', padding: '4px 8px', borderRadius: '4px',
+                            fontWeight: 600, whiteSpace: 'nowrap', fontSize: '11px',
+                            backgroundColor: `${statusColor}20`, color: statusColor, border: `1px solid ${statusColor}40`
+                          }}>
+                            {getStatusLabel(order.current_status)}
+                          </span>
                         </td>
                       </tr>
                     );
