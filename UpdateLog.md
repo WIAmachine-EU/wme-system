@@ -11,8 +11,9 @@
 * **서버 기동 기존 대기 건 자동 정리 (`auto_apply_pending_matched_pickup_slips`, `main.py`)**:
   * `on_startup()`에서 기존에 `AUTO_MATCHED` + 미반영 상태로 검수 함에 남아 있던 3중 검증 통과 출고증을 주문에 즉시 자동 반영하고, 날짜 누락/모델 미검증 건은 `NEEDS_REVIEW`로 정규화. `_attach_pickup_document_flags()`도 자동 반영 완료 문서를 우선 대표 문서로 표시하도록 보강.
 
-### 2. `[WIA 창고]` 픽업 상세 팝업 `자동 반영` 배지 및 검수 함 사유 안내 보강 (`AdminDispatch.jsx`, `ko/en translation.json`)
+### 2. `[WIA 창고]` 픽업 상세 팝업 `자동 반영` 배지·런타임 오류 수정 및 검수 함 사유 안내 보강 (`AdminDispatch.jsx`, `ko/en translation.json`)
 * 픽업 상세 팝업(`PickupDetailModal`)에서 자동 반영 완료 문서를 **`자동 반영`**(`Auto-Applied`) 배지로 구분 표시하고 중복 확정 버튼을 숨김 처리.
+* `PickupDetailModal` 내부에 잘못 삽입되어 있던 미정의 `successMsg` 참조 블록을 제거해 픽업 버튼 클릭 시 빈 페이지로 전환되던 런타임 오류를 수정.
 * 검수 함(`PickupReviewQueueModal`)에서 `[재판독]`으로 즉시 자동 반영 완료 시 상단 녹색 완료 배너를 표시하고, `missing_pickup_date`·`model_unverified`·`sn_not_found` 등 검수 필요 사유별 안내 문구 및 한/영 다국어 키를 추가.
 
 ## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함·`Deliverynote`·`[WIA 창고]` 버튼·`[판매목록]` 수정 팝업 개편 및 Cloudflare 운영 정비

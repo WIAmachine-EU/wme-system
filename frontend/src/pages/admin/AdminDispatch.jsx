@@ -405,19 +405,7 @@ function PickupDetailModal({ isOpen, onClose, order, warehouseDisplay, isAdmin, 
             <span>{t('dispatch.pickup_docs_title', '연결된 창고 출고증 (PDF)')}</span>
           </div>
 
-          {successMsg && (
-          <div style={{
-            marginBottom: '12px', padding: '10px 12px', borderRadius: '8px',
-            background: 'rgba(4, 154, 67, 0.1)', border: '1px solid rgba(4, 154, 67, 0.3)',
-            color: '#049a43', fontSize: '0.82rem', fontWeight: 600,
-            display: 'flex', alignItems: 'center', gap: '6px'
-          }}>
-            <CheckCircle size={15} style={{ flexShrink: 0 }} />
-            <span>{successMsg}</span>
-          </div>
-        )}
-
-        {errorMsg && (
+          {errorMsg && (
             <div style={{
               marginBottom: '10px', padding: '10px 12px', borderRadius: '8px',
               background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)',
