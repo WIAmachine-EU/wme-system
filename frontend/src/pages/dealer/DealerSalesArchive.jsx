@@ -20,12 +20,14 @@ const CustomsIcon = ({ size = 15 }) => (
     <path
       fillRule="evenodd"
       clipRule="evenodd"
-      d="M4 0H13.414L21 7.586V10H19V9H12V2H4C3.448 2 3 2.448 3 3V22H14.5C14.88 22.78 15.38 23.45 16 24H1V3C1 1.343 2.343 0 4 0ZM14 3.414V7H17.586L14 3.414Z"
+      d="M24 10H0V7.5C0 6.18 0.72 5.28 1.9 4.68L10.7 0.4C11.52 0.02 12.48 0.02 13.3 0.4L22.1 4.68C23.28 5.28 24 6.18 24 7.5V10ZM22 8V7.22L12 2.02L2 7.22V8H22Z"
     />
-    <rect x="5" y="5" width="5" height="2" />
-    <rect x="5" y="9" width="5" height="2" />
-    <path d="M5 13H15C14.5 13.65 14.15 14.3 13.95 15H7V18H14V20H5V13Z" />
-    <path d="M21 13.17V12H19V13.17C17.27 13.56 16 14.88 16 16.5C16 18.43 17.57 19.25 20 19.25C21.38 19.25 22 19.7 22 20.25C22 20.8 21.38 21.25 20 21.25C18.8 21.25 18.1 20.83 17.9 20.25H16C16.22 21.82 17.43 22.92 19 23.25V24H21V23.25C22.7 22.88 24 21.62 24 20.15C24 18.22 22.43 17.25 20 17.25C18.62 17.25 18 16.8 18 16.25C18 15.7 18.62 15.25 20 15.25C21.1 15.25 21.8 15.65 22 16.25H24C23.78 14.78 22.6 13.54 21 13.17Z" />
+    <rect x="3" y="10" width="2" height="8" />
+    <rect x="8" y="10" width="2" height="8" />
+    <rect x="14" y="10" width="2" height="8" />
+    <rect x="19" y="10" width="2" height="8" />
+    <rect x="1" y="18" width="22" height="2" />
+    <rect x="0" y="22" width="24" height="2" />
   </svg>
 );
 
@@ -607,8 +609,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
               <option value="port_desc">PORT ▼</option>
               <option value="cargo_asc">CARGO ▲</option>
               <option value="cargo_desc">CARGO ▼</option>
-              <option value="customs_asc">{t('dealer_sales_archive.header_customs', '통관')} ▲</option>
-              <option value="customs_desc">{t('dealer_sales_archive.header_customs', '통관')} ▼</option>
+              <option value="customs_asc">{t('dealer_sales_archive.header_customs', 'CUSTOMS')} ▲</option>
+              <option value="customs_desc">{t('dealer_sales_archive.header_customs', 'CUSTOMS')} ▼</option>
               <option value="pickup_asc">PICKUP ▲</option>
               <option value="pickup_desc">PICKUP ▼</option>
             </select>
@@ -721,7 +723,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                             transition: 'all 0.2s'
                           }}
                         >
-                          <CustomsIcon size={15} /> {t('dealer_sales_archive.header_customs', '통관')}
+                          <CustomsIcon size={15} /> {t('dealer_sales_archive.header_customs', 'CUSTOMS')}
                         </button>
                         <button
                           type="button"
@@ -780,7 +782,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                   {renderSortHeader('status', 'STATUS', '10%', 'center')}
                   {renderSortHeader('port', 'PORT', '9%', 'center')}
                   {renderSortHeader('cargo', 'CARGO', '9%', 'center')}
-                  {renderSortHeader('customs', t('dealer_sales_archive.header_customs', '통관'), '8%', 'center')}
+                  {renderSortHeader('customs', t('dealer_sales_archive.header_customs', 'CUSTOMS'), '8%', 'center')}
                   {renderSortHeader('pickup', 'PICKUP', '9%', 'center')}
                 </tr>
               </thead>
@@ -863,7 +865,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                                 ? t('dealer_sales_archive.customs_btn_tooltip', '통관 완료 일자 확인')
                                 : t('dealer_sales_archive.customs_pending', '수입통관 대기 중')
                             }
-                            aria-label={t('dealer_sales_archive.header_customs', '통관')}
+                            aria-label={t('dealer_sales_archive.header_customs', 'CUSTOMS')}
                             style={{
                               background: isCustomsCleared ? 'rgb(10, 28, 143)' : 'transparent',
                               border: `1px solid ${isCustomsCleared ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
