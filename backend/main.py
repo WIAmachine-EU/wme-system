@@ -1505,7 +1505,7 @@ def get_orders(
     else:
         order_dtos = [schemas.OrderOut.model_validate(o) for o in orders_result]
     order_dtos = _attach_cargo_detail_flags(order_dtos, db)
-    if not is_dealer:
+    if not is_dealer_corp_stock_view:
         order_dtos = _attach_pickup_document_flags(order_dtos, db)
     return order_dtos
 
@@ -3927,7 +3927,10 @@ app.include_router(
 from warehouse_inbound_router import create_warehouse_inbound_router
 
 app.include_router(
-    create_warehouse_inbound_router(auth_dependency=_require_non_dealer)
+    create_warehouse_inbound_router(
+        auth_dependency=_require_non_dealer,
+        viewer_auth_dependency=get_current_aal2_user,
+    )
 )
 
 

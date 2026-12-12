@@ -1,7 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Search, FileSpreadsheet, Download, Box, Package, ChevronRight, X } from 'lucide-react';
+import { Search, FileSpreadsheet, Download, Box, Package, ChevronRight, X, Truck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
+import { formatWarehouseLocation } from '../../utils/masterCodeMatcher';
+import PickupDetailModal, {
+  formatPickupDateOnly,
+  hasOrderPickupInfo,
+} from '../../components/PickupDetailModal';
 
 const CubeIcon = ({ size = 14 }) => (
   <svg
@@ -263,8 +268,13 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
   const [selectedCustomsOrder, setSelectedCustomsOrder] = useState(null);
   const [selectedCustomsDate, setSelectedCustomsDate] = useState(null);
 
+  const [pickupModalOrder, setPickupModalOrder] = useState(null);
+
   const getCustomsClearanceDate = (order) =>
     order?.customs_clearance_date || order?.customs_completed_at || null;
+
+  const getWarehouseDisplay = (order) =>
+    formatWarehouseLocation(order?.warehouse, order?.destination_port, order?.shipment?.pod);
 
   const fetchSoldOrders = async () => {
     setLoading(true);
@@ -363,7 +373,10 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
         escapeCsv(getOrderPort(order)),
         escapeCsv(order.serial_number && order.has_cargo_detail ? 'cm / kg' : '-'),
         escapeCsv(clearanceDate ? new Date(clearanceDate).toLocaleDateString() : '-'),
-        escapeCsv(order.current_status === 'SOLD' ? 'Picked Up' : '-')
+        escapeCsv(
+          formatPickupDateOnly(order.pickup_date || order.pickup_doc_date) ||
+          (hasOrderPickupInfo(order) ? 'Picked Up' : '-')
+        )
       ];
     });
 
@@ -444,8 +457,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
         valB = getOrderPort(b);
         break;
       case 'pickup':
-        valA = a.current_status === 'SOLD' ? 'Picked Up' : '';
-        valB = b.current_status === 'SOLD' ? 'Picked Up' : '';
+        valA = formatPickupDateOnly(a.pickup_date || a.pickup_doc_date) || (hasOrderPickupInfo(a) ? '1' : '');
+        valB = formatPickupDateOnly(b.pickup_date || b.pickup_doc_date) || (hasOrderPickupInfo(b) ? '1' : '');
         break;
       default:
         return 0;
@@ -506,6 +519,15 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
     setCustomsModalOpen(true);
   };
 
+  const openPickupModal = (order) => {
+    if (!order) return;
+    setPickupModalOrder(order);
+  };
+
+  const activePickupOrder = pickupModalOrder
+    ? (orders.find(o => o.id === pickupModalOrder.id) || pickupModalOrder)
+    : null;
+
   return (
     <div className="page-body">
       <CargoDetailModal
@@ -519,6 +541,14 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
         onClose={() => setCustomsModalOpen(false)}
         order={selectedCustomsOrder}
         clearanceDate={selectedCustomsDate}
+      />
+      <PickupDetailModal
+        isOpen={Boolean(activePickupOrder)}
+        onClose={() => setPickupModalOrder(null)}
+        order={activePickupOrder}
+        warehouseDisplay={activePickupOrder ? getWarehouseDisplay(activePickupOrder) : '-'}
+        isAdmin={false}
+        fallbackDealerName={dealerCompanyName}
       />
 
       <div style={{ marginBottom: '24px', paddingTop: '4px', paddingLeft: '28px' }}>
@@ -601,7 +631,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
               {sortedOrders.length > 0 ? (
                 sortedOrders.map((order, index) => {
                   const statusColor = getStatusColor(order.current_status);
-                  const isPickedUp = order.current_status === 'SOLD';
+                  const hasPickup = hasOrderPickupInfo(order);
+                  const pickupDateText = formatPickupDateOnly(order.pickup_date || order.pickup_doc_date);
                   const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
                   const customsClearanceDate = getCustomsClearanceDate(order);
                   const isCustomsCleared = Boolean(customsClearanceDate);
@@ -638,7 +669,13 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                         <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>PORT</span><span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{getOrderPort(order)}</span></div>
                         <div>
                           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>PICKUP</span>
-                          {isPickedUp ? <span style={{ color: 'var(--success-color)', fontWeight: 600 }}>Picked Up</span> : <span>-</span>}
+                          {hasPickup ? (
+                            <span style={{ color: 'rgb(10, 28, 143)', fontWeight: 600 }}>
+                              {pickupDateText || t('dispatch.btn_pickup', '픽업')}
+                            </span>
+                          ) : (
+                            <span>-</span>
+                          )}
                         </div>
                       </div>
                       
@@ -688,6 +725,33 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                         >
                           <CustomsIcon size={15} /> {t('dealer_sales_archive.header_customs', '통관')}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => hasPickup && openPickupModal(order)}
+                          disabled={!hasPickup}
+                          className={hasPickup ? 'btn-wia-gold-hover' : undefined}
+                          title={
+                            hasPickup
+                              ? t('dispatch.pickup_completed_tooltip', '픽업 정보 및 창고 출고증 확인')
+                              : t('dispatch.pickup_pending', '픽업 대기 중')
+                          }
+                          aria-label={t('dispatch.header_pickup', '픽업')}
+                          style={{
+                            flex: 1,
+                            background: hasPickup ? 'rgb(10, 28, 143)' : 'transparent',
+                            border: `1px solid ${hasPickup ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
+                            color: hasPickup ? '#ffffff' : 'var(--text-muted)',
+                            fontFamily: 'SUITE, sans-serif',
+                            fontWeight: hasPickup ? 600 : 400,
+                            opacity: hasPickup ? 1 : 0.45,
+                            padding: '10px', borderRadius: '8px', fontSize: '14px',
+                            cursor: hasPickup ? 'pointer' : 'not-allowed',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          <Truck size={15} /> {t('dispatch.btn_pickup', '픽업')}
+                        </button>
                       </div>
                     </div>
                   )
@@ -726,7 +790,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                 {sortedOrders.length > 0 ? (
                   sortedOrders.map((order, index) => {
                     const statusColor = getStatusColor(order.current_status);
-                    const isPickedUp = order.current_status === 'SOLD';
+                    const hasPickup = hasOrderPickupInfo(order);
                     const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
                     const customsClearanceDate = getCustomsClearanceDate(order);
                     const isCustomsCleared = Boolean(customsClearanceDate);
@@ -817,11 +881,32 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                           </button>
                         </td>
                         <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
-                          {isPickedUp ? (
-                            <span style={{ color: 'var(--success-color)', fontWeight: 600 }}>Picked Up</span>
-                          ) : (
-                            <span style={{ color: 'var(--text-muted)' }}>-</span>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => hasPickup && openPickupModal(order)}
+                            disabled={!hasPickup}
+                            className={hasPickup ? 'btn-wia-gold-hover' : undefined}
+                            title={
+                              hasPickup
+                                ? t('dispatch.pickup_completed_tooltip', '픽업 정보 및 창고 출고증 확인')
+                                : t('dispatch.pickup_pending', '픽업 대기 중')
+                            }
+                            aria-label={t('dispatch.header_pickup', '픽업')}
+                            style={{
+                              background: hasPickup ? 'rgb(10, 28, 143)' : 'transparent',
+                              border: `1px solid ${hasPickup ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
+                              color: hasPickup ? '#ffffff' : 'var(--text-muted)',
+                              fontFamily: 'SUITE, sans-serif',
+                              fontWeight: hasPickup ? 600 : 400,
+                              opacity: hasPickup ? 1 : 0.45,
+                              padding: '5px 10px', borderRadius: '6px', fontSize: '11px',
+                              cursor: hasPickup ? 'pointer' : 'not-allowed',
+                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                              transition: 'all 0.2s'
+                            }}
+                          >
+                            <Truck size={15} />
+                          </button>
                         </td>
                       </tr>
                     );

@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-12] `[WIA 창고]` 출고증 자동 매칭 즉시 반영(방식 A) 전환, 검수 함 실패·불일치 전용 분리 및 OCR 일시 오류 자동 재시도 적용
+## [2026-12-12] `[WIA 창고]` 출고증 자동 매칭 즉시 반영(방식 A) 전환, 검수 함 분리 및 딜러 `[내 구매 내역]` `PICKUP` 버튼·팝업 동일 연동
 
 ### 1. 창고 출고증 3중 검증 즉시 자동 반영 및 검수 함 전용 분리 (`backend/warehouse_inbound_router.py`, `backend/main.py`)
 * **`S/N` + `모델명` + `픽업 날짜` 3중 검증 통과 시 즉시 반영 (`_match_machine_to_order`, `_apply_auto_matched_pickup_to_order`)**:
@@ -15,6 +15,19 @@
 * 픽업 상세 팝업(`PickupDetailModal`)에서 자동 반영 완료 문서를 **`자동 반영`**(`Auto-Applied`) 배지로 구분 표시하고 중복 확정 버튼을 숨김 처리.
 * `PickupDetailModal` 내부에 잘못 삽입되어 있던 미정의 `successMsg` 참조 블록을 제거해 픽업 버튼 클릭 시 빈 페이지로 전환되던 런타임 오류를 수정.
 * 검수 함(`PickupReviewQueueModal`)에서 `[재판독]`으로 즉시 자동 반영 완료 시 상단 녹색 완료 배너를 표시하고, `missing_pickup_date`·`model_unverified`·`sn_not_found` 등 검수 필요 사유별 안내 문구 및 한/영 다국어 키를 추가.
+
+### 3. 딜러 본인 소유 주문 픽업 정보·출고증 PDF 열람 RBAC 격리 API 보강 (`backend/main.py`, `backend/warehouse_inbound_router.py`)
+* **딜러 본인 주문 조회(`GET /api/orders`) 픽업 요약 플래그 공유**:
+  * `_attach_pickup_document_flags()`를 딜러가 본인 딜러사 주문(`[내 구매 내역]` 등)을 조회할 때도 부착하도록 확장해 `[WIA 창고]`와 동일한 픽업 완료·출고증 정보를 공유(법인 공용 가용재고 `is_dealer_corp_stock_view`에서는 비노출 격리 유지).
+* **소유권 기반 열람·다운로드 격리 (`warehouse_inbound_router.py`, `main.py`)**:
+  * `create_warehouse_inbound_router()`에 `viewer_auth_dependency=get_current_aal2_user`를 분리 적용하고, `GET /api/warehouse/orders/{order_id}/documents` 및 `GET /api/warehouse/documents/{doc_id}/download`에서 `_assert_dealer_owns_order()`로 딜러 본인 소유 주문의 `PICKUP_SLIP`(비-`REJECTED`)만 허용(타 딜러·법인재고·미매칭 문서는 `403 Forbidden` 차단). 관리자 전용 검수 함·재판독·확정·제외 엔드포인트는 기존 `_require_non_dealer` 보호를 그대로 유지.
+
+### 4. 공용 픽업 상세 팝업 분리 및 딜러 `[내 구매 내역]` `PICKUP` 트럭 버튼·팝업 UI 연동 (`frontend/src/components/PickupDetailModal.jsx`, `AdminDispatch.jsx`, `DealerSalesArchive.jsx`)
+* **공용 `PickupDetailModal` 컴포넌트 추출 (`frontend/src/components/PickupDetailModal.jsx`)**:
+  * `AdminDispatch.jsx`에 있던 픽업 상세·출고증 PDF 다운로드 모달 및 `hasOrderPickupInfo`·`formatPickupDateOnly`·`downloadPickupSlipPdf` 유틸을 공용 컴포넌트로 분리해 관리자·딜러 포털 간 중복 코드를 제거하고 동일한 UX/데이터 표현을 보장.
+* **`[내 구매 내역]` (`DealerSalesArchive.jsx`) `PICKUP` 트럭 아이콘 버튼·모달 연동**:
+  * 데스크톱 테이블 `PICKUP` 열의 기존 텍스트 표기를 `[WIA 창고]`와 동일한 트럭 아이콘(`<Truck size={15} />`) 버튼으로 개편해 픽업/출고증 데이터가 있으면 WIA Blue(`rgb(10, 28, 143)`) 활성 버튼, 없으면 비활성(`disabled`, 툴팁: `픽업 대기 중`)으로 표시.
+  * 클릭 시 공용 `PickupDetailModal`을 열어 **픽업 날짜(시간 제외 `YYYY-MM-DD`)**, **창고 위치**, **모델**, **S/N**, **딜러 이름** 및 **연결된 창고 출고증 PDF 다운로드**(`Deliverynote_...pdf`)를 동일하게 제공하며(관리자 확정 버튼 비노출), 모바일 카드 하단 액션 버튼·`PICKUP` 정렬·CSV `Export`도 픽업 일자 기준으로 동기화.
 
 ## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함·`Deliverynote`·`[WIA 창고]` 버튼·`[판매목록]` 수정 팝업 개편 및 Cloudflare 운영 정비
 

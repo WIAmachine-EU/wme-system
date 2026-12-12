@@ -768,12 +768,51 @@ def auto_apply_pending_matched_pickup_slips(db: Session) -> Dict[str, int]:
     return {"auto_applied": auto_applied, "moved_to_review": moved_to_review}
 
 
+def _is_dealer_user(user: Optional[models.CustomUser]) -> bool:
+    if not user or getattr(user, "role", None) is None:
+        return False
+    role_val = user.role.value if hasattr(user.role, "value") else str(user.role)
+    return str(role_val).strip().upper() == "DEALER"
+
+
+def _assert_dealer_owns_order(
+    current_user: Optional[models.CustomUser],
+    order: Optional[models.Order],
+) -> None:
+    """
+    [RBAC 강제 격리] DEALER 권한 사용자는 본인 딜러사 소유 주문의 출고증만 조회·다운로드할 수 있습니다.
+    """
+    if not _is_dealer_user(current_user):
+        return
+    if not current_user.dealer_company_id:
+        raise HTTPException(
+            status_code=403,
+            detail="해당 장비의 픽업 출고증에 대한 열람 권한이 없습니다.",
+        )
+    if order is None or order.dealer_company_id != current_user.dealer_company_id:
+        raise HTTPException(
+            status_code=403,
+            detail="본인 딜러사 소속 장비의 픽업 출고증만 열람·다운로드할 수 있습니다.",
+        )
+
+
 # =============================================================================
 # 5. FastAPI 라우터 팩토리
 # =============================================================================
-def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]] = None) -> APIRouter:
+def create_warehouse_inbound_router(
+    auth_dependency: Optional[Callable[..., Any]] = None,
+    viewer_auth_dependency: Optional[Callable[..., Any]] = None,
+) -> APIRouter:
     root_router = APIRouter(prefix="/api/warehouse", tags=["Warehouse Inbound & Documents"])
+    # 관리자/RSM 전용 관리 기능(검수 함, 재판독, 확정, 제외) 보호
     user_deps = [Depends(auth_dependency)] if auth_dependency is not None else []
+    # 문서 조회/다운로드 기능: viewer_auth_dependency가 지정되면 DEALER도 본인 소유 주문에 한해 허용
+    read_auth_dep = viewer_auth_dependency or auth_dependency
+
+    def _get_read_user_dep():
+        if read_auth_dep is not None:
+            return Depends(read_auth_dep)
+        return Depends(lambda: None)
 
     # (1) Cloudflare Email Worker -> Render FastAPI 수신 Webhook
     @root_router.post("/inbound-pickup")
@@ -897,9 +936,13 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
             }
         )
 
-    # (2) WIA 창고 페이지: 특정 주문(order_id)의 출고증 목록 조회
-    @root_router.get("/orders/{order_id}/documents", dependencies=user_deps)
-    async def list_order_documents(order_id: int, db: Session = Depends(get_db)):
+    # (2) WIA 창고 및 딜러 내 구매 내역: 특정 주문(order_id)의 출고증 목록 조회 (DEALER는 본인 소유 주문만 허용)
+    @root_router.get("/orders/{order_id}/documents")
+    async def list_order_documents(
+        order_id: int,
+        db: Session = Depends(get_db),
+        current_user: Optional[models.CustomUser] = _get_read_user_dep(),
+    ):
         order = (
             db.execute(
                 select(models.Order)
@@ -912,13 +955,19 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
             .scalars()
             .first()
         )
+        _assert_dealer_owns_order(current_user, order)
+
+        doc_filters = [
+            models.OrderDocument.order_id == order_id,
+            models.OrderDocument.match_status != models.DocumentMatchStatus.REJECTED,
+        ]
+        if _is_dealer_user(current_user):
+            doc_filters.append(models.OrderDocument.doc_type == models.DocumentType.PICKUP_SLIP)
+
         docs = (
             db.execute(
                 select(models.OrderDocument)
-                .where(
-                    models.OrderDocument.order_id == order_id,
-                    models.OrderDocument.match_status != models.DocumentMatchStatus.REJECTED,
-                )
+                .where(*doc_filters)
                 .order_by(models.OrderDocument.created_at.desc())
             )
             .scalars()
@@ -1329,7 +1378,7 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
         return {"status": "rejected", "doc_id": doc.id}
 
     # (6) 보안 PDF 다운로드 (mode=url: 인증 fetch용 JSON Presigned URL / mode=presigned: 307 / mode=stream: 스트리밍)
-    @root_router.get("/documents/{doc_id}/download", dependencies=user_deps)
+    @root_router.get("/documents/{doc_id}/download")
     async def download_order_document(
         doc_id: int,
         mode: str = Query(
@@ -1337,10 +1386,31 @@ def create_warehouse_inbound_router(auth_dependency: Optional[Callable[..., Any]
             description="'url'(프론트엔드 인증 fetch용 JSON Presigned URL), 'presigned'(307 리다이렉트), 또는 'stream'(PDF 직접 스트리밍)",
         ),
         db: Session = Depends(get_db),
+        current_user: Optional[models.CustomUser] = _get_read_user_dep(),
     ):
-        doc = db.get(models.OrderDocument, doc_id)
+        doc = (
+            db.execute(
+                select(models.OrderDocument)
+                .options(joinedload(models.OrderDocument.order))
+                .where(models.OrderDocument.id == doc_id)
+            )
+            .scalars()
+            .first()
+        )
         if not doc:
             raise HTTPException(status_code=404, detail="요청한 출고증 문서를 찾을 수 없습니다.")
+
+        if _is_dealer_user(current_user):
+            if (
+                doc.doc_type != models.DocumentType.PICKUP_SLIP
+                or doc.match_status == models.DocumentMatchStatus.REJECTED
+                or doc.order_id is None
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="본인 딜러사 소속 장비의 픽업 출고증만 다운로드할 수 있습니다.",
+                )
+            _assert_dealer_owns_order(current_user, doc.order)
 
         fname = normalize_pickup_display_filename(doc.display_filename, doc.original_filename)
         ascii_name = _safe_ascii_filename(fname)
