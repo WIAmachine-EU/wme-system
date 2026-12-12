@@ -678,8 +678,8 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
   );
 }
 
-const WAREHOUSE_ACTION_BTN_BG = '#9eadff';
-const WAREHOUSE_ACTION_BTN_TEXT = 'rgb(10, 28, 143)';
+const WAREHOUSE_ACTION_BTN_BG = '#b4e0fe';
+const WAREHOUSE_ACTION_BTN_TEXT = '#0a1c8f';
 
 const AGING_COLORS = {
   NORMAL: { color: 'rgb(4, 154, 67)', bg: 'rgba(4, 154, 67, 0.12)' },       // 일반 재고: rgb(4, 154, 67)
