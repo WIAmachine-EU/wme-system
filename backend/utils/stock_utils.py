@@ -23,6 +23,7 @@ from typing import Any, Optional, Set, Tuple
 from sqlalchemy.orm import Session
 
 import models
+from utils.warehouse_utils import EXPLICIT_EMPTY_WAREHOUSE, resolve_order_warehouse
 
 # 유럽법인(WME) 자체 재고 소유 표기 별칭
 CORPORATE_DEALER_ALIASES: Set[str] = {
@@ -122,6 +123,127 @@ def has_valid_order_no(val: Any) -> bool:
         return False
     if cleaned.replace("?", "").strip() == "":
         return False
+    return True
+
+
+def has_valid_serial_number(val: Any) -> bool:
+    """S/N(serial_number)가 유효한 값으로 존재하는지 판별."""
+    if val is None:
+        return False
+    cleaned = _clean_text(val)
+    if not cleaned or cleaned.lower() in EMPTY_ORDER_TOKENS:
+        return False
+    if cleaned.replace("?", "").strip() == "":
+        return False
+    return True
+
+
+def has_valid_invoice_month(val: Any) -> bool:
+    """INVOICE(sales_month) 값이 유효하게 저장되어 있는지 판별."""
+    if val is None:
+        return False
+    cleaned = _clean_text(val)
+    if not cleaned or cleaned.lower() in EMPTY_ORDER_TOKENS:
+        return False
+    if cleaned.replace("?", "").strip() == "":
+        return False
+    return True
+
+
+def clean_invoice_month(val: Any) -> Optional[str]:
+    """INVOICE(sales_month) 입력값의 공백/빈 토큰을 None으로 정규화."""
+    if not has_valid_invoice_month(val):
+        return None
+    return _clean_text(val)
+
+
+def should_transition_to_sold_by_invoice(
+    *,
+    reference_no: Any,
+    serial_number: Any,
+    sales_month: Any,
+) -> bool:
+    """
+    [판매목록]/[P/O 일괄 보충] 기준:
+    P/O(reference_no)와 S/N(serial_number)이 모두 존재하는 판매 건에
+    INVOICE(sales_month) 값이 저장되어 있으면 DB OrderStatus를 SOLD('Complete')로 전환해야 합니다.
+    """
+    ref_clean = _clean_text(reference_no)
+    if not ref_clean or ref_clean.lower() in EMPTY_ORDER_TOKENS:
+        return False
+    return has_valid_serial_number(serial_number) and has_valid_invoice_month(sales_month)
+
+
+def apply_invoice_sold_transition(
+    order: models.Order,
+    db: Session,
+    *,
+    changed_at: Optional[datetime.datetime] = None,
+    changed_by_id: Optional[int] = None,
+    reason: Optional[str] = None,
+    fallback_pod: Optional[str] = None,
+) -> bool:
+    """
+    P/O + S/N + INVOICE(sales_month) 조건을 충족하는 주문을 SOLD('Complete')로 전환합니다.
+    - 이미 SOLD 상태인 경우 중복 갱신하지 않고 False 반환.
+    - 픽업일(pickup_date)이 없는 선매출 건이 [WIA 창고] 목록에 계속 유지될 때 위치가 비어 있으면
+      도착항 기준으로 공식 창고명을 보정합니다.
+    - changed_by_id가 제공되면 OrderStatusHistory 이력을 자동 기록합니다.
+    """
+    if order is None:
+        return False
+    if not should_transition_to_sold_by_invoice(
+        reference_no=order.reference_no,
+        serial_number=order.serial_number,
+        sales_month=order.sales_month,
+    ):
+        return False
+
+    now = changed_at or datetime.datetime.utcnow()
+    prev_status = order.current_status
+    status_changed = prev_status != models.OrderStatus.SOLD
+
+    order.is_timeline_completed = True
+    order.is_corporate_stock = False
+    order.stock_type = "DEALER_ORDER"
+    clear_corporate_stock_links(order, db)
+
+    if order.pickup_date is None and (not order.warehouse or order.warehouse == EXPLICIT_EMPTY_WAREHOUSE):
+        eff_pod = fallback_pod
+        if eff_pod is None and getattr(order, "shipment", None) is not None:
+            eff_pod = order.shipment.pod
+        resolved_wh = resolve_order_warehouse(
+            order.warehouse,
+            order.destination_port,
+            fallback_port=eff_pod,
+        )
+        if resolved_wh:
+            order.warehouse = resolved_wh
+
+    if not status_changed:
+        return False
+
+    order.current_status = models.OrderStatus.SOLD
+    order.current_status_changed_at = now
+
+    if changed_by_id is not None and order.id is not None and prev_status is not None:
+        db.add(
+            models.OrderStatusHistory(
+                order_id=order.id,
+                from_status=prev_status,
+                to_status=models.OrderStatus.SOLD,
+                direction=models.OrderDirection.FORWARD,
+                changed_by_id=changed_by_id,
+                changed_at=now,
+                reason=reason or "INVOICE 저장에 따른 판매 완료(SOLD) 자동 전환",
+                snapshot={
+                    "sales_month": order.sales_month,
+                    "serial_number": order.serial_number,
+                    "pickup_date": order.pickup_date.isoformat() if order.pickup_date else None,
+                },
+            )
+        )
+
     return True
 
 

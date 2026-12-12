@@ -50,11 +50,13 @@ from utils.pii_sanitizer import sanitize_tabular_data_with_stats, sanitize_unmap
 from utils.stock_utils import (
     CORPORATE_DEALER_ALIASES,
     PRESERVED_CORPORATE_STOCK_TYPES,
+    apply_invoice_sold_transition,
     clear_corporate_stock_links,
     is_confirmed_dealer_order,
     is_corporate_dealer_name,
     is_non_wme_dealer_name,
     resolve_stock_classification,
+    should_transition_to_sold_by_invoice,
 )
 
 logger = logging.getLogger(__name__)
@@ -2336,6 +2338,7 @@ def _compute_enrichment_preview(
     total_fields_to_fill = 0
     total_anomalies_excluded = 0
     dealer_order_convert_count = 0
+    sold_status_convert_count = 0
     field_fill_counts: Counter = Counter()
     po_type_counts: Counter = Counter()
 
@@ -2492,7 +2495,31 @@ def _compute_enrichment_preview(
             target_dealer_id = excel_dealer_obj.id
             target_dealer_name = excel_dealer_obj.name
 
-        if not fill_fields and not will_convert_to_dealer_order and target_dealer_id is None:
+        effective_sn = (
+            existing_order.serial_number
+            if not _is_db_value_empty(existing_order.serial_number)
+            else fill_fields.get("serial_number")
+        )
+        effective_sales_month = (
+            existing_order.sales_month
+            if not _is_db_value_empty(existing_order.sales_month)
+            else fill_fields.get("sales_month")
+        )
+        will_transition_to_sold = bool(
+            existing_order.current_status != models.OrderStatus.SOLD
+            and should_transition_to_sold_by_invoice(
+                reference_no=ref_no,
+                serial_number=effective_sn,
+                sales_month=effective_sales_month,
+            )
+        )
+
+        if (
+            not fill_fields
+            and not will_convert_to_dealer_order
+            and target_dealer_id is None
+            and not will_transition_to_sold
+        ):
             no_change_count += 1
             continue
 
@@ -2500,6 +2527,8 @@ def _compute_enrichment_preview(
         po_type_counts[po_type] += 1
         if will_convert_to_dealer_order:
             dealer_order_convert_count += 1
+        if will_transition_to_sold:
+            sold_status_convert_count += 1
 
         enrich_rows.append({
             "row_uid": f"e{row['excel_row']}_{ref_no}",
@@ -2514,6 +2543,7 @@ def _compute_enrichment_preview(
             "target_dealer_id": target_dealer_id,
             "target_dealer_name": target_dealer_name,
             "will_convert_to_dealer_order": will_convert_to_dealer_order,
+            "will_transition_to_sold": will_transition_to_sold,
             "db_model": db_model.model_name if db_model else (db_model.model_code if db_model else "-"),
             "fill_count": len(fill_fields),
             "fill_fields": fill_fields,
@@ -2531,7 +2561,11 @@ def _compute_enrichment_preview(
 
     enrich_rows.sort(
         key=lambda x: (
-            -(x["fill_count"] + (1 if x.get("will_convert_to_dealer_order") else 0)),
+            -(
+                x["fill_count"]
+                + (1 if x.get("will_convert_to_dealer_order") else 0)
+                + (1 if x.get("will_transition_to_sold") else 0)
+            ),
             x["reference_no"],
         )
     )
@@ -2546,6 +2580,7 @@ def _compute_enrichment_preview(
             "enrich_a_order_count": po_type_counts["A"],
             "enrich_f_order_count": po_type_counts["F"],
             "dealer_order_convert_count": dealer_order_convert_count,
+            "sold_status_convert_count": sold_status_convert_count,
             "total_fields_to_fill": total_fields_to_fill,
             "no_change_count": no_change_count,
             "unmatched_po_count": len(unmatched_rows),
@@ -2598,9 +2633,18 @@ def _execute_atomic_enrichment(req: ApplyEnrichRequest, db: Session) -> Dict[str
     fields_filled_total = 0
     dealer_orders_converted = 0
     converted_reference_nos: List[str] = []
+    sold_status_converted = 0
+    sold_converted_reference_nos: List[str] = []
     field_fill_counts: Counter = Counter()
     skipped_details: List[Dict[str, str]] = []
     claimed_sns: Set[str] = set()
+    admin_user = (
+        db.query(models.CustomUser)
+        .filter(models.CustomUser.role == models.UserRole.SCM_ADMIN)
+        .order_by(models.CustomUser.id.asc())
+        .first()
+    )
+    admin_user_id = admin_user.id if admin_user is not None else None
 
     try:
         for item in req.items:
@@ -2682,6 +2726,24 @@ def _execute_atomic_enrichment(req: ApplyEnrichRequest, db: Session) -> Dict[str
                 field_fill_counts[f_name] += 1
 
             changed_this_order = False
+            fallback_pod = None
+            if existing_order.shipment_id:
+                sh_obj = cache.shipments_by_id.get(existing_order.shipment_id)
+                fallback_pod = sh_obj.pod if sh_obj is not None else None
+
+            # P/O + S/N 보유 건에 INVOICE(sales_month) 값이 존재하면 DB OrderStatus -> SOLD('Complete') 자동 전환
+            if apply_invoice_sold_transition(
+                existing_order,
+                db,
+                changed_at=now,
+                changed_by_id=admin_user_id,
+                reason="P/O 일괄 보충 INVOICE 저장에 따른 판매 완료(SOLD) 자동 전환",
+                fallback_pod=fallback_pod,
+            ):
+                sold_status_converted += 1
+                sold_converted_reference_nos.append(ref_no)
+                changed_this_order = True
+
             db_dealer = cache.dealers_by_id.get(existing_order.dealer_company_id)
             db_dealer_name = db_dealer.name if db_dealer else None
 
@@ -2754,6 +2816,8 @@ def _execute_atomic_enrichment(req: ApplyEnrichRequest, db: Session) -> Dict[str
         "fields_filled_total": fields_filled_total,
         "dealer_orders_converted": dealer_orders_converted,
         "converted_reference_nos": converted_reference_nos,
+        "sold_status_converted": sold_status_converted,
+        "sold_converted_reference_nos": sold_converted_reference_nos,
         "field_fill_counts": dict(field_fill_counts),
         "skipped_details": skipped_details,
         "committed_at": now.isoformat(),
@@ -2794,11 +2858,12 @@ def _build_enrich_preview_excel(preview_data: Dict[str, Any]) -> bytes:
     for r_i, row in enumerate(preview_data.get("enrich_rows", []), 2):
         fd = row.get("fill_display") or {}
         anom_txt = " / ".join(a["reason"] for a in (row.get("anomalies") or []))
-        status_transition = (
-            f"{row.get('current_stock_type') or 'AVAILABLE'} → DEALER_ORDER (재고제외)"
-            if row.get("will_convert_to_dealer_order")
-            else ""
-        )
+        status_parts = []
+        if row.get("will_convert_to_dealer_order"):
+            status_parts.append(f"{row.get('current_stock_type') or 'AVAILABLE'} → DEALER_ORDER (재고제외)")
+        if row.get("will_transition_to_sold"):
+            status_parts.append(f"{row.get('current_status') or '-'} → SOLD (Complete)")
+        status_transition = " / ".join(status_parts)
         dealer_disp = (
             f"{row['db_dealer']} → {row['target_dealer_name']}"
             if row.get("target_dealer_name")

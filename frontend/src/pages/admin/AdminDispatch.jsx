@@ -748,7 +748,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
   const fetchDispatchOrders = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/orders?status_filter=IN_STOCK');
+      const res = await fetch('/api/orders?status_filter=IN_STOCK&include_presale_warehouse=true');
       const data = await res.json();
       if (Array.isArray(data)) {
         setOrders(data);

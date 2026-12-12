@@ -181,7 +181,11 @@ def _update_db(extracted_data: List[dict]):
         for sn in updated_sns:
             orders = db.query(models.Order).filter(models.Order.serial_number == sn).all()
             for order in orders:
-                order.current_status = models.OrderStatus.IN_STOCK
+                if order.current_status not in (
+                    models.OrderStatus.DISPATCHED,
+                    models.OrderStatus.SOLD,
+                ):
+                    order.current_status = models.OrderStatus.IN_STOCK
                 
         db.commit()
         print(f"[AI Cargo Parser] Successfully saved details and updated orders for S/Ns: {updated_sns}")

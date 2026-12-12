@@ -853,6 +853,21 @@ export default function OrderEnrichPanel({
                                     </span>
                                   </span>
                                 )}
+                                {row.will_transition_to_sold && (
+                                  <span
+                                    className="erp-sync-diff-pill"
+                                    style={{
+                                      background: "rgba(16, 185, 129, 0.12)",
+                                      borderColor: "rgba(16, 185, 129, 0.35)",
+                                      color: "#047857",
+                                    }}
+                                  >
+                                    <strong>{isKo ? "진행상태:" : "OrderStatus:"}</strong>{" "}
+                                    <span className="erp-sync-diff-old">{row.current_status || "-"}</span>
+                                    <span>→</span>
+                                    <span>SOLD (Complete)</span>
+                                  </span>
+                                )}
                                 {row.target_dealer_name && (
                                   <span className="erp-sync-diff-pill enrich-pill">
                                     <strong>{isKo ? "딜러:" : "DEALER:"}</strong>{" "}

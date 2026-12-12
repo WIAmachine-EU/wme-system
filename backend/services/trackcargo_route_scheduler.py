@@ -155,10 +155,18 @@ async def sync_routes_every_2hours() -> Dict[str, Any]:
                             shipment.route_updated_at = datetime.now(timezone.utc)
                             
                             # 연결된 주문 선박명 및 도착 완료 상태(가이드 v5.0) 자동 동기화
+                            # 이미 입고(IN_STOCK)/출고(DISPATCHED)/판매완료(SOLD) 상태인 주문은 역행 방지
                             for order in shipment.orders:
                                 if parsed.get("vessel_name") and order.vessel != parsed.get("vessel_name"):
                                     order.vessel = parsed.get("vessel_name")
-                                if parsed.get("is_arrived"):
+                                if (
+                                    parsed.get("is_arrived")
+                                    and order.current_status not in (
+                                        models.OrderStatus.IN_STOCK,
+                                        models.OrderStatus.DISPATCHED,
+                                        models.OrderStatus.SOLD,
+                                    )
+                                ):
                                     order.current_status = models.OrderStatus.ARRIVED
                                     if not order.actual_date and shipment.eta:
                                         order.actual_date = shipment.eta

@@ -43,6 +43,16 @@
   * 전역 `index.css`(`.data-table th { text-transform: uppercase; }`)에 의해 헤더 영문이 강제 대문자로 렌더링되지 않도록 `DealerSalesArchive.jsx`의 `renderSortHeader` `<th>` 스타일에 `textTransform: 'none'`을 적용해 다른 페이지에 영향 없이 원문 대/소문자 표기를 유지.
   * `ko/translation.json`·`en/translation.json`의 `dealer_sales_archive.header_customs` 값도 `"Customs"`로 수정.
 
+### 8. `SOLD` → `Complete` 표기 변경 및 `P/O`·`S/N`·`INVOICE` 저장 시 `SOLD` 자동 전환·`[WIA 창고]` 선매출 유지 (`backend/utils/stock_utils.py`, `backend/main.py`, `backend/erp_upload_router.py`, `frontend/`)
+* **딜러 포털 `OrderStatus.SOLD` 표기 `'Complete'` 통일 (`DealerSalesArchive.jsx`, `DealerDashboard.jsx`)**:
+  * `[내 구매 내역]` 및 `딜러 대시보드 최근 내역`의 `getStatusLabel()`에서 `SOLD` 상태 표시 텍스트를 기존 `'Picked Up'`에서 **`'Complete'`**로 변경.
+* **`P/O` + `S/N` + `INVOICE`(`sales_month`) 기준 `DB OrderStatus = 'SOLD'` 자동 전환 (`stock_utils.py`, `main.py`, `erp_upload_router.py`, `OrderEnrichPanel.jsx`)**:
+  * `should_transition_to_sold_by_invoice()` / `apply_invoice_sold_transition()` 공용 유틸을 추가해 `P/O`와 `S/N`이 모두 존재하고 유효한 `INVOICE`(`sales_month`)가 저장되면 자동으로 `current_status = SOLD`, `is_timeline_completed = True`, `is_corporate_stock = False`, `stock_type = 'DEALER_ORDER'`로 전환하고 `OrderStatusHistory`에 이력을 기록(`S/N` 미입력 건은 전환 제외).
+  * `[판매목록]` 상세 수정(`PATCH /api/orders/{id}`) 및 신규 생성(`POST /api/orders`), `P/O` 기준 주문 정보 일괄 보충 엑셀(`_compute_enrichment_preview` / `_execute_atomic_enrichment`, 미리보기 `SOLD (Complete)` 배지 표시), 서버 기동(`on_startup()`) 시 기존 DB 기등록 `INVOICE` 건 일괄 동기화까지 동일 규칙을 전 경로에 적용.
+  * `trackcargo_route_scheduler.py` 및 `ai_cargo_parser.py`에 상태 역행 방어 가드를 추가해 `SOLD`/`DISPATCHED` 주문이 `ARRIVED`/`IN_STOCK`으로 되돌아가지 않도록 보호.
+* **픽업일(`pickup_date`) 없는 선매출 장비 `[WIA 창고]` 목록 계속 유지 (`main.py`, `AdminDispatch.jsx`)**:
+  * `GET /api/orders`에 `include_presale_warehouse=true` 옵션을 추가하고 `[WIA 창고]`(`AdminDispatch.jsx`)가 이를 호출해 `IN_STOCK`뿐 아니라 **`SOLD`이면서 `pickup_date`가 없고 `INVOICE`가 등록된 선매출 장비**도 창고 목록에 유지(이후 `[출고 처리]`·출고증 PDF·`[판매목록]` 픽업일 등록으로 `pickup_date`가 저장되면 창고 목록에서 제외).
+
 ## [2026-12-11] Gemini 기본 모델 최신화(`gemini-3.5-flash-lite`), 출고증 검수 함·`Deliverynote`·`[WIA 창고]` 버튼·`[판매목록]` 수정 팝업 개편 및 Cloudflare 운영 정비
 
 ### 1. 백엔드 Gemini 기본 모델 `gemini-3.5-flash-lite` 통일 및 404 자동 폴백 (`backend/warehouse_inbound_router.py`, `backend/erp_upload_router.py`, `cloudflare-pickup-worker/README.md`)

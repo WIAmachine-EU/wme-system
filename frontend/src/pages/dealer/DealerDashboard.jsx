@@ -89,7 +89,7 @@ export default function DealerDashboard({ isMobileView, setActiveTab, dealerComp
       case 'PORT_ARRIVED': return 'Arrived';
       case 'IN_STOCK': return 'In Warehouse';
       case 'DISPATCHED': return 'Dispatched';
-      case 'SOLD': return 'Picked Up';
+      case 'SOLD': return 'Complete';
       default: return status || '-';
     }
   };

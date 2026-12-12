@@ -47,11 +47,15 @@ from utils.warehouse_utils import (
 )
 from utils.stock_utils import (
     CORPORATE_STOCK_TYPES,
+    apply_invoice_sold_transition,
+    clean_invoice_month,
     clear_corporate_stock_links,
+    has_valid_invoice_month,
     is_confirmed_dealer_order,
     is_corporate_dealer_name,
     is_order_eligible_for_wia_stock_list,
     resolve_stock_classification,
+    should_transition_to_sold_by_invoice,
 )
 
 app = FastAPI(
@@ -521,6 +525,33 @@ def on_startup():
             seed_v3_shipment_data(db)
         except Exception as e:
             print("Error seeding v3.0 route data:", e)
+            db.rollback()
+
+        # [INVOICE 기등록 건 SOLD('Complete') 일괄 동기화]
+        # - P/O와 S/N이 모두 존재하고 INVOICE(sales_month) 값이 저장된 기존 주문을 SOLD로 정규화합니다.
+        # - 픽업일(pickup_date)이 없는 선매출 건은 [WIA 창고](include_presale_warehouse=true) 목록에 계속 유지됩니다.
+        try:
+            invoice_candidates = (
+                db.query(models.Order)
+                .filter(
+                    models.Order.current_status != models.OrderStatus.SOLD,
+                    models.Order.sales_month.isnot(None),
+                    models.Order.serial_number.isnot(None),
+                )
+                .all()
+            )
+            invoice_sold_synced = 0
+            sync_now = datetime.utcnow()
+            for ord_obj in invoice_candidates:
+                if apply_invoice_sold_transition(ord_obj, db, changed_at=sync_now):
+                    invoice_sold_synced += 1
+            if invoice_sold_synced > 0:
+                db.commit()
+                logger.info(
+                    f"[Startup] Synced {invoice_sold_synced} invoiced orders (P/O+S/N+INVOICE) to SOLD."
+                )
+        except Exception as e:
+            logger.error(f"Error syncing invoiced orders to SOLD: {e}")
             db.rollback()
 
         # [창고 위치(warehouse) 정규화 및 오염 데이터(선박명·숫자 '1'·비창고 항구명) 자동 정화]
@@ -1414,6 +1445,7 @@ def get_orders(
     dealer_id: Optional[int] = Query(None, description="DEALER 권한인 경우 본인 회사 ID만 조회"),
     rsm_id: Optional[int] = Query(None, description="RSM 권한인 경우 본인 담당 지역 주문만 조회"),
     status_filter: Optional[models.OrderStatus] = Query(None, description="상태값 필터"),
+    include_presale_warehouse: bool = Query(False, description="WIA 창고 조회 시 픽업일 없는 선매출(SOLD + INVOICE) 장비 포함 여부"),
     is_corporate_stock: Optional[bool] = Query(None, description="법인 재고 여부 필터"),
     exclude_completed: bool = Query(False, description="출고/판매완료된 항목 제외 여부"),
     sales_archive: bool = Query(False, description="판매목록 조회 여부 (A번호 주문 전체 + 판매완료된 F번호 주문)"),
@@ -1444,7 +1476,21 @@ def get_orders(
     if rsm_id:
         query = query.filter(models.Order.rsm_user_id == rsm_id)
     if status_filter:
-        query = query.filter(models.Order.current_status == status_filter)
+        if include_presale_warehouse and status_filter == models.OrderStatus.IN_STOCK:
+            query = query.filter(
+                or_(
+                    models.Order.current_status == models.OrderStatus.IN_STOCK,
+                    and_(
+                        models.Order.current_status == models.OrderStatus.SOLD,
+                        models.Order.pickup_date.is_(None),
+                        models.Order.sales_month.isnot(None),
+                        func.trim(models.Order.sales_month) != "",
+                        func.trim(models.Order.sales_month) != "-",
+                    ),
+                )
+            )
+        else:
+            query = query.filter(models.Order.current_status == status_filter)
     if sales_archive:
         query = query.filter(
             or_(
@@ -1486,6 +1532,16 @@ def get_orders(
                 )
             )
     orders_result = query.order_by(models.Order.id.desc()).all()
+    if include_presale_warehouse and status_filter == models.OrderStatus.IN_STOCK and orders_result:
+        orders_result = [
+            o for o in orders_result
+            if o.current_status == models.OrderStatus.IN_STOCK
+            or (
+                o.current_status == models.OrderStatus.SOLD
+                and o.pickup_date is None
+                and has_valid_invoice_month(o.sales_month)
+            )
+        ]
     if is_corporate_stock is True and orders_result:
         dealers_name_by_id = {
             d.id: d.name for d in db.query(models.DealerCompany).all()
@@ -1555,7 +1611,22 @@ def create_order(
     )
 
     # SALES PRICE(판매가)는 딜러 주문(A발주 또는 딜러주문 확정 F발주)에 적용
+    cleaned_sales_month = clean_invoice_month(payload.sales_month)
+    is_invoiced_sold = should_transition_to_sold_by_invoice(
+        reference_no=payload.reference_no,
+        serial_number=payload.serial_number,
+        sales_month=cleaned_sales_month,
+    )
+    if is_invoiced_sold:
+        is_corp_stock = False
+        stock_type = "DEALER_ORDER"
     effective_sales_price = payload.sales_price if not is_corp_stock else None
+    initial_warehouse = normalize_warehouse_value(payload.warehouse)
+    if is_invoiced_sold and not initial_warehouse:
+        initial_warehouse = resolve_order_warehouse(
+            payload.warehouse,
+            payload.destination_port,
+        )
 
     new_order = models.Order(
         reference_no=payload.reference_no,
@@ -1564,19 +1635,20 @@ def create_order(
         dealer_company_id=payload.dealer_company_id,
         rsm_user_id=payload.rsm_user_id,
         is_corporate_stock=is_corp_stock,
+        is_timeline_completed=is_invoiced_sold,
         stock_type=stock_type,
-        current_status=models.OrderStatus.CONFIRMED,
+        current_status=models.OrderStatus.SOLD if is_invoiced_sold else models.OrderStatus.CONFIRMED,
         etd=payload.etd,
         eta=payload.eta,
         nc=payload.nc,
         incoterms=payload.incoterms,
         destination_port=payload.destination_port,
-        warehouse=normalize_warehouse_value(payload.warehouse),
+        warehouse=initial_warehouse,
         detail_spec=payload.detail_spec,
         price=payload.price,
         sales_price=effective_sales_price,
         order_month=_normalize_order_month(payload.order_month),
-        sales_month=payload.sales_month,
+        sales_month=cleaned_sales_month,
         dealer_order_date=payload.dealer_order_date,
         dealer_order_no=payload.dealer_order_no,
         delivery_request_date=payload.delivery_request_date
@@ -1692,15 +1764,25 @@ def update_order_info(
     if "order_month" in payload.model_fields_set:
         order.order_month = _normalize_order_month(payload.order_month)
     if "sales_month" in payload.model_fields_set:
-        order.sales_month = payload.sales_month
+        order.sales_month = clean_invoice_month(payload.sales_month)
     if "pickup_date" in payload.model_fields_set:
         order.pickup_date = payload.pickup_date
         if payload.pickup_date is not None:
-            order.current_status = models.OrderStatus.SOLD
+            if order.current_status != models.OrderStatus.SOLD:
+                order.current_status = models.OrderStatus.SOLD
+                order.current_status_changed_at = datetime.utcnow()
             order.is_timeline_completed = True
             order.is_corporate_stock = False
             order.stock_type = "DEALER_ORDER"
             clear_corporate_stock_links(order, db)
+
+    # [판매목록] P/O + S/N 보유 건에 INVOICE(sales_month) 저장 시 DB OrderStatus -> SOLD('Complete') 자동 전환
+    apply_invoice_sold_transition(
+        order,
+        db,
+        changed_by_id=current_user.id,
+        reason="[판매목록] INVOICE 저장에 따른 판매 완료(SOLD) 자동 전환",
+    )
     if "dealer_order_date" in payload.model_fields_set:
         order.dealer_order_date = payload.dealer_order_date
     elif hasattr(payload, 'dealer_order_date') and payload.dealer_order_date is not None:
@@ -1804,6 +1886,10 @@ def update_order_status(
             order.pickup_date = datetime.utcnow()
         if not order.sales_month:
             order.sales_month = datetime.utcnow().strftime("%Y.%m")
+        order.is_timeline_completed = True
+        order.is_corporate_stock = False
+        order.stock_type = "DEALER_ORDER"
+        clear_corporate_stock_links(order, db)
     
     if payload.eta:
         order.eta = payload.eta
