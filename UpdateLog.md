@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-13] `[WIA 창고]` `화물정보`·`통관`·`픽업`·`진행` 정렬 기능 및 버튼 색상(`rgb(205, 170, 125)` / 호버 `rgb(226, 227, 228)`) 개편
+## [2026-12-13] `[WIA 창고]`·`[내 구매 내역]` 액션 버튼 색상(`rgb(205, 170, 125)` / 호버 `rgb(226, 227, 228)`) 및 `[WIA 창고]` 4개 항목 정렬 개편
 
 ### 1. `[WIA 창고]` 4개 항목 정렬 기능 추가 및 버튼·마우스 오버 색상 개편 (`frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/index.css`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
 * **`화물정보`·`통관`·`픽업`·`진행` 컬럼 정렬 기능 확장**:
@@ -11,6 +11,11 @@
   * 데스크톱 테이블 및 모바일 카드 뷰의 `화물정보(cm/kg)`, `통관`, `픽업` 활성 버튼과 `진행(출고)` 버튼의 기본 배경·테두리를 `rgb(205, 170, 125)`, 텍스트·아이콘을 `rgb(255, 255, 255)`로 통일 적용.
   * `index.css`에 전용 `.btn-wia-warehouse-hover:not(:disabled):hover` 클래스를 신설해 마우스 오버 시 배경·테두리를 `rgb(226, 227, 228)`, 텍스트·아이콘을 `rgb(10, 28, 143)`으로 전환(타 페이지 `.btn-wia-gold-hover` 및 비활성 버튼 영향 없음).
   * `진행` 항목 버튼의 한국어 표기(`dispatch.btn_dispatch`)를 기존 `'출고 처리'`에서 **`'출고'`**로 간결하게 변경.
+
+### 2. 딜러 포털 `[내 구매 내역]` `Cargo`·`Customs`·`Pickup`·`Summary` 버튼 색상 통일 (`frontend/src/pages/dealer/DealerSalesArchive.jsx`)
+* **4개 항목 활성 버튼 색상 및 호버 효과 일원화**:
+  * 데스크톱 테이블 및 모바일 카드 뷰의 `Cargo`(`cm / kg`), `Customs`, `Pickup`, `Summary` 활성 버튼에 `getDealerActionBtnStyle` 공용 헬퍼를 도입해 기본 배경·테두리 `rgb(205, 170, 125)` 및 텍스트·아이콘 `rgb(255, 255, 255)`를 공통 적용.
+  * `frontend/src/index.css`의 `.btn-wia-warehouse-hover:not(:disabled):hover` 클래스를 재사용해 마우스 오버 시 배경·테두리 `rgb(226, 227, 228)` 및 텍스트·아이콘 `rgb(10, 28, 143)` 전환 적용(비활성 버튼 스타일 유지).
 
 ## [2026-12-12] `[WIA 창고]` 출고증·통관서류 자동 판독(방식 A) 및 통합 검수 함, 딜러 `[내 구매 내역]` `PICKUP`·`Summary`·`Complete`·`Customs` 연동
 

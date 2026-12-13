@@ -214,6 +214,28 @@ const getStatusColor = (status) => {
   }
 };
 
+const DEALER_ACTION_BTN_BG = 'rgb(205, 170, 125)';
+const DEALER_ACTION_BTN_TEXT = 'rgb(255, 255, 255)';
+
+const getDealerActionBtnStyle = (isActive, { isMobile = false, extra = {} } = {}) => ({
+  background: isActive ? DEALER_ACTION_BTN_BG : 'transparent',
+  border: `1px solid ${isActive ? DEALER_ACTION_BTN_BG : 'var(--border-color)'}`,
+  color: isActive ? DEALER_ACTION_BTN_TEXT : 'var(--text-muted)',
+  fontFamily: 'SUITE, sans-serif',
+  fontWeight: isActive ? 600 : 400,
+  opacity: isActive ? 1 : 0.45,
+  padding: isMobile ? '10px' : '5px 10px',
+  borderRadius: isMobile ? '8px' : '6px',
+  fontSize: isMobile ? '14px' : '11px',
+  cursor: isActive ? 'pointer' : 'not-allowed',
+  display: isMobile ? 'flex' : 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  transition: 'all 0.2s',
+  ...(isMobile ? { flex: 1 } : {}),
+  ...extra,
+});
+
 export default function DealerSalesArchive({ isMobileView, dealerCompanyId, dealerCompanyName }) {
   const { t } = useTranslation();
   const { cardRef, toolbarRef } = useStickyTableHeader(!isMobileView);
@@ -687,21 +709,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                         <button
                           onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
                           disabled={!hasCargo}
-                          className={hasCargo ? 'btn-wia-gold-hover' : undefined}
-                          style={{
-                            flex: 1,
-                            background: hasCargo ? 'rgb(10, 28, 143)' : 'transparent',
-                            border: `1px solid ${hasCargo ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                            color: hasCargo ? '#ffffff' : 'var(--text-muted)',
-                            fontFamily: 'SUITE, sans-serif',
-                            fontWeight: hasCargo ? 600 : 400,
-                            opacity: hasCargo ? 1 : 0.45,
-                            padding: '10px', borderRadius: '8px', fontSize: '14px',
-                            cursor: hasCargo ? 'pointer' : 'not-allowed',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            whiteSpace: 'nowrap',
-                            transition: 'all 0.2s'
-                          }}
+                          className={hasCargo ? 'btn-wia-warehouse-hover' : undefined}
+                          style={getDealerActionBtnStyle(hasCargo, { isMobile: true, extra: { whiteSpace: 'nowrap' } })}
                         >
                           {t('dispatch.btn_dimension', 'cm / kg')}
                         </button>
@@ -709,25 +718,13 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                           type="button"
                           onClick={() => isCustomsCleared && openCustomsModal(order, customsClearanceDate)}
                           disabled={!isCustomsCleared}
-                          className={isCustomsCleared ? 'btn-wia-gold-hover' : undefined}
+                          className={isCustomsCleared ? 'btn-wia-warehouse-hover' : undefined}
                           title={
                             isCustomsCleared
                               ? t('dealer_sales_archive.customs_btn_tooltip', '통관 완료 일자 확인')
                               : t('dealer_sales_archive.customs_pending', '수입통관 대기 중')
                           }
-                          style={{
-                            flex: 1,
-                            background: isCustomsCleared ? 'rgb(10, 28, 143)' : 'transparent',
-                            border: `1px solid ${isCustomsCleared ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                            color: isCustomsCleared ? '#ffffff' : 'var(--text-muted)',
-                            fontFamily: 'SUITE, sans-serif',
-                            fontWeight: isCustomsCleared ? 600 : 400,
-                            opacity: isCustomsCleared ? 1 : 0.45,
-                            padding: '10px', borderRadius: '8px', fontSize: '14px',
-                            cursor: isCustomsCleared ? 'pointer' : 'not-allowed',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                            transition: 'all 0.2s'
-                          }}
+                          style={getDealerActionBtnStyle(isCustomsCleared, { isMobile: true, extra: { gap: '6px' } })}
                         >
                           <CustomsIcon size={15} /> {t('dealer_sales_archive.header_customs', 'Customs')}
                         </button>
@@ -735,26 +732,14 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                           type="button"
                           onClick={() => hasPickup && openPickupModal(order)}
                           disabled={!hasPickup}
-                          className={hasPickup ? 'btn-wia-gold-hover' : undefined}
+                          className={hasPickup ? 'btn-wia-warehouse-hover' : undefined}
                           title={
                             hasPickup
                               ? t('dispatch.pickup_completed_tooltip', '픽업 정보 및 창고 출고증 확인')
                               : t('dispatch.pickup_pending', '픽업 대기 중')
                           }
                           aria-label={t('dispatch.header_pickup', '픽업')}
-                          style={{
-                            flex: 1,
-                            background: hasPickup ? 'rgb(10, 28, 143)' : 'transparent',
-                            border: `1px solid ${hasPickup ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                            color: hasPickup ? '#ffffff' : 'var(--text-muted)',
-                            fontFamily: 'SUITE, sans-serif',
-                            fontWeight: hasPickup ? 600 : 400,
-                            opacity: hasPickup ? 1 : 0.45,
-                            padding: '10px', borderRadius: '8px', fontSize: '14px',
-                            cursor: hasPickup ? 'pointer' : 'not-allowed',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                            transition: 'all 0.2s'
-                          }}
+                          style={getDealerActionBtnStyle(hasPickup, { isMobile: true, extra: { gap: '6px' } })}
                         >
                           <Truck size={15} /> {t('dispatch.btn_pickup', '픽업')}
                         </button>
@@ -762,26 +747,14 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                           type="button"
                           onClick={() => isSummaryReady && openSummaryModal(order)}
                           disabled={!isSummaryReady}
-                          className={isSummaryReady ? 'btn-wia-gold-hover' : undefined}
+                          className={isSummaryReady ? 'btn-wia-warehouse-hover' : undefined}
                           title={
                             isSummaryReady
                               ? t('dealer_sales_archive.summary_btn_tooltip', '최종 구매 종합 정보 및 인보이스 확인')
                               : t('dealer_sales_archive.summary_pending', 'Complete 상태 전환 후 확인 가능합니다.')
                           }
                           aria-label="Summary"
-                          style={{
-                            flex: 1,
-                            background: isSummaryReady ? 'rgb(10, 28, 143)' : 'transparent',
-                            border: `1px solid ${isSummaryReady ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                            color: isSummaryReady ? '#ffffff' : 'var(--text-muted)',
-                            fontFamily: 'SUITE, sans-serif',
-                            fontWeight: isSummaryReady ? 600 : 400,
-                            opacity: isSummaryReady ? 1 : 0.45,
-                            padding: '10px', borderRadius: '8px', fontSize: '14px',
-                            cursor: isSummaryReady ? 'pointer' : 'not-allowed',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                            transition: 'all 0.2s'
-                          }}
+                          style={getDealerActionBtnStyle(isSummaryReady, { isMobile: true, extra: { gap: '6px' } })}
                         >
                           <SummaryIcon size={15} /> Summary
                         </button>
@@ -862,20 +835,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                           <button
                             onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
                             disabled={!hasCargo}
-                            className={hasCargo ? 'btn-wia-gold-hover' : undefined}
-                            style={{
-                              background: hasCargo ? 'rgb(10, 28, 143)' : 'transparent',
-                              border: `1px solid ${hasCargo ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                              color: hasCargo ? '#ffffff' : 'var(--text-muted)',
-                              fontFamily: 'SUITE, sans-serif',
-                              fontWeight: hasCargo ? 600 : 400,
-                              opacity: hasCargo ? 1 : 0.45,
-                              padding: '5px 10px', borderRadius: '6px', fontSize: '11px',
-                              cursor: hasCargo ? 'pointer' : 'not-allowed',
-                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                              whiteSpace: 'nowrap',
-                              transition: 'all 0.2s'
-                            }}
+                            className={hasCargo ? 'btn-wia-warehouse-hover' : undefined}
+                            style={getDealerActionBtnStyle(hasCargo, { extra: { whiteSpace: 'nowrap' } })}
                           >
                             {t('dispatch.btn_dimension', 'cm / kg')}
                           </button>
@@ -885,25 +846,14 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                             type="button"
                             onClick={() => isCustomsCleared && openCustomsModal(order, customsClearanceDate)}
                             disabled={!isCustomsCleared}
-                            className={isCustomsCleared ? 'btn-wia-gold-hover' : undefined}
+                            className={isCustomsCleared ? 'btn-wia-warehouse-hover' : undefined}
                             title={
                               isCustomsCleared
                                 ? t('dealer_sales_archive.customs_btn_tooltip', '통관 완료 일자 확인')
                                 : t('dealer_sales_archive.customs_pending', '수입통관 대기 중')
                             }
                             aria-label={t('dealer_sales_archive.header_customs', 'Customs')}
-                            style={{
-                              background: isCustomsCleared ? 'rgb(10, 28, 143)' : 'transparent',
-                              border: `1px solid ${isCustomsCleared ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                              color: isCustomsCleared ? '#ffffff' : 'var(--text-muted)',
-                              fontFamily: 'SUITE, sans-serif',
-                              fontWeight: isCustomsCleared ? 600 : 400,
-                              opacity: isCustomsCleared ? 1 : 0.45,
-                              padding: '5px 10px', borderRadius: '6px', fontSize: '11px',
-                              cursor: isCustomsCleared ? 'pointer' : 'not-allowed',
-                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                              transition: 'all 0.2s'
-                            }}
+                            style={getDealerActionBtnStyle(isCustomsCleared)}
                           >
                             <CustomsIcon size={15} />
                           </button>
@@ -913,25 +863,14 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                             type="button"
                             onClick={() => hasPickup && openPickupModal(order)}
                             disabled={!hasPickup}
-                            className={hasPickup ? 'btn-wia-gold-hover' : undefined}
+                            className={hasPickup ? 'btn-wia-warehouse-hover' : undefined}
                             title={
                               hasPickup
                                 ? t('dispatch.pickup_completed_tooltip', '픽업 정보 및 창고 출고증 확인')
                                 : t('dispatch.pickup_pending', '픽업 대기 중')
                             }
                             aria-label={t('dispatch.header_pickup', '픽업')}
-                            style={{
-                              background: hasPickup ? 'rgb(10, 28, 143)' : 'transparent',
-                              border: `1px solid ${hasPickup ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                              color: hasPickup ? '#ffffff' : 'var(--text-muted)',
-                              fontFamily: 'SUITE, sans-serif',
-                              fontWeight: hasPickup ? 600 : 400,
-                              opacity: hasPickup ? 1 : 0.45,
-                              padding: '5px 10px', borderRadius: '6px', fontSize: '11px',
-                              cursor: hasPickup ? 'pointer' : 'not-allowed',
-                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                              transition: 'all 0.2s'
-                            }}
+                            style={getDealerActionBtnStyle(hasPickup)}
                           >
                             <Truck size={15} />
                           </button>
@@ -941,25 +880,14 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                             type="button"
                             onClick={() => isSummaryReady && openSummaryModal(order)}
                             disabled={!isSummaryReady}
-                            className={isSummaryReady ? 'btn-wia-gold-hover' : undefined}
+                            className={isSummaryReady ? 'btn-wia-warehouse-hover' : undefined}
                             title={
                               isSummaryReady
                                 ? t('dealer_sales_archive.summary_btn_tooltip', '최종 구매 종합 정보 및 인보이스 확인')
                                 : t('dealer_sales_archive.summary_pending', 'Complete 상태 전환 후 확인 가능합니다.')
                             }
                             aria-label="Summary"
-                            style={{
-                              background: isSummaryReady ? 'rgb(10, 28, 143)' : 'transparent',
-                              border: `1px solid ${isSummaryReady ? 'rgb(10, 28, 143)' : 'var(--border-color)'}`,
-                              color: isSummaryReady ? '#ffffff' : 'var(--text-muted)',
-                              fontFamily: 'SUITE, sans-serif',
-                              fontWeight: isSummaryReady ? 600 : 400,
-                              opacity: isSummaryReady ? 1 : 0.45,
-                              padding: '5px 10px', borderRadius: '6px', fontSize: '11px',
-                              cursor: isSummaryReady ? 'pointer' : 'not-allowed',
-                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                              transition: 'all 0.2s'
-                            }}
+                            style={getDealerActionBtnStyle(isSummaryReady)}
                           >
                             <SummaryIcon size={15} />
                           </button>
