@@ -1567,7 +1567,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                             fontWeight: 600
                           }}
                         >
-                          <CheckCircle size={14} /> {t('dispatch.btn_dispatch', '출고 처리')}
+                          <CheckCircle size={14} /> {t('dispatch.btn_dispatch', '출고')}
                         </button>
                       )}
                       <button
@@ -1821,7 +1821,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                                     fontWeight: 600
                                   }}
                                 >
-                                  <CheckCircle size={13} /> {t('dispatch.btn_dispatch', '출고 처리')}
+                                  <CheckCircle size={13} /> {t('dispatch.btn_dispatch', '출고')}
                                 </button>
                               )}
                               <button

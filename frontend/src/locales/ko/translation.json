@@ -619,7 +619,7 @@
     "confirm_dispatch_without_customs": "아직 통관 완료 정보가 등록되지 않은 장비입니다.\n원칙적으로 통관 완료 후 출고/픽업이 진행됩니다.\n그래도 출고 처리하시겠습니까? (출고 처리 시 창고 리스트에서 제외됩니다)",
     "btn_history": "이력",
     "btn_edit": "수정",
-    "btn_dispatch": "출고 처리",
+    "btn_dispatch": "출고",
     "aging_normal": "일반",
     "aging_long": "장기",
     "aging_critical": "악성",
