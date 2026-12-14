@@ -938,6 +938,76 @@ def _customs_attachment_priority(att: InboundAttachmentMeta) -> Tuple[int, str]:
     return (1, fname)
 
 
+_EU_MRN_PATTERN = re.compile(r"(?<![A-Z0-9])(\d{2}[A-Z]{2}[A-Z0-9]{12,16})(?![A-Z0-9])")
+
+
+def _is_steuerbescheid_filename(filename: Optional[str]) -> bool:
+    fname = (filename or "").lower()
+    if "sendungszusammenfassung" in fname or "zusammenfassung" in fname:
+        return False
+    return any(tok in fname for tok in ("steuerbescheid", "einfuhrabgabenbescheid", "bescheid"))
+
+
+def _extract_mrns_from_text(text: Optional[str]) -> List[str]:
+    if not text:
+        return []
+    return list(dict.fromkeys(_EU_MRN_PATTERN.findall(str(text).upper())))
+
+
+def _should_preskip_companion_customs_pdf(
+    att: InboundAttachmentMeta,
+    matched_mrns: set[str],
+    matched_sns: set[str],
+    email_subject: str,
+    total_attachments: int,
+    has_primary_matched: bool,
+) -> Optional[str]:
+    """
+    1번째 PDF(Sendungszusammenfassung 등)가 자동 매칭 완료된 상태에서,
+    동반 2번째 PDF(Steuerbescheid)의 파일명 또는 메일 제목에서 동일 MRN/S/N이 확인되면
+    Gemini OCR 호출 전에 선(先)스킵 사유를 반환합니다. (처리 속도 2배, API 호출량 50% 절감)
+    - 파일명에 이미 매칭된 MRN과 다른 MRN이 명시되어 있으면 절대 스킵하지 않습니다.
+    """
+    if not has_primary_matched:
+        return None
+    if not _is_steuerbescheid_filename(att.original_filename):
+        return None
+
+    matched_mrn_compacts = {
+        _compact_alnum(m) for m in matched_mrns if len(_compact_alnum(m)) >= 10
+    }
+    matched_sn_compacts = {
+        _compact_alnum(s) for s in matched_sns if len(_compact_alnum(s)) >= 6
+    }
+
+    fname_raw = att.original_filename or ""
+    fname_compact = _compact_alnum(fname_raw)
+    fname_mrns = _extract_mrns_from_text(fname_raw)
+
+    # 1) 파일명에 MRN이 명시되어 있는데, 아직 매칭되지 않은 타 MRN이라면 절대 스킵 금지
+    if fname_mrns:
+        if any(_compact_alnum(m) not in matched_mrn_compacts for m in fname_mrns):
+            return None
+        return "filename_mrn_matched"
+
+    # 2) 파일명(알파벳+숫자 정규화)에 기매칭 MRN 또는 S/N이 직접 포함된 경우 (다건 메일에서도 안전)
+    if any(m in fname_compact for m in matched_mrn_compacts):
+        return "filename_mrn_matched"
+    if any(s in fname_compact for s in matched_sn_compacts):
+        return "filename_sn_matched"
+
+    # 3) 정확히 2-PDF 단일 페어 메일(Sendungszusammenfassung + Steuerbescheid)이고
+    #    메일 제목에 기매칭 MRN 또는 S/N이 확인되는 경우 선스킵
+    if total_attachments == 2:
+        subject_compact = _compact_alnum(email_subject)
+        if any(m in subject_compact for m in matched_mrn_compacts):
+            return "subject_mrn_matched"
+        if any(s in subject_compact for s in matched_sn_compacts):
+            return "subject_sn_matched"
+
+    return None
+
+
 def auto_apply_pending_matched_pickup_slips(db: Session) -> Dict[str, int]:
     """
     서버 기동 시 기존에 AUTO_MATCHED + pickup_applied_to_order=False로 검수 함에 남아 있던
@@ -1186,12 +1256,15 @@ def create_warehouse_inbound_router(
         processed_docs: List[Dict[str, Any]] = []
         skipped_duplicates = 0
         deduplicated_companions = 0
+        preskipped_companions = 0
         r2_cleaned_keys: List[str] = []
 
         # Sendungszusammenfassung을 Steuerbescheid보다 우선 판독
         sorted_attachments = sorted(payload.attachments, key=_customs_attachment_priority)
+        total_attachments = len(sorted_attachments)
         matched_order_ids_in_email: set[int] = set()
         matched_mrns_in_email: set[str] = set()
+        matched_sns_in_email: set[str] = set()
         pending_review_docs_in_email: List[models.OrderDocument] = []
 
         for att in sorted_attachments:
@@ -1208,6 +1281,29 @@ def create_warehouse_inbound_router(
             )
             if existing_same is not None:
                 skipped_duplicates += 1
+                continue
+
+            # [최적화] 1번째 PDF(Sendungszusammenfassung) 자동 매칭 완료 후
+            # 동반 2번째 PDF(Steuerbescheid)의 파일명/제목에 동일 MRN 또는 S/N이 확인되면
+            # R2 다운로드 및 Gemini OCR 호출을 생략하고 임시 R2 파일만 즉시 정리합니다.
+            preskip_reason = _should_preskip_companion_customs_pdf(
+                att=att,
+                matched_mrns=matched_mrns_in_email,
+                matched_sns=matched_sns_in_email,
+                email_subject=payload.subject or "",
+                total_attachments=total_attachments,
+                has_primary_matched=bool(matched_order_ids_in_email),
+            )
+            if preskip_reason is not None:
+                deduplicated_companions += 1
+                preskipped_companions += 1
+                logger.info(
+                    "통관 동반 PDF 선(先)스킵 (%s, 사유=%s) -> Gemini 호출 생략 및 임시 R2 정리",
+                    att.original_filename,
+                    preskip_reason,
+                )
+                if await _cleanup_customs_temp_r2(att.storage_key, db):
+                    r2_cleaned_keys.append(att.storage_key)
                 continue
 
             now = datetime.datetime.utcnow()
@@ -1307,6 +1403,10 @@ def create_warehouse_inbound_router(
                     matched_order_ids_in_email.add(linked_order.id)
                     if mrn_key:
                         matched_mrns_in_email.add(mrn_key)
+                    if effective_sn:
+                        matched_sns_in_email.add(effective_sn)
+                    if sn:
+                        matched_sns_in_email.add(sn)
                     auto_applied_in_att = True
                 else:
                     pending_review_docs_in_email.append(doc)
@@ -1356,6 +1456,7 @@ def create_warehouse_inbound_router(
                 "created_documents": len(processed_docs),
                 "skipped_duplicates": skipped_duplicates,
                 "deduplicated_companions": deduplicated_companions,
+                "preskipped_companions": preskipped_companions,
                 "r2_cleaned_count": len(r2_cleaned_keys),
                 "documents": processed_docs,
             }

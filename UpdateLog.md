@@ -1,5 +1,13 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-15] 통관 동반 PDF(`Steuerbescheid`) 선(先)스킵 최적화 (Gemini OCR 호출량 50% 절감)
+
+### 1. 통관 동반 2번째 PDF(`Steuerbescheid`) 선(先)스킵 및 충돌 방어 구현 (`backend/warehouse_inbound_router.py`)
+* **1번째 PDF(`Sendungszusammenfassung`) 자동 매칭 완료 후 2번째 PDF Gemini 호출 생략 (`_should_preskip_companion_customs_pdf`, `POST /api/warehouse/inbound-customs`)**:
+  * 앞선 첨부 PDF가 3중 검증(`S/N + 모델명 + 통관 완료 일자`)으로 자동 매칭 완료된 상태에서, 후속 `Steuerbescheid` / `Einfuhrabgabenbescheid` 계열 PDF 파일명에 이미 매칭된 **MRN 또는 S/N**(하이픈 무관 정규화 포함)이 포함되거나 2-PDF 단일 페어 메일 제목에 동일 MRN/S/N이 확인되면 **R2 다운로드 및 Gemini OCR 호출을 생략**하고 임시 R2 파일만 즉시 정리(`preskipped_companions` 응답 필드 및 로그 기록).
+  * **오스킵 방어 및 자동 복구 보존**: 2번째 파일명에 아직 매칭되지 않은 **다른 EU MRN**(`_EU_MRN_PATTERN`)이 명시되어 있거나 1번째 PDF가 OCR 실패(`503` 등)한 경우에는 스킵하지 않고 기존처럼 정상 OCR 및 동반 자동 복구(auto-heal)를 수행.
+  * 정상 2-PDF 통관 메일 기준 **Gemini OCR 호출량을 메일당 2회 → 1회로 50% 절감**하고 메일당 처리·DB 세션 점유 시간을 약 절반으로 단축.
+
 ## [2026-12-14] `[주문 / 배송현황]` 타임라인 **`포장예정`(`PACKING`)** 항목 추가·본사 엑셀 동기화 연동 및 `Date of Request` 색상 강조
 
 ### 1. `orders.packing_date` DB·API 확장 및 AI 엑셀 동기화(본사 Sales List `PACKING`) 연동 (`backend/models.py`, `backend/database.py`, `backend/schemas.py`, `backend/main.py`, `backend/erp_upload_router.py`, `frontend/src/components/ErpSyncPanel.jsx`)
