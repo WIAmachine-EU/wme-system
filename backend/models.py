@@ -233,6 +233,7 @@ class Order(Base):
     dealer_order_date = Column(DateTime, nullable=True)
     dealer_order_no = Column(String, nullable=True) # 딜러 주문번호 (Dealer Order No)
     delivery_request_date = Column(String, nullable=True)
+    packing_date = Column(String, nullable=True) # 포장예정 (본사 Sales List PACKING: 날짜 'YYYY-MM-DD' 또는 텍스트 'packed' 등)
     rental_start_date = Column(DateTime, nullable=True)
     rental_expiry_date = Column(DateTime, nullable=True)
     last_delivery_alert_month = Column(String, nullable=True)

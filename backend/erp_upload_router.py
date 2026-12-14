@@ -106,7 +106,7 @@ COLUMN_ALIASES: Dict[str, List[str]] = {
     "dealer": ["dealer", "orderdealer", "dealername", "customer", "buyer", "딜러", "딜러사", "거래처"],
     "serial_number": ["s/n", "sn", "serial", "serialno", "serialnumber", "호기"],
     "destination_port": ["port", "pod", "destport", "destinationport", "도착항"],
-    "packing": ["packing", "expectedpacking", "packdate", "포장", "포장일"],
+    "packing": ["packing", "expectedpacking", "packdate", "packingdate", "packingschedule", "포장", "포장일", "포장예정", "포장예정일"],
     "etd": ["etd", "hqetd", "etdpol", "b/ldate", "bldate", "출항예정일"],
     "atd": ["atd", "actualdeparture", "실출항일"],
     "eta": ["eta", "etapod", "etadate", "arrivaldate", "도착예정일", "도착일"],
@@ -207,6 +207,7 @@ TRACKED_ORDER_DIFF_FIELDS: List[str] = [
     "sales_price",
     "etd",
     "eta",
+    "packing_date",
     "dealer_order_date",
     "dealer_order_no",
     "mbl_no",
@@ -236,6 +237,7 @@ class OrderApplyItem(BaseModel):
     sales_price: Optional[str] = None
     etd: Optional[datetime.datetime] = None
     eta: Optional[datetime.datetime] = None
+    packing_date: Optional[str] = None
     dealer_order_date: Optional[datetime.datetime] = None
     dealer_order_no: Optional[str] = None
     delivery_request_date: Optional[str] = None
@@ -1194,6 +1196,7 @@ def _compute_preview(
             "sales_price": sales_price,
             "etd": (row["etd"] or (existing_order.etd if existing_order else None)),
             "eta": (row["eta"] or (existing_order.eta if existing_order else None)),
+            "packing_date": row["packing"] or (existing_order.packing_date if existing_order else None),
             "dealer_order_date": row["dealer_order_date"] or (existing_order.dealer_order_date if existing_order else None),
             "dealer_order_no": row["dealer_order_no"] or (existing_order.dealer_order_no if existing_order else None),
             "delivery_request_date": row["delivery_request_date"] or (existing_order.delivery_request_date if existing_order else None),
@@ -1229,6 +1232,7 @@ def _compute_preview(
                 "sales_price": existing_order.sales_price,
                 "etd": _fmt_diff_val(existing_order.etd),
                 "eta": _fmt_diff_val(existing_order.eta),
+                "packing_date": existing_order.packing_date,
                 "dealer_order_date": _fmt_diff_val(existing_order.dealer_order_date),
                 "dealer_order_no": existing_order.dealer_order_no,
                 "mbl_no": existing_mbl,
@@ -1238,6 +1242,8 @@ def _compute_preview(
                 new_v = _fmt_diff_val(merged_payload.get(f_name))
                 if f_name == "mbl_no":
                     is_same = are_same_mbl(old_v, new_v)
+                elif f_name == "packing_date":
+                    is_same = (canonical_packing(old_v) or "") == (canonical_packing(new_v) or "")
                 elif f_name in ("serial_number", "nc", "incoterms", "destination_port"):
                     is_same = _norm_key(old_v) == _norm_key(new_v)
                 else:
@@ -1639,6 +1645,7 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                 "sales_price": final_sales_price,
                 "etd": od.etd,
                 "eta": od.eta,
+                "packing_date": canonical_packing(od.packing_date) or clean_nullable_str(od.packing_date),
                 "dealer_order_date": od.dealer_order_date,
                 "dealer_order_no": clean_nullable_str(od.dealer_order_no),
                 "delivery_request_date": clean_nullable_str(od.delivery_request_date),
@@ -1672,6 +1679,7 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                         "sales_price": func.coalesce(od_stmt.excluded.sales_price, models.Order.sales_price),
                         "etd": func.coalesce(od_stmt.excluded.etd, models.Order.etd),
                         "eta": func.coalesce(od_stmt.excluded.eta, models.Order.eta),
+                        "packing_date": func.coalesce(od_stmt.excluded.packing_date, models.Order.packing_date),
                         "dealer_order_date": func.coalesce(od_stmt.excluded.dealer_order_date, models.Order.dealer_order_date),
                         "dealer_order_no": func.coalesce(od_stmt.excluded.dealer_order_no, models.Order.dealer_order_no),
                         "delivery_request_date": func.coalesce(od_stmt.excluded.delivery_request_date, models.Order.delivery_request_date),
@@ -1690,7 +1698,7 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                         for col in (
                             "serial_number", "shipment_id", "nc", "detail_spec", "so_no", "incoterms",
                             "destination_port", "vessel", "price", "sales_price", "etd", "eta",
-                            "dealer_order_date", "dealer_order_no", "delivery_request_date",
+                            "packing_date", "dealer_order_date", "dealer_order_no", "delivery_request_date",
                         ):
                             if row_dict[col] is not None:
                                 setattr(ex, col, row_dict[col])
@@ -1789,7 +1797,7 @@ def _build_preview_excel(preview_data: Dict[str, Any]) -> bytes:
             ap.get("serial_number") or "",
             row["reference_no"],
             ap.get("destination_port") or "",
-            extra.get("packing") or "",
+            ap.get("packing_date") or extra.get("packing") or "",
             _fmt_iso_date(ap.get("etd")),
             _fmt_iso_date(ap.get("eta")),
             ap.get("price") or "",
@@ -1837,7 +1845,7 @@ def _build_preview_excel(preview_data: Dict[str, Any]) -> bytes:
             ap.get("serial_number") or "",
             row["reference_no"],
             ap.get("destination_port") or "",
-            extra.get("packing") or "",
+            ap.get("packing_date") or extra.get("packing") or "",
             _fmt_iso_date(ap.get("etd")),
             _fmt_iso_date(ap.get("eta")),
             ap.get("price") or "",

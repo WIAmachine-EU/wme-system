@@ -248,6 +248,7 @@ class OrderBase(BaseModel):
     dealer_order_date: Optional[datetime] = None
     dealer_order_no: Optional[str] = None
     delivery_request_date: Optional[str] = None
+    packing_date: Optional[str] = None
     rental_start_date: Optional[datetime] = None
     rental_expiry_date: Optional[datetime] = None
     reserved_dealer_id: Optional[int] = None
@@ -282,6 +283,7 @@ class OrderCreate(BaseModel):
     dealer_order_date: Optional[datetime] = None
     dealer_order_no: Optional[str] = None
     delivery_request_date: Optional[str] = None
+    packing_date: Optional[str] = None
     rental_start_date: Optional[datetime] = None
     rental_expiry_date: Optional[datetime] = None
     reserved_dealer_id: Optional[int] = None
@@ -346,6 +348,7 @@ class OrderUpdate(BaseModel):
     dealer_order_date: Optional[datetime] = None
     dealer_order_no: Optional[str] = None
     delivery_request_date: Optional[str] = None
+    packing_date: Optional[str] = None
     rental_start_date: Optional[datetime] = None
     rental_expiry_date: Optional[datetime] = None
     reserved_dealer_id: Optional[int] = None

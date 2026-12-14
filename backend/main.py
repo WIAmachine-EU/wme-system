@@ -511,6 +511,7 @@ def on_startup():
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}customs_clearance_date {timestamp_type}",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}pickup_date {timestamp_type}",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}dealer_order_no VARCHAR",
+            f"ALTER TABLE orders ADD COLUMN {if_not_exists}packing_date VARCHAR",
             f"ALTER TABLE custom_users ADD COLUMN {if_not_exists}last_login_at {timestamp_type}",
             f"ALTER TABLE custom_users ADD COLUMN {if_not_exists}anonymized_at {timestamp_type}",
         ]:
@@ -1721,7 +1722,8 @@ def create_order(
         sales_month=cleaned_sales_month,
         dealer_order_date=payload.dealer_order_date,
         dealer_order_no=payload.dealer_order_no,
-        delivery_request_date=payload.delivery_request_date
+        delivery_request_date=payload.delivery_request_date,
+        packing_date=(payload.packing_date.strip() or None) if isinstance(payload.packing_date, str) else None
     )
     db.add(new_order)
     db.commit()
@@ -1867,6 +1869,12 @@ def update_order_info(
         order.delivery_request_date = payload.delivery_request_date
     elif hasattr(payload, 'delivery_request_date') and payload.delivery_request_date is not None:
         order.delivery_request_date = payload.delivery_request_date
+    if "packing_date" in payload.model_fields_set:
+        raw_pack = (payload.packing_date or "").strip() if payload.packing_date is not None else ""
+        order.packing_date = raw_pack if raw_pack and raw_pack != "-" else None
+    elif hasattr(payload, 'packing_date') and payload.packing_date is not None:
+        raw_pack = payload.packing_date.strip()
+        order.packing_date = raw_pack if raw_pack and raw_pack != "-" else None
     if hasattr(payload, 'rental_start_date') and payload.rental_start_date is not None:
         order.rental_start_date = payload.rental_start_date
     if hasattr(payload, 'rental_expiry_date') and payload.rental_expiry_date is not None:

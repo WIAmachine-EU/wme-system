@@ -8,6 +8,106 @@ import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 import { matchMasterCode, matchStandardPort } from '../../utils/masterCodeMatcher';
 import { useTranslation } from 'react-i18next';
 
+const parseYearMonth = (val) => {
+  if (!val) return null;
+  const s = String(val).trim();
+  if (!s || s === '-') return null;
+
+  // YYYY-MM-DD / YYYY.MM.DD / YYYY/MM/DD (with optional time) or YYYY-MM / YYYY.MM / YYYY/MM
+  const mFull = s.match(/^(20\d{2})[-./](\d{1,2})(?:[-./](\d{1,2})(?:[T\s].*)?)?$/);
+  if (mFull) {
+    const year = parseInt(mFull[1], 10);
+    const month = parseInt(mFull[2], 10);
+    if (month >= 1 && month <= 12) return { year, month };
+  }
+
+  // YY.MM.DD / YY-MM-DD / YY/MM/DD or YY.MM / YY-MM / YY/MM
+  const mShort = s.match(/^(\d{2})[-./](\d{1,2})(?:[-./](\d{1,2}))?$/);
+  if (mShort) {
+    const year = 2000 + parseInt(mShort[1], 10);
+    const month = parseInt(mShort[2], 10);
+    if (month >= 1 && month <= 12) return { year, month };
+  }
+
+  // Korean year-month: '26년 12월', '2026년 12월'
+  const mKr = s.match(/^(?:20)?(\d{2})년\s*(\d{1,2})월$/);
+  if (mKr) {
+    const year = 2000 + parseInt(mKr[1], 10);
+    const month = parseInt(mKr[2], 10);
+    if (month >= 1 && month <= 12) return { year, month };
+  }
+
+  return null;
+};
+
+const formatPackingDisplay = (val) => {
+  if (!val) return '-';
+  const s = String(val).trim();
+  if (!s || s === '-') return '-';
+
+  const mDate = s.match(/^(20\d{2})[-./](\d{1,2})[-./](\d{1,2})(?:[T\s].*)?$/);
+  if (mDate) {
+    const yyyy = mDate[1];
+    const mm = String(parseInt(mDate[2], 10)).padStart(2, '0');
+    const dd = String(parseInt(mDate[3], 10)).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+  return s;
+};
+
+const getPackingHighlight = (packingVal, requestDateVal, isKo) => {
+  const display = formatPackingDisplay(packingVal);
+  if (display === '-') {
+    return {
+      display,
+      status: 'EMPTY',
+      color: 'var(--text-muted)',
+      fontWeight: 400,
+      title: ''
+    };
+  }
+
+  const packYM = parseYearMonth(packingVal);
+  const reqYM = parseYearMonth(requestDateVal);
+
+  if (packYM && reqYM) {
+    const packIdx = packYM.year * 12 + packYM.month;
+    const reqIdx = reqYM.year * 12 + reqYM.month;
+    const reqLabel = `${reqYM.year}-${String(reqYM.month).padStart(2, '0')}`;
+
+    if (packIdx === reqIdx) {
+      return {
+        display,
+        status: 'DUE_MONTH',
+        color: '#ea580c',
+        fontWeight: 700,
+        title: isKo
+          ? `요청월(${reqLabel}) 내 포장예정`
+          : `Packing due within requested month (${reqLabel})`
+      };
+    }
+    if (packIdx > reqIdx) {
+      return {
+        display,
+        status: 'OVERDUE',
+        color: '#dc2626',
+        fontWeight: 700,
+        title: isKo
+          ? `요청월(${reqLabel}) 초과 포장예정`
+          : `Packing exceeds requested month (${reqLabel})`
+      };
+    }
+  }
+
+  return {
+    display,
+    status: 'NORMAL',
+    color: 'var(--text-primary)',
+    fontWeight: 500,
+    title: ''
+  };
+};
+
 const renderTrafficLight = (reqDateStr) => {
   if (!reqDateStr) return null;
   const current = new Date();
@@ -72,6 +172,8 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
     detail_spec: '',
     incoterms: '',
     vessel: '',
+    delivery_request_date: '',
+    packing_date: '',
     remark: ''
   });
 
@@ -166,6 +268,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
       detail_spec: order.detail_spec || '',
       incoterms: matchedIncoterm,
       delivery_request_date: order.delivery_request_date || '',
+      packing_date: order.packing_date || '',
       remark: order.remark || ''
     });
   };
@@ -191,6 +294,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
           detail_spec: editForm.detail_spec,
           incoterms: editForm.incoterms,
           delivery_request_date: editForm.delivery_request_date,
+          packing_date: editForm.packing_date ? editForm.packing_date.trim() : null,
           remark: editForm.remark
         })
       });
@@ -315,7 +419,8 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
     const matchesQuery = o.reference_no.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (o.product_model && o.product_model.model_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (o.serial_number && o.serial_number.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (o.dealer_company && o.dealer_company.name.toLowerCase().includes(searchQuery.toLowerCase()));
+      (o.dealer_company && o.dealer_company.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (o.packing_date && o.packing_date.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesStatus = selectedStatusFilter === 'ALL' || o.current_status === selectedStatusFilter;
     return matchesQuery && matchesStatus;
   });
@@ -353,6 +458,10 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
       case 'dealer':
         valA = a.dealer_company?.name || '';
         valB = b.dealer_company?.name || '';
+        break;
+      case 'packing':
+        valA = a.packing_date ? formatPackingDisplay(a.packing_date) : '';
+        valB = b.packing_date ? formatPackingDisplay(b.packing_date) : '';
         break;
       case 'status': {
         const statusMap = { 'CONFIRMED': 1, 'IN_PRODUCTION': 2, 'SHIPPING': 3, 'ARRIVED': 4, 'IN_STOCK': 5 };
@@ -563,6 +672,8 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
               <option value="po_desc">{t('menu1.header_po')} ▼</option>
               <option value="dealer_asc">{t('menu1.header_dealer')} ▲</option>
               <option value="dealer_desc">{t('menu1.header_dealer')} ▼</option>
+              <option value="packing_asc">{t('menu1.header_packing', '포장예정')} ▲</option>
+              <option value="packing_desc">{t('menu1.header_packing', '포장예정')} ▼</option>
               <option value="status_asc">{t('menu1.header_status')} ▲ {t('common.sort_stage_early', '(초기단계순)')}</option>
               <option value="status_desc">{t('menu1.header_status')} ▼ {t('common.sort_stage_late', '(완료단계순)')}</option>
               <option value="port_asc">{t('menu1.header_port')} ▲</option>
@@ -606,6 +717,21 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                   </div>
 
                   <div className="mobile-order-meta" style={{ flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
+                    {(() => {
+                      const packingInfo = getPackingHighlight(order.packing_date, order.delivery_request_date, isKo);
+                      return (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <PackageCheck size={15} color={packingInfo.status === 'DUE_MONTH' || packingInfo.status === 'OVERDUE' ? packingInfo.color : 'var(--accent-blue)'} />
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{t('menu1.header_packing', '포장예정')}:</span>
+                          <span
+                            title={packingInfo.title}
+                            style={{ color: packingInfo.color, fontWeight: packingInfo.fontWeight }}
+                          >
+                            {packingInfo.display}
+                          </span>
+                        </div>
+                      );
+                    })()}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <MapPin size={15} color="var(--accent-cyan)" />
                       <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Port:</span>
@@ -719,11 +845,12 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                   >
                     {t('menu1.header_no')}
                   </th>
-                  {renderSortHeader('model', t('menu1.header_model'), '12%', 'left')}
-                  {renderSortHeader('po', t('menu1.header_po'), '15%', 'left')}
+                  {renderSortHeader('model', t('menu1.header_model'), '11%', 'left')}
+                  {renderSortHeader('po', t('menu1.header_po'), '14%', 'left')}
                   {renderSortHeader('dealer', t('menu1.header_dealer'), '10%', 'left')}
-                  {renderSortHeader('status', t('menu1.header_status'), '35%', 'center')}
-                  {renderSortHeader('port', t('menu1.header_port'), '15%', 'left')}
+                  {renderSortHeader('packing', t('menu1.header_packing', '포장예정'), '9%', 'center')}
+                  {renderSortHeader('status', t('menu1.header_status'), '30%', 'center')}
+                  {renderSortHeader('port', t('menu1.header_port'), '13%', 'left')}
                   {currentRole === 'RSM' ? (
                     <th style={{ width: '10%', textAlign: 'center', fontWeight: 'bold' }}>
                       {t('dealer_orders.header_tracking', '화물추적')}
@@ -737,12 +864,13 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</td></tr>
+                  <tr><td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</td></tr>
                 ) : sortedOrders.length === 0 ? (
-                  <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.no_orders', 'No orders found.')}</td></tr>
+                  <tr><td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.no_orders', 'No orders found.')}</td></tr>
                 ) : (
                   sortedOrders.map((order, index) => {
                     const showSchedule = !['CONFIRMED', 'IN_PRODUCTION'].includes(order.current_status);
+                    const packingInfo = getPackingHighlight(order.packing_date, order.delivery_request_date, isKo);
                     return (
                       <React.Fragment key={order.id}>
                         <tr
@@ -770,6 +898,27 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                             <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                               {order.dealer_company ? order.dealer_company.name : 'WME'}
                             </div>
+                          </td>
+                          <td
+                            style={{
+                              textAlign: 'center',
+                              borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)',
+                              paddingBottom: '5px',
+                              paddingTop: '5px',
+                              whiteSpace: 'nowrap'
+                            }}
+                            title={packingInfo.title}
+                          >
+                            <span
+                              data-packing-status={packingInfo.status}
+                              style={{
+                                fontSize: '0.85rem',
+                                color: packingInfo.color,
+                                fontWeight: packingInfo.fontWeight
+                              }}
+                            >
+                              {packingInfo.display}
+                            </span>
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px' }}>
                             <StepBar currentStatus={order.current_status} />
@@ -873,7 +1022,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                         </tr>
                         {expandedRows.has(order.id) && (
                           <tr>
-                            <td colSpan={7} style={{ backgroundColor: 'var(--bg-card)', paddingTop: '8px', borderTop: '1px dashed var(--border-color)', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
+                            <td colSpan={8} style={{ backgroundColor: 'var(--bg-card)', paddingTop: '8px', borderTop: '1px dashed var(--border-color)', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', paddingLeft: '8px' }}>
                                 <div style={{
                                   fontSize: '0.8rem',
@@ -1011,6 +1160,20 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_req_date', '배송요청일')}</label>
                   <input type="month" value={editForm.delivery_request_date || ''} onChange={e => setEditForm({ ...editForm, delivery_request_date: e.target.value })} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
+                </div>
+
+                {/* Row 4-b: 포장예정 (PACKING) */}
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{t('menu1.edit_modal.packing_date', '포장예정')}</label>
+                  <CopyableField value={editForm.packing_date}>
+                    <input
+                      type="text"
+                      value={editForm.packing_date || ''}
+                      onChange={e => setEditForm({ ...editForm, packing_date: e.target.value })}
+                      placeholder={t('menu1.edit_modal.packing_placeholder', '예: 2026-12-30 또는 packed')}
+                      style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                    />
+                  </CopyableField>
                 </div>
 
                 {/* Row 5: Buying - S/O */}

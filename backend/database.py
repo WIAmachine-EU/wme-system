@@ -59,6 +59,7 @@ if SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
                 ("order_month", "VARCHAR"),
                 ("sales_month", "VARCHAR"),
                 ("pickup_date", "DATETIME"),
+                ("packing_date", "VARCHAR"),
             ]:
                 try:
                     c.execute(f"ALTER TABLE orders ADD COLUMN {col_name} {col_type}")

@@ -78,6 +78,7 @@ const DIFF_FIELD_LABELS = {
   destination_port: "Port",
   etd: "ETD",
   eta: "ETA",
+  packing_date: "PACKING",
   price: "BUYING",
   sales_price: "SALES PRICE",
   nc: "NC",
@@ -379,6 +380,7 @@ export default function ErpSyncPanel({
         reference_no: refClean || payload.reference_no || "",
         serial_number: snClean,
         so_no: cleanNullable(payload.so_no),
+        packing_date: cleanNullable(payload.packing_date),
         mbl_no: cleanNullable(payload.mbl_no)?.toUpperCase() || null,
         is_corporate_stock: isCorp,
         stock_type: isCorp
@@ -1673,7 +1675,8 @@ export default function ErpSyncPanel({
                                 </div>
                               )}
 
-                              {(raw.hq_extra?.packing ||
+                              {(payload.packing_date ||
+                                raw.hq_extra?.packing ||
                                 raw.hq_extra?.dual_item ||
                                 raw.hq_extra?.invoice_ec) && (
                                 <div
@@ -1684,9 +1687,9 @@ export default function ErpSyncPanel({
                                   }}
                                 >
                                   {isKo ? "참고" : "Extra"}: PACKING=
-                                  {raw.hq_extra.packing || "-"} | DUAL=
-                                  {raw.hq_extra.dual_item || "-"} | INV=
-                                  {raw.hq_extra.invoice_ec || "-"}
+                                  {payload.packing_date || raw.hq_extra?.packing || "-"} | DUAL=
+                                  {raw.hq_extra?.dual_item || "-"} | INV=
+                                  {raw.hq_extra?.invoice_ec || "-"}
                                 </div>
                               )}
                             </td>
@@ -2008,6 +2011,26 @@ export default function ErpSyncPanel({
                                           e.target.value
                                         )
                                       }
+                                      className="erp-sync-drawer-input"
+                                    />
+                                  </div>
+
+                                  {/* PACKING (포장예정) */}
+                                  <div>
+                                    <label className="erp-sync-field-label">
+                                      {isKo ? "PACKING (포장예정)" : "PACKING"}
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={payload.packing_date || ""}
+                                      onChange={(e) =>
+                                        updateRowField(
+                                          uid,
+                                          "packing_date",
+                                          e.target.value
+                                        )
+                                      }
+                                      placeholder={isKo ? "예: 2026-12-30 또는 packed" : "e.g. 2026-12-30 or packed"}
                                       className="erp-sync-drawer-input"
                                     />
                                   </div>

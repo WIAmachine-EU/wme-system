@@ -1,5 +1,24 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-14] `[주문 / 배송현황]` 타임라인 **`포장예정`(`PACKING`)** 항목 추가·본사 엑셀 동기화 연동 및 `Date of Request` 색상 강조
+
+### 1. `orders.packing_date` DB·API 확장 및 AI 엑셀 동기화(본사 Sales List `PACKING`) 연동 (`backend/models.py`, `backend/database.py`, `backend/schemas.py`, `backend/main.py`, `backend/erp_upload_router.py`, `frontend/src/components/ErpSyncPanel.jsx`)
+* **`packing_date` 영속화 및 날짜/텍스트 겸용 지원**:
+  * `orders` 테이블에 문자열 컬럼 `packing_date`(`VARCHAR`)와 `database.py`·`main.py`(`on_startup()`) 자동 `ALTER TABLE` 마이그레이션을 추가하고, `OrderBase`/`OrderCreate`/`OrderOut`/`OrderUpdate` 스키마 및 `POST /api/orders`·`PATCH /api/orders/{order_id}` 엔드포인트에 반영해 날짜 형식(`2024-12-20`, `2026-12-30`, `2027.01`)과 텍스트 형식(`packed`, `PACKED`)을 모두 저장·조회·수정할 수 있도록 구성.
+* **AI 엑셀 동기화 `PACKING` 헤더 매핑·Diff·원자적 업서트 (`erp_upload_router.py`, `ErpSyncPanel.jsx`)**:
+  * `COLUMN_ALIASES["packing"]`에 `PACKING`·`PACKING DATE`·`PACKING SCHEDULE`·`포장예정`·`포장예정일`을 포함하고, `TRACKED_ORDER_DIFF_FIELDS`와 `OrderApplyItem`에 `packing_date`를 추가해 미리보기 Diff(`_compute_preview`)·엑셀 미리보기 다운로드(`_build_preview_excel`)·PostgreSQL `ON CONFLICT DO UPDATE` / SQLite 업서트(`_execute_atomic_upsert`)까지 전 경로를 연동.
+  * 엑셀 공란 시 기존 DB 값을 보존(`COALESCE`)하고 `packed`↔`PACKED` 표기 차이는 `canonical_packing()` 기준 동일 값으로 판정해 불필요한 변경 노이즈를 차단.
+  * `ErpSyncPanel.jsx`의 Diff 배지 라벨(`DIFF_FIELD_LABELS`)과 행 인라인 수정 드로어에 `PACKING (포장예정)` 입력란을 추가.
+
+### 2. `[주문 / 배송현황]` `포장예정` 컬럼 배치 및 `Date of Request` 기준 색상 강조 (`frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
+* **`딜러`와 `진행 상황` 사이 `포장예정`(`Packing`) 컬럼 배치**:
+  * 관리자 및 RSM 데스크톱 테이블의 **`딜러`와 `진행 상황` 사이**에 `포장예정` 컬럼(너비 9%, 전체 8열 합계 100%)을 추가하고 로딩/빈 목록/상세 펼침 행 `colSpan={8}` 일괄 조정, 클릭 정렬(`renderSortHeader`), 상단 정렬 드롭다운(`포장예정 ▲/▼`), 검색, 모바일 카드 표시, 장비 정보 수정 모달 입력란(`CopyableField` 복사 버튼 포함)을 연동(`ko`/`en` 다국어 키 추가).
+* **`Date of Request`(`delivery_request_date`) 연동 유동 색상 강조 (`parseYearMonth`, `getPackingHighlight`)**:
+  * `Date of Request`가 입력된 주문에 한해 `포장예정` 값의 년/월(`YYYY-MM`, `YYYY.MM`, `YYYY-MM-DD`, `26년 12월` 등)을 요청월과 비교해 색상을 자동 전환:
+    * **주황색 (`#ea580c`, 굵게)**: 요청월 내에 포장예정일이 도래하는 경우 (예: 요청월 `2026-12`, 포장예정 `2026-12-30`).
+    * **빨간색 (`#dc2626`, 굵게)**: 포장예정일이 요청월을 초과하는 경우 (예: 요청월 `2026-12`, 포장예정 `2027-01-15` 또는 `2027.01`).
+    * **기본 색상**: `Date of Request` 미입력, 요청월 이전 날짜, 또는 `packed` 등 텍스트 형식인 경우.
+
 ## [2026-12-13] `[WIA 창고]`·`[내 구매 내역]` 액션 버튼 색상(`rgb(205, 170, 125)` / 호버 `rgb(226, 227, 228)`) 및 `[WIA 창고]` 4개 항목 정렬 개편
 
 ### 1. `[WIA 창고]` 4개 항목 정렬 기능 추가 및 버튼·마우스 오버 색상 개편 (`frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/index.css`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
