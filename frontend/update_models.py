@@ -172,6 +172,7 @@ KF5700B/50 II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty C
 KF5700B II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type
 KF6700B/50 II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type
 KF6700B II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type
+KF6700 II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type
 KF7700B/50 II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type
 KF7700B II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type
 KF1000B	Vertical M/C	KF-B Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type

@@ -178,6 +178,7 @@ KF5700B/50 II Vertical M/C KF-B II Series Vertical Machining Center Heavy Duty C
 KF5700B II Vertical M/C KF-B II Series Vertical Machining Center Heavy Duty Cutting Box Guide Type
 KF6700B/50 II Vertical M/C KF-B II Series Vertical Machining Center Heavy Duty Cutting Box Guide Type
 KF6700B II Vertical M/C KF-B II Series Vertical Machining Center Heavy Duty Cutting Box Guide Type
+KF6700 II Vertical M/C KF-B II Series Vertical Machining Center Heavy Duty Cutting Box Guide Type
 KF7700B/50 II Vertical M/C KF-B II Series Vertical Machining Center Heavy Duty Cutting Box Guide Type
 KF7700B II Vertical M/C KF-B II Series Vertical Machining Center Heavy Duty Cutting Box Guide Type
 KF1000B Vertical M/C KF-B Series Vertical Machining Center Heavy Duty Cutting Box Guide Type
@@ -236,7 +237,7 @@ category_map_name = {
     "5-Axis M/C": "5-Axis Machining Center"
 }
 
-def sync_product_models(db):
+def sync_product_models(db, overwrite_existing: bool = True):
     lines = raw_data.strip().splitlines()
     models_to_insert = []
     
@@ -260,27 +261,38 @@ def sync_product_models(db):
         models_to_insert.append({"code": code, "type": category_name, "spec": rest})
 
     # Ensure categories exist
+    existing_categories = {
+        (c.name or "").strip().lower(): c.id
+        for c in db.query(ProductCategory).all()
+        if c.name
+    }
     category_db_map = {}
     unique_categories = set(item["type"] for item in models_to_insert)
     
     for c_name in unique_categories:
-        category = db.query(ProductCategory).filter(ProductCategory.name == c_name).first()
-        if not category:
+        cat_id = existing_categories.get(c_name.strip().lower())
+        if not cat_id:
             category = ProductCategory(name=c_name)
             db.add(category)
             db.commit()
             db.refresh(category)
-        category_db_map[c_name] = category.id
+            cat_id = category.id
+            existing_categories[c_name.strip().lower()] = cat_id
+        category_db_map[c_name] = cat_id
 
     added_count = 0
     updated_count = 0
-    existing_by_code = {m.model_code: m for m in db.query(ProductModel).all()}
+    existing_by_code = {
+        m.model_code.strip().upper(): m
+        for m in db.query(ProductModel).all()
+        if m.model_code
+    }
     
     for item in models_to_insert:
         code = item["code"]
         c_id = category_db_map[item["type"]]
         
-        existing = existing_by_code.get(code)
+        existing = existing_by_code.get(code.strip().upper())
         if not existing:
             new_model = ProductModel(
                 model_code=code,
@@ -290,14 +302,19 @@ def sync_product_models(db):
                 is_active=True
             )
             db.add(new_model)
+            existing_by_code[code.strip().upper()] = new_model
             added_count += 1
-        else:
+        elif overwrite_existing:
             existing.category_id = c_id
             existing.base_spec = item["spec"]
             existing.is_active = True
             updated_count += 1
+        elif not existing.base_spec:
+            existing.base_spec = item["spec"]
+            updated_count += 1
             
-    db.commit()
+    if added_count > 0 or updated_count > 0:
+        db.commit()
     return len(models_to_insert), added_count, updated_count
 
 def main():

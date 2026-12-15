@@ -473,6 +473,16 @@ def on_startup():
         except Exception:
             db.rollback()
             
+        # Sync standard ProductModels (ensure newly added models such as KF6700 II exist on startup)
+        from import_models import sync_product_models
+        try:
+            _, models_added, models_updated = sync_product_models(db, overwrite_existing=False)
+            if models_added or models_updated:
+                logger.info(f"[Startup] Synced standard product models: added={models_added}, updated={models_updated}")
+        except Exception as e:
+            print("Error syncing standard product models:", e)
+            db.rollback()
+
         # Run catalog and thumbnail migrations
         from update_thumbnails import run_migration
         try:

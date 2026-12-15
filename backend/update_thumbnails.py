@@ -76,7 +76,7 @@ CATALOG_DATA = {
     "KF7600L": "catalog-027",
     # catalog-028
     "KF5700B/50 II": "catalog-028", "KF5700B II": "catalog-028", "KF6700B/50 II": "catalog-028",
-    "KF6700B II": "catalog-028", "KF7700B/50 II": "catalog-028", "KF7700B II": "catalog-028",
+    "KF6700B II": "catalog-028", "KF6700 II": "catalog-028", "KF7700B/50 II": "catalog-028", "KF7700B II": "catalog-028",
     # catalog-029
     "KF1000B": "catalog-029", "KF1100B": "catalog-029",
     # catalog-030
@@ -281,6 +281,7 @@ THUMBNAIL_DATA = {
     "KF5700B II": "thumbnail_KF-B II Series 5700",
     "KF6700B/50 II": "thumbnail_KF-B II Series 6700",
     "KF6700B II": "thumbnail_KF-B II Series 6700",
+    "KF6700 II": "thumbnail_KF-B II Series 6700",
     "KF7700B/50 II": "thumbnail_KF-B II Series 7700",
     "KF7700B II": "thumbnail_KF-B II Series 7700",
     "KF1000B": "thumbnail_KF-B Series",
