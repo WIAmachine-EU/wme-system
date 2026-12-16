@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-16] 신규 기종 3종(`KF4600 II`, `KF5600 II`, `F600D`) 마스터 등록, 로그인 2단계 인증 UI 개선 및 신규 딜러(`DEIBAR`) 등록
+## [2026-12-16] 신규 기종 3종·신규 딜러(`DEIBAR`) 마스터 등록, 로그인 2단계 인증 UI 개선 및 `[WIA 창고]` **`매출(Billing)`** 항목·테이블 레이아웃 개편
 
 ### 1. 신규 기종 `KF4600 II`·`KF5600 II`·`F600D` 표준 기종 데이터 등록 및 카탈로그·썸네일 매핑 (`backend/import_models.py`, `backend/update_thumbnails.py`, `backend/main.py`, `frontend/update_models.py`)
 * **표준 Model code 마스터 목록 및 프론트엔드 마스터 테이블 추가 (총 222개 표준 기종)**:
@@ -27,6 +27,18 @@
   * 기존 운영 데이터를 덮어쓰지 않고 누락된 표준 딜러사만 안전하게 추가하는 `sync_dealer_companies(db, overwrite_existing=False)` 함수를 분리·구현(단독 실행 `main()`의 기존 CLI 동작 보존).
 * **서버 기동(`on_startup`) 시 딜러사 마스터 자동 동기화 연동 (`backend/main.py`)**:
   * `on_startup()`에서 `sync_dealer_companies(db, overwrite_existing=False)`를 실행하도록 연동해, Render 운영 PostgreSQL 및 로컬 SQLite 기동 시 기존 딜러 데이터 변경 없이 `DEIBAR (Portugal)`가 자동 등록되며 `GET /api/dealers`, `AI 엑셀 동기화`, 계정/재고/판매 드롭다운에 즉시 반영.
+
+### 4. `[WIA 창고]` 입고된 장비 목록 신규 **`매출(Billing)`** 항목 추가 및 컬럼 순서·정렬·표기 개편 (`frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
+* **`매출(Billing)` 상태 표시 전용 아이콘 버튼 신설 (`픽업` 오른쪽 배치)**:
+  * 기존 `통관`·`픽업`과 동일한 규격·색상(`rgb(205, 170, 125)` 활성 / 비활성 반투명 테두리)의 문서+`$` SVG 아이콘 버튼(`SalesInvoiceIcon`)을 `픽업` 오른쪽(데스크톱 테이블 14열 `colSpan={14}` 및 모바일 카드 버튼 영역)에 추가.
+  * 별도 클릭 동작 없이 상태 확인 전용으로 동작하며, P/O(`reference_no`) 기준 `[판매 목록]`(`isSalesArchiveOrder`) 대상 장비 중 유효 `INVOICE`(`sales_month` 또는 `has_invoice_doc`)가 존재하는 경우에만 버튼이 활성화되고 툴팁으로 `INVOICE` 정보를 안내.
+  * 테이블 헤더 클릭 정렬 및 상단 정렬 드롭다운(`매출 ▲/▼` / `Billing ▲/▼`) 지원 추가.
+* **리스트 컬럼 순서·좌측 정렬 및 영문 대소문자 표기 통일**:
+  * `상태(Status)` 컬럼을 `에이징(Aging)` 오른쪽으로 이동해 순서 확정:
+    * 한국어: `* - 모델 - NC - S/N - P/O - 딜러 - 위치 - 에이징 - 상태 - 화물정보 - 통관 - 픽업 - 매출 - 진행`
+    * 영어: `* - Model - NC - S/N - P/O - Dealer - Location - Aging - Status - Cargo - Customs - Pickup - Billing - Progress`
+  * `[모델 - NC - S/N - P/O - 딜러 - 위치 - 에이징]` 7개 컬럼의 헤더 및 셀 본문을 모두 왼쪽 정렬로 통일(`상태`~`진행` 및 `*`는 가운데 정렬 유지).
+  * `[WIA 창고]` 테이블 헤더에 `textTransform: 'none'`을 적용하고 영문 리소스를 `CARGO` → `Cargo`, `Sales` → `Billing` 등 첫 글자만 대문자인 표기로 정리.
 
 ## [2026-12-15] 통관 동반 PDF(`Steuerbescheid`) 선(先)스킵 최적화 및 신규 기종 `KF6700 II` DB 마스터 등록
 
