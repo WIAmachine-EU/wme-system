@@ -473,7 +473,7 @@ def on_startup():
         except Exception:
             db.rollback()
             
-        # Sync standard ProductModels (ensure newly added models such as KF6700 II exist on startup)
+        # Sync standard ProductModels (ensure newly added models such as KF4600 II, KF5600 II, F600D exist on startup)
         from import_models import sync_product_models
         try:
             _, models_added, models_updated = sync_product_models(db, overwrite_existing=False)

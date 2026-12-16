@@ -1,5 +1,17 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-16] 신규 기종 3종(`KF4600 II`, `KF5600 II`, `F600D`) 표준 Model code DB 마스터 등록
+
+### 1. 신규 기종 `KF4600 II`·`KF5600 II`·`F600D` 표준 기종 데이터 등록 및 카탈로그·썸네일 매핑 (`backend/import_models.py`, `backend/update_thumbnails.py`, `backend/main.py`, `frontend/update_models.py`)
+* **표준 Model code 마스터 목록 및 프론트엔드 마스터 테이블 추가 (총 222개 표준 기종)**:
+  * `backend/import_models.py` 및 `frontend/update_models.py`에 아래 신규 3종을 등록:
+    * **`KF4600 II`**: `model_category: Vertical M/C` → `Vertical Machining Center`, `model_series: KF-B II Series`, `model_type: Heavy Duty Cutting Box Guide Type`
+    * **`KF5600 II`**: `model_category: Vertical M/C` → `Vertical Machining Center`, `model_series: KF-B II Series`, `model_type: Heavy Duty Cutting Box Guide Type`
+    * **`F600D`**: `model_category: Vertical M/C` → `Vertical Machining Center`, `model_series: KF-D Series`, `model_type category: Dual Table`, `model_type: Dual Table Type`
+  * 서버 기동(`on_startup()` in `backend/main.py`) 시 `sync_product_models(db, overwrite_existing=False)`와 `run_migration(db)`를 통해 기존 DB 기종을 덮어쓰지 않고 신규 3개 기종이 자동 추가·동기화되며(`GET /api/models`), `AI 엑셀 동기화`(`erp_upload_router.py`)의 `MODEL` 인식에서도 정상 매칭.
+* **시리즈 카탈로그 및 썸네일 파일 매핑 (`backend/update_thumbnails.py`)**:
+  * `CATALOG_DATA`/`THUMBNAIL_DATA`에 `KF4600 II`·`KF5600 II` → `catalog-028.pdf` 및 `thumbnail_KF-B II Series 5700.webp`, `F600D` → `catalog-030.pdf` 및 `thumbnail_KF-D Series 6000.webp` 매핑을 추가.
+
 ## [2026-12-15] 통관 동반 PDF(`Steuerbescheid`) 선(先)스킵 최적화 및 신규 기종 `KF6700 II` DB 마스터 등록
 
 ### 1. 통관 동반 2번째 PDF(`Steuerbescheid`) 선(先)스킵 및 충돌 방어 구현 (`backend/warehouse_inbound_router.py`)

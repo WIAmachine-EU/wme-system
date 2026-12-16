@@ -168,6 +168,8 @@ KF6	Vertical M/C	KF4/5/6 Series	Vertical Machining Center	High Speed LM Guide Ty
 KF6/50	Vertical M/C	KF4/5/6 Series	Vertical Machining Center	High Speed LM Guide Type
 KF6L	Vertical M/C	KF4/5/6 Series	Vertical Machining Center	High Speed LM Guide Type
 KF7600L	Vertical M/C	KF7600L	Vertical Machining Center	High Speed LM Guide Type
+KF4600 II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type
+KF5600 II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type
 KF5700B/50 II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type
 KF5700B II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type
 KF6700B/50 II	Vertical M/C	KF-B II Series	Vertical Machining Center	Heavy Duty Cutting Box Guide Type
@@ -180,6 +182,7 @@ KF1100B	Vertical M/C	KF-B Series	Vertical Machining Center	Heavy Duty Cutting Bo
 KF4300D	Vertical M/C	KF-D Series	Dual Table	Dual Table Type
 KF5200D	Vertical M/C	KF-D Series	Dual Table	Dual Table Type
 KF6000D	Vertical M/C	KF-D Series	Dual Table	Dual Table Type
+F600D	Vertical M/C	KF-D Series	Dual Table	Dual Table Type
 KF4000/2SP	Vertical M/C	KF-2SP Series	2-Spindle Machining Center	2 Spindle Type
 KF4000I/2SP	Vertical M/C	KF-2SP Series	2-Spindle Machining Center	2 Spindle Type
 KF4300/2SP	Vertical M/C	KF-2SP Series	2-Spindle Machining Center	2 Spindle Type

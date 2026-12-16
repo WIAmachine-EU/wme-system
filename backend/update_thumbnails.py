@@ -75,12 +75,13 @@ CATALOG_DATA = {
     # catalog-027
     "KF7600L": "catalog-027",
     # catalog-028
+    "KF4600 II": "catalog-028", "KF5600 II": "catalog-028",
     "KF5700B/50 II": "catalog-028", "KF5700B II": "catalog-028", "KF6700B/50 II": "catalog-028",
     "KF6700B II": "catalog-028", "KF6700 II": "catalog-028", "KF7700B/50 II": "catalog-028", "KF7700B II": "catalog-028",
     # catalog-029
     "KF1000B": "catalog-029", "KF1100B": "catalog-029",
     # catalog-030
-    "KF4300D": "catalog-030", "KF5200D": "catalog-030", "KF6000D": "catalog-030",
+    "KF4300D": "catalog-030", "KF5200D": "catalog-030", "KF6000D": "catalog-030", "F600D": "catalog-030",
     # catalog-031
     "KF4000/2SP": "catalog-031", "KF4000I/2SP": "catalog-031", "KF4300/2SP": "catalog-031", "KF4300G/2SP": "catalog-031", "KF4300P/2SP": "catalog-031",
     "KF5200/2SP": "catalog-031", "KF5200G/2SP": "catalog-031", "KF5200P/2SP": "catalog-031", "KF5700/2SP": "catalog-031", "KF5700G/2SP": "catalog-031",
@@ -277,6 +278,8 @@ THUMBNAIL_DATA = {
     "KF6/50": "thumbnail_KF6 Series",
     "KF6L": "thumbnail_KF6 Series",
     "KF7600L": "thumbnail_KF7600L",
+    "KF4600 II": "thumbnail_KF-B II Series 5700",
+    "KF5600 II": "thumbnail_KF-B II Series 5700",
     "KF5700B/50 II": "thumbnail_KF-B II Series 5700",
     "KF5700B II": "thumbnail_KF-B II Series 5700",
     "KF6700B/50 II": "thumbnail_KF-B II Series 6700",
@@ -289,6 +292,7 @@ THUMBNAIL_DATA = {
     "KF4300D": "thumbnail_KF-D Series 4300",
     "KF5200D": "thumbnail_KF-D Series 5200",
     "KF6000D": "thumbnail_KF-D Series 6000",
+    "F600D": "thumbnail_KF-D Series 6000",
     "KF4000/2SP": "thumbnail_KF-2SP Series 4000",
     "KF4000I/2SP": "thumbnail_KF-2SP Series 4000",
     "KF4300/2SP": "thumbnail_KF-2SP Series 4000",
