@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-16] 신규 기종 3종(`KF4600 II`, `KF5600 II`, `F600D`) 표준 Model code DB 마스터 등록
+## [2026-12-16] 신규 기종 3종(`KF4600 II`, `KF5600 II`, `F600D`) 마스터 등록, 로그인 2단계 인증 UI 개선 및 신규 딜러(`DEIBAR`) 등록
 
 ### 1. 신규 기종 `KF4600 II`·`KF5600 II`·`F600D` 표준 기종 데이터 등록 및 카탈로그·썸네일 매핑 (`backend/import_models.py`, `backend/update_thumbnails.py`, `backend/main.py`, `frontend/update_models.py`)
 * **표준 Model code 마스터 목록 및 프론트엔드 마스터 테이블 추가 (총 222개 표준 기종)**:
@@ -11,6 +11,22 @@
   * 서버 기동(`on_startup()` in `backend/main.py`) 시 `sync_product_models(db, overwrite_existing=False)`와 `run_migration(db)`를 통해 기존 DB 기종을 덮어쓰지 않고 신규 3개 기종이 자동 추가·동기화되며(`GET /api/models`), `AI 엑셀 동기화`(`erp_upload_router.py`)의 `MODEL` 인식에서도 정상 매칭.
 * **시리즈 카탈로그 및 썸네일 파일 매핑 (`backend/update_thumbnails.py`)**:
   * `CATALOG_DATA`/`THUMBNAIL_DATA`에 `KF4600 II`·`KF5600 II` → `catalog-028.pdf` 및 `thumbnail_KF-B II Series 5700.webp`, `F600D` → `catalog-030.pdf` 및 `thumbnail_KF-D Series 6000.webp` 매핑을 추가.
+
+### 2. 로그인 2단계 패스키 인증 화면(`STEP 2 / 2`) UI 텍스트·가독성 개선 (`frontend/src/pages/Login.jsx`)
+* **상단 인증 계정 강조 및 한 줄 간격 확보**:
+  * `STEP 2 / 2 · Passkey 2nd Factor Authentication` 제목과 `Password verified for {email}.` 문구 사이의 상단 여백을 `6px` → `18px`로 확대해 한 줄 간격을 적용.
+  * `for` 뒤에 표시되는 로그인 아이디/이메일(`{email}`) 텍스트에 하이라이트 색상(`rgb(20, 161, 255)`)을 적용.
+* **Biometric · PIN Passkey 안내 문구 줄바꿈 및 입력창 placeholder 축약**:
+  * Biometric 탭 안내 문구에서 `(Face ID / Fingerprint) or device passkey.` 앞과 인앱 브라우저 안내의 `Use [PIN Passkey] above...` 앞에 줄바꿈(`<br />`) 및 `lineHeight: 1.5`를 적용.
+  * PIN Passkey 탭 안내 문구에서 `(Works across Google app, Chrome, Safari, Edge, and PC)` 앞에 줄바꿈(`<br />`)을 적용하고 좌우 패딩을 조정.
+  * `letterSpacing: 4px` 스타일로 인해 입력창에서 잘리던 placeholder(`Enter PIN Passkey (4-8 digits)`)를 `PIN  (4-8 dig)`(최초 설정 시 `Set PIN  (4-8 dig)`)로 변경.
+
+### 3. 신규 딜러사 `DEIBAR`(Portugal) DB 마스터 등록 및 기동 시 자동 동기화 (`backend/import_dealers.py`, `backend/main.py`)
+* **표준 딜러사 마스터 목록(`dealers_data`) 추가 (`backend/import_dealers.py`)**:
+  * 딜러 코드표 기준으로 `{"name": "DEIBAR", "country": "Portugal", "sap_code": None}` 항목을 `dealers_data`에 추가(총 28개 딜러사).
+  * 기존 운영 데이터를 덮어쓰지 않고 누락된 표준 딜러사만 안전하게 추가하는 `sync_dealer_companies(db, overwrite_existing=False)` 함수를 분리·구현(단독 실행 `main()`의 기존 CLI 동작 보존).
+* **서버 기동(`on_startup`) 시 딜러사 마스터 자동 동기화 연동 (`backend/main.py`)**:
+  * `on_startup()`에서 `sync_dealer_companies(db, overwrite_existing=False)`를 실행하도록 연동해, Render 운영 PostgreSQL 및 로컬 SQLite 기동 시 기존 딜러 데이터 변경 없이 `DEIBAR (Portugal)`가 자동 등록되며 `GET /api/dealers`, `AI 엑셀 동기화`, 계정/재고/판매 드롭다운에 즉시 반영.
 
 ## [2026-12-15] 통관 동반 PDF(`Steuerbescheid`) 선(先)스킵 최적화 및 신규 기종 `KF6700 II` DB 마스터 등록
 

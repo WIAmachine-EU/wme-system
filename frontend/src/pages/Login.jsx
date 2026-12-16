@@ -593,8 +593,8 @@ export default function Login({ onLogin, onOpenLegal }) {
                 <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--wia-blue)' }}>
                   STEP 2 / 2 · Passkey 2nd Factor Authentication
                 </div>
-                <p style={{ fontSize: '0.86rem', color: 'var(--text-primary)', margin: '6px 0 0', lineHeight: 1.45 }}>
-                  Password verified for <strong>{email}</strong>.
+                <p style={{ fontSize: '0.86rem', color: 'var(--text-primary)', margin: '18px 0 0', lineHeight: 1.45 }}>
+                  Password verified for <strong style={{ color: 'rgb(20, 161, 255)' }}>{email}</strong>.
                 </p>
               </div>
 
@@ -639,10 +639,20 @@ export default function Login({ onLogin, onOpenLegal }) {
               {/* 탭 1: 기기 생체/패스키 (Face ID / 지문 / Windows Hello PIN) */}
               {step2Mode === 'WEBAUTHN' && (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', width: '100%' }}>
-                  <p style={{ fontSize: '0.83rem', color: 'var(--text-secondary)', margin: 0, textAlign: 'center', lineHeight: 1.45, padding: '0 8px' }}>
-                    {hasLocalDevicePasskey
-                      ? 'Please complete 2-factor authentication with the passkey registered on this device (Face ID, Fingerprint, or Windows Hello).'
-                      : 'Sign in by authenticating with your device biometric (Face ID / Fingerprint) or device passkey.'}
+                  <p style={{ fontSize: '0.83rem', color: 'var(--text-secondary)', margin: 0, textAlign: 'center', lineHeight: 1.5, padding: '0 8px' }}>
+                    {hasLocalDevicePasskey ? (
+                      <>
+                        Please complete 2-factor authentication with the passkey registered on this device
+                        <br />
+                        (Face ID, Fingerprint, or Windows Hello).
+                      </>
+                    ) : (
+                      <>
+                        Sign in by authenticating with your device biometric
+                        <br />
+                        (Face ID / Fingerprint) or device passkey.
+                      </>
+                    )}
                   </p>
 
                   <button
@@ -676,8 +686,10 @@ export default function Login({ onLogin, onOpenLegal }) {
                     </button>
                   )}
 
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textAlign: 'center', marginTop: '2px' }}>
-                    Using an in-app browser (e.g. Google app)? Use{' '}
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textAlign: 'center', marginTop: '2px', lineHeight: 1.5 }}>
+                    Using an in-app browser (e.g. Google app)?
+                    <br />
+                    Use{' '}
                     <span
                       onClick={() => { setError(''); setStep2Mode('PIN'); }}
                       style={{ color: 'var(--wia-blue)', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
@@ -692,10 +704,20 @@ export default function Login({ onLogin, onOpenLegal }) {
               {/* 탭 2: 전 브라우저(구글앱·크롬·엣지·사파리·PC) 공용 2차 숫자 패스키(PIN) */}
               {step2Mode === 'PIN' && (
                 <form onSubmit={handleStep2PinVerify} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', width: '100%' }}>
-                  <p style={{ fontSize: '0.83rem', color: 'var(--text-secondary)', margin: 0, textAlign: 'center', lineHeight: 1.45, padding: '0 8px' }}>
-                    {hasPinPasskey
-                      ? 'Enter your 4 to 8 digit PIN passkey. (Works across Google app, Chrome, Safari, Edge, and PC)'
-                      : 'Set a 4 to 8 digit PIN passkey for universal access across all mobile browsers and PC.'}
+                  <p style={{ fontSize: '0.83rem', color: 'var(--text-secondary)', margin: 0, textAlign: 'center', lineHeight: 1.5, padding: '0 4px' }}>
+                    {hasPinPasskey ? (
+                      <>
+                        Enter your 4 to 8 digit PIN passkey.
+                        <br />
+                        (Works across Google app, Chrome, Safari, Edge, and PC)
+                      </>
+                    ) : (
+                      <>
+                        Set a 4 to 8 digit PIN passkey for universal access
+                        <br />
+                        across all mobile browsers and PC.
+                      </>
+                    )}
                   </p>
 
                   <input
@@ -703,7 +725,7 @@ export default function Login({ onLogin, onOpenLegal }) {
                     inputMode="numeric"
                     pattern="[0-9]*"
                     maxLength={8}
-                    placeholder={hasPinPasskey ? 'Enter PIN Passkey (4-8 digits)' : 'Set PIN Passkey (4-8 digits)'}
+                    placeholder={hasPinPasskey ? 'PIN  (4-8 dig)' : 'Set PIN  (4-8 dig)'}
                     value={passkeyPin}
                     onChange={(e) => setPasskeyPin(e.target.value.replace(/[^0-9]/g, ''))}
                     style={{

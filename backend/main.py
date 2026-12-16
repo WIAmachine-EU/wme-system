@@ -483,6 +483,16 @@ def on_startup():
             print("Error syncing standard product models:", e)
             db.rollback()
 
+        # Sync standard DealerCompanies (ensure newly added dealers such as DEIBAR exist on startup)
+        from import_dealers import sync_dealer_companies
+        try:
+            _, dealers_added, dealers_updated = sync_dealer_companies(db, overwrite_existing=False)
+            if dealers_added or dealers_updated:
+                logger.info(f"[Startup] Synced standard dealer companies: added={dealers_added}, updated={dealers_updated}")
+        except Exception as e:
+            print("Error syncing standard dealer companies:", e)
+            db.rollback()
+
         # Run catalog and thumbnail migrations
         from update_thumbnails import run_migration
         try:

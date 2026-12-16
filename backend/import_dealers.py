@@ -15,6 +15,7 @@ dealers_data = [
     {"name": "BREMBO", "country": "Poland", "sap_code": None},
     {"name": "CNC MECHANICS", "country": "Greece", "sap_code": "6001256"},
     {"name": "CNC RESITVE", "country": "Slovenia", "sap_code": "6001027"},
+    {"name": "DEIBAR", "country": "Portugal", "sap_code": None},
     {"name": "DEMTEK", "country": "Serbia", "sap_code": "6001382"},
     {"name": "FEDAROM", "country": "Romania", "sap_code": "6001026"},
     {"name": "GMP", "country": "Spain", "sap_code": "6001438"},
@@ -45,56 +46,81 @@ dealers_to_delete = [
     "Iberia CNC Solutions"
 ]
 
-def main():
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    
-    # 1. Delete old dealers and their associated users and orders to avoid foreign key constraint errors
-    print("Deleting old seed dealers...")
-    for d_name in dealers_to_delete:
-        dealer = db.query(DealerCompany).filter(DealerCompany.name == d_name).first()
-        if dealer:
-            # Delete associated users
-            users = db.query(CustomUser).filter(CustomUser.dealer_company_id == dealer.id).all()
-            for u in users:
-                db.delete(u)
-            
-            # Delete associated orders
-            orders = db.query(Order).filter(Order.dealer_company_id == dealer.id).all()
-            for o in orders:
-                db.delete(o)
-                
-            # Now delete the dealer
-            db.delete(dealer)
-            print(f"Deleted: {d_name}")
-            
-    db.commit()
-    
-    # 2. Add or update new dealers
-    print("Inserting/Updating actual dealers...")
+def sync_dealer_companies(db, overwrite_existing: bool = True):
+    """표준 딜러사 마스터 목록을 DB에 동기화합니다 (overwrite_existing=False 시 기존 데이터 보존)."""
+    existing_by_name = {
+        (d.name or "").strip().upper(): d
+        for d in db.query(DealerCompany).all()
+        if d.name
+    }
     added_count = 0
     updated_count = 0
-    
+
     for d in dealers_data:
-        existing = db.query(DealerCompany).filter(DealerCompany.name == d["name"]).first()
+        key = d["name"].strip().upper()
+        existing = existing_by_name.get(key)
         if not existing:
             new_dealer = DealerCompany(
                 name=d["name"],
                 country=d["country"],
-                region="Europe", # Default region
+                region=d.get("region", "Europe"),
                 sap_code=d.get("sap_code")
             )
             db.add(new_dealer)
+            existing_by_name[key] = new_dealer
             added_count += 1
-        else:
+        elif overwrite_existing:
             existing.country = d["country"]
             existing.sap_code = d.get("sap_code")
             updated_count += 1
-            
-    db.commit()
-    print(f"Dealer update completed. Added: {added_count}, Updated: {updated_count}")
-    
-    db.close()
+        else:
+            changed = False
+            if not existing.country and d.get("country"):
+                existing.country = d["country"]
+                changed = True
+            if not existing.sap_code and d.get("sap_code"):
+                existing.sap_code = d["sap_code"]
+                changed = True
+            if changed:
+                updated_count += 1
+
+    if added_count > 0 or updated_count > 0:
+        db.commit()
+
+    return len(dealers_data), added_count, updated_count
+
+
+def main():
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        # 1. Delete old dealers and their associated users and orders to avoid foreign key constraint errors
+        print("Deleting old seed dealers...")
+        for d_name in dealers_to_delete:
+            dealer = db.query(DealerCompany).filter(DealerCompany.name == d_name).first()
+            if dealer:
+                # Delete associated users
+                users = db.query(CustomUser).filter(CustomUser.dealer_company_id == dealer.id).all()
+                for u in users:
+                    db.delete(u)
+
+                # Delete associated orders
+                orders = db.query(Order).filter(Order.dealer_company_id == dealer.id).all()
+                for o in orders:
+                    db.delete(o)
+
+                # Now delete the dealer
+                db.delete(dealer)
+                print(f"Deleted: {d_name}")
+
+        db.commit()
+
+        # 2. Add or update dealers
+        print("Inserting/Updating actual dealers...")
+        _, added_count, updated_count = sync_dealer_companies(db, overwrite_existing=True)
+        print(f"Dealer update completed. Added: {added_count}, Updated: {updated_count}")
+    finally:
+        db.close()
 
 if __name__ == "__main__":
     main()
