@@ -369,3 +369,12 @@ class OrderDocument(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     order = relationship("Order", back_populates="documents")
+
+
+class SystemMetadata(Base):
+    __tablename__ = "system_metadata"
+
+    key = Column(String(100), primary_key=True, index=True)
+    value = Column(Text, nullable=True)
+    source = Column(String(120), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)

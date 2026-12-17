@@ -7,7 +7,7 @@ import re
 import secrets
 from typing import List, Optional
 import jwt
-from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File, Query, Header, Security
+from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File, Query, Header, Security, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -57,6 +57,11 @@ from utils.stock_utils import (
     resolve_stock_classification,
     should_transition_to_sold_by_invoice,
 )
+from utils.system_timestamp import (
+    get_system_last_updated,
+    record_system_data_update,
+    should_track_http_mutation,
+)
 
 app = FastAPI(
     title="공작기계 글로벌 SCM 재고 관리 ERP API (V5)",
@@ -73,6 +78,21 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def track_system_data_timestamp_middleware(request: Request, call_next):
+    response = await call_next(request)
+    try:
+        if 200 <= response.status_code < 300 and should_track_http_mutation(request.method, request.url.path):
+            ts_db = SessionLocal()
+            try:
+                record_system_data_update(ts_db, source=f"{request.method} {request.url.path}")
+            finally:
+                ts_db.close()
+    except Exception as exc:
+        logger.warning("[Timestamp] Failed to update last data timestamp: %s", exc)
+    return response
 
 import os
 
@@ -1063,6 +1083,13 @@ def get_product_models(db: Session = Depends(get_db)):
 @app.get("/api/categories", response_model=List[schemas.ProductCategoryOut])
 def get_product_categories(db: Session = Depends(get_db)):
     return db.query(models.ProductCategory).all()
+
+@app.get("/api/system/last-updated", summary="시스템 데이터 최종 업데이트 일자 조회")
+def get_system_last_updated_endpoint(
+    db: Session = Depends(get_db),
+    current_user: models.CustomUser = Depends(get_current_aal2_user),
+):
+    return get_system_last_updated(db)
 
 # ==========================================
 # 2. 주문 및 배송 진행 상태 추적 API
@@ -3012,6 +3039,8 @@ async def upload_excel_bulk(file: UploadFile = File(...), db: Session = Depends(
                 errors.append(f"{index + 2}행: 이미 시스템에 존재하는 P/O ('{ref_no}') - 건너뜀")
 
     try:
+        if valid_count > 0:
+            record_system_data_update(db, source="POST /api/upload/excel", commit=False)
         db.commit()
     except Exception as e:
         db.rollback()
@@ -3292,6 +3321,8 @@ async def upload_stock_status_excel(
             inserted_count += 1
 
     try:
+        if inserted_count + updated_count > 0:
+            record_system_data_update(db, source="POST /api/upload/stock-status", commit=False)
         db.commit()
     except Exception as e:
         db.rollback()

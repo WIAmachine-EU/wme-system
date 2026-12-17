@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-17] `[WIA 창고]`·`[내 구매 내역]` UI 액션 버튼 기본·호버 색상 전환 (`rgb(226, 227, 228)` ↔ `rgb(205, 170, 125)`)
+## [2026-12-17] `[WIA 창고]`·`[내 구매 내역]` 액션 버튼 색상 전환 및 상단 네비게이션 바 **`Timestamp`** 기능 추가
 
 ### 1. `[WIA 창고]`·`[내 구매 내역]` 활성 액션 버튼 기본/호버 색상 개편 (`frontend/src/index.css`, `frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/pages/dealer/DealerSalesArchive.jsx`)
 * **기본 색상(Cool Gray & WIA Blue) ↔ 마우스 오버 색상(WIA Light Gold & White) 상호 전환**:
@@ -9,6 +9,14 @@
 * **적용 대상 (데스크톱 테이블 및 모바일 카드 뷰 공통)**:
   * `[WIA 창고]`: `화물정보(cm/kg)`·`통관`·`픽업`·`진행(출고)` 활성 버튼 기본/호버 및 `매출(Billing)` 상태 표시 아이콘 활성 색상(비활성 버튼 및 타 페이지 `.btn-wia-gold-hover` 영향 없음).
   * `[내 구매 내역]`: `Cargo(cm / kg)`·`Customs`·`Pickup`·`Summary` 활성 버튼 기본/호버 색상.
+
+### 2. 상단 네비게이션 바 시스템 데이터 최종 업데이트 일자 **`Timestamp`** 기능 추가 (`backend/models.py`, `backend/utils/system_timestamp.py`, `backend/main.py`, `backend/erp_upload_router.py`, `backend/ai_cargo_parser.py`, `frontend/src/components/Navbar.jsx`, `frontend/src/main.jsx`)
+* **최종 업데이트 시각 영속화·자동 추적 및 조회 API (`SystemMetadata`, `GET /api/system/last-updated`)**:
+  * `system_metadata` 테이블(`key="last_data_updated_at"`) 및 `utils/system_timestamp.py`를 신설해 `Europe/Berlin` 기준 `YYYY-MM-DD` 날짜와 UTC ISO 타임스탬프를 반환(최초 배포 시 기존 `orders`·`order_status_history`·`shipments`·`promotion_inventory`·`order_documents`·`business_plans` 최신 시각으로 초기 폴백 산출).
+  * FastAPI HTTP 미들웨어(`track_system_data_timestamp_middleware`) 및 커밋 훅(`/api/upload/excel`, `/api/upload/stock-status`, `/api/erp-sync/apply`, `/api/erp-sync/enrich/apply`, `ai_cargo_parser._update_db`)을 연결해 주문·재고·창고·프로모션·선적·문서·사업계획 등 운영 데이터가 실제로 업로드/갱신된 경우에만 타임스탬프를 자동 갱신(로그인·계정관리·`/preview`·실패 응답·2시간 정기 크론은 제외).
+* **상단 바 UI 배치 및 실시간 무새로고침 동기화 (`Navbar.jsx`, `main.jsx`)**:
+  * 언어변경(`KR`/`EN`)·로그아웃 버튼 왼쪽에 **`Timestamp:  YYYY-MM-DD updated`** 배지를 배치(마우스 오버 시 상세 시각 툴팁 표시).
+  * 전역 `window.fetch` 래퍼(`main.jsx`)에서 운영 데이터 변경 API 성공 시 `wme-data-updated` 이벤트를 발행해 페이지 새로고침 없이 상단 `Timestamp`가 즉시 갱신되며, 탭 복귀(`focus`/`visibilitychange`) 시에도 자동 동기화.
 
 ## [2026-12-16] 신규 기종 3종·신규 딜러(`DEIBAR`) 마스터 등록, 로그인 2단계 인증 UI 개선 및 `[WIA 창고]` **`매출(Billing)`** 항목·테이블 레이아웃 개편
 

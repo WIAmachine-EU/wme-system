@@ -1,11 +1,56 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Shield, RefreshCw, CheckCircle, AlertTriangle, Menu, Smartphone, Monitor, Globe, User } from 'lucide-react';
+import { Shield, RefreshCw, CheckCircle, AlertTriangle, Menu, Smartphone, Monitor, Globe, User, Clock } from 'lucide-react';
 import WiaLogo from './WiaLogo';
 
 export default function Navbar({ currentRole, currentUserId, isMobileView, setCurrentRole, onOpenMobileSidebar, onLogout, onHomeClick, onProfileClick }) {
   const { t, i18n } = useTranslation();
   const [notification, setNotification] = useState(null);
+  const [lastUpdatedDate, setLastUpdatedDate] = useState(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
+
+  const fetchLastUpdated = useCallback(async () => {
+    try {
+      const res = await fetch('/api/system/last-updated');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && typeof data === 'object') {
+        setLastUpdatedDate(data.updated_date || null);
+        setLastUpdatedAt(data.updated_at || null);
+      }
+    } catch (e) {
+      // Ignore transient network errors
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLastUpdated();
+
+    let timerId = null;
+    const handleDataUpdated = () => {
+      if (timerId) clearTimeout(timerId);
+      timerId = setTimeout(() => {
+        fetchLastUpdated();
+      }, 200);
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchLastUpdated();
+      }
+    };
+
+    window.addEventListener('wme-data-updated', handleDataUpdated);
+    window.addEventListener('focus', fetchLastUpdated);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      if (timerId) clearTimeout(timerId);
+      window.removeEventListener('wme-data-updated', handleDataUpdated);
+      window.removeEventListener('focus', fetchLastUpdated);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [fetchLastUpdated]);
 
   const toggleLanguage = () => {
     const newLang = i18n.language.startsWith('ko') ? 'en' : 'ko';
@@ -58,8 +103,40 @@ export default function Navbar({ currentRole, currentUserId, isMobileView, setCu
       </div>
 
       <div className="navbar-actions">
-
-
+        <div
+          className="navbar-timestamp"
+          data-testid="navbar-timestamp"
+          title={
+            lastUpdatedAt
+              ? `Timestamp: ${lastUpdatedDate} (${new Date(lastUpdatedAt).toLocaleString()})`
+              : 'System data last updated date'
+          }
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: isMobileView ? '4px 8px' : '6px 12px',
+            borderRadius: '10px',
+            background: 'var(--bg-secondary)',
+            border: '1px solid var(--border-color)',
+            fontSize: isMobileView ? '0.7rem' : '0.8rem',
+            color: 'var(--text-secondary)',
+            whiteSpace: 'nowrap',
+            lineHeight: 1.2,
+            userSelect: 'none'
+          }}
+        >
+          {!isMobileView && <Clock size={14} style={{ color: 'var(--wia-blue)', flexShrink: 0 }} />}
+          <span>
+            <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Timestamp:&nbsp;&nbsp;</span>
+            <strong style={{ color: 'var(--text-primary)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+              {lastUpdatedDate || '-'}
+            </strong>
+            {lastUpdatedDate ? (
+              <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}> updated</span>
+            ) : null}
+          </span>
+        </div>
 
         <button
           onClick={toggleLanguage}

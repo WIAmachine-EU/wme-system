@@ -58,6 +58,7 @@ from utils.stock_utils import (
     resolve_stock_classification,
     should_transition_to_sold_by_invoice,
 )
+from utils.system_timestamp import record_system_data_update
 
 logger = logging.getLogger(__name__)
 
@@ -1720,6 +1721,9 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                 for conv_od in converted_orders:
                     clear_corporate_stock_links(conv_od, db)
 
+        if order_values or upserted_shipments > 0:
+            record_system_data_update(db, source="POST /api/erp-sync/apply", commit=False)
+
         db.commit()
     except HTTPException:
         db.rollback()
@@ -2806,6 +2810,9 @@ def _execute_atomic_enrichment(req: ApplyEnrichRequest, db: Session) -> Dict[str
 
             if filled_this_order > 0 or changed_this_order:
                 orders_enriched += 1
+
+        if orders_enriched > 0:
+            record_system_data_update(db, source="POST /api/erp-sync/enrich/apply", commit=False)
 
         db.commit()
     except HTTPException:

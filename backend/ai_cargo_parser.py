@@ -12,6 +12,7 @@ from database import SessionLocal
 import models
 from storage import default_storage
 from utils.pii_sanitizer import sanitize_text_for_ai_with_stats
+from utils.system_timestamp import record_system_data_update
 
 logger = logging.getLogger(__name__)
 
@@ -187,6 +188,9 @@ def _update_db(extracted_data: List[dict]):
                 ):
                     order.current_status = models.OrderStatus.IN_STOCK
                 
+        if updated_sns:
+            record_system_data_update(db, source="ai_cargo_parser", commit=False)
+
         db.commit()
         print(f"[AI Cargo Parser] Successfully saved details and updated orders for S/Ns: {updated_sns}")
     except Exception as e:

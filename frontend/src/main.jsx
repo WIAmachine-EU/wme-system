@@ -4,10 +4,29 @@ import App from './App.jsx';
 import './index.css';
 import './i18n';
 
+const isOperationalDataMutation = (url, method) => {
+  const upperMethod = String(method || 'GET').toUpperCase();
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(upperMethod)) return false;
+  const pathOnly = String(url || '').split('?')[0].replace(/\/+$/, '');
+  if (!pathOnly.startsWith('/api/')) return false;
+  if (
+    pathOnly.startsWith('/api/v1/auth') ||
+    pathOnly.startsWith('/api/v1/users') ||
+    pathOnly.startsWith('/api/users') ||
+    pathOnly.startsWith('/api/email-configs') ||
+    pathOnly.startsWith('/api/system') ||
+    pathOnly.endsWith('/preview')
+  ) {
+    return false;
+  }
+  return true;
+};
+
 const originalFetch = window.fetch;
 window.fetch = async (...args) => {
   let [resource, config] = args;
   const url = typeof resource === 'string' ? resource : (resource?.url || '');
+  const reqMethod = config?.method || (resource instanceof Request ? resource.method : 'GET');
   const isApiCall = url.startsWith('/api/');
   const isAuthEndpoint = url.startsWith('/api/v1/auth/');
 
@@ -43,6 +62,8 @@ window.fetch = async (...args) => {
         window.dispatchEvent(new Event('wme-auth-expired'));
       }
     } catch (e) {}
+  } else if (response.ok && isOperationalDataMutation(url, reqMethod)) {
+    window.dispatchEvent(new Event('wme-data-updated'));
   }
 
   return response;
