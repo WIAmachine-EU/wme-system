@@ -62,6 +62,13 @@ from utils.system_timestamp import (
     record_system_data_update,
     should_track_http_mutation,
 )
+from utils.trackcargo_arrival import (
+    auto_sync_trackcargo_arrivals,
+    is_trackcargo_linked_shipment,
+    sync_order_with_trackcargo_shipment,
+    _get_manually_rolled_back_order_ids,
+    _resolve_system_actor_id,
+)
 
 app = FastAPI(
     title="공작기계 글로벌 SCM 재고 관리 ERP API (V5)",
@@ -657,6 +664,20 @@ def on_startup():
                 )
         except Exception as e:
             logger.error(f"Error syncing invoiced orders to SOLD: {e}")
+            db.rollback()
+
+        # [TrackCargo 연동 ETA 경과 자동 항구도착(ARRIVED) 동기화]
+        try:
+            tc_res = auto_sync_trackcargo_arrivals(db)
+            if tc_res.get("synced") or tc_res.get("promoted"):
+                logger.info(
+                    "[Startup] TrackCargo auto-arrival sync: checked=%d, synced=%d, promoted=%d",
+                    tc_res.get("checked", 0),
+                    tc_res.get("synced", 0),
+                    tc_res.get("promoted", 0),
+                )
+        except Exception as e:
+            logger.error(f"Error syncing TrackCargo auto-arrivals on startup: {e}")
             db.rollback()
 
         # [창고 위치(warehouse) 정규화 및 오염 데이터(선박명·숫자 '1'·비창고 항구명) 자동 정화]
@@ -1391,13 +1412,18 @@ async def upload_shipments(
                 if matched_order:
                     matched_count += 1
                     matched_order.shipment_id = shipment.id
-                    if shipment.eta:
-                        matched_order.actual_date = shipment.eta
-                        matched_order.eta = shipment.eta
-                    if shipment.etd:
-                        matched_order.etd = shipment.etd
-                    if shipment.vessel and not matched_order.vessel:
-                        matched_order.vessel = shipment.vessel
+                    if matched_order.current_status not in (
+                        models.OrderStatus.IN_STOCK,
+                        models.OrderStatus.DISPATCHED,
+                        models.OrderStatus.SOLD,
+                    ):
+                        if shipment.eta:
+                            matched_order.actual_date = shipment.ata or shipment.eta
+                            matched_order.eta = shipment.eta
+                        if shipment.etd:
+                            matched_order.etd = shipment.etd
+                        if shipment.vessel and not matched_order.vessel:
+                            matched_order.vessel = shipment.vessel
                     
                     # [핵심] P/O 기준 S/N 정보 업데이트 적용 (타 주문 S/N 중복 충돌 방지)
                     if sn_val and matched_order.serial_number != sn_val:
@@ -1417,6 +1443,16 @@ async def upload_shipments(
                     # 선적 등록 시 CONFIRMED 또는 IN_PRODUCTION 상태라면 SHIPPING으로 승격
                     if matched_order.current_status in [models.OrderStatus.CONFIRMED, models.OrderStatus.IN_PRODUCTION]:
                         matched_order.current_status = models.OrderStatus.SHIPPING
+                        matched_order.current_status_changed_at = datetime.utcnow()
+
+                    # TrackCargo 연동 선적인 경우 ETA/Actual 공유 및 ETA 경과 시 ARRIVED 자동 전환
+                    if is_trackcargo_linked_shipment(shipment):
+                        sync_order_with_trackcargo_shipment(
+                            matched_order,
+                            shipment,
+                            db=db,
+                            actor_user_id=current_user.id,
+                        )
                 else:
                     unmatched_rows.append({
                         "mbl_no": shipment.mbl_no,
@@ -1565,6 +1601,11 @@ def get_orders(
     current_user: models.CustomUser = Depends(get_current_aal2_user)
 ):
     auto_release_expired_order_reservations(db)
+    try:
+        auto_sync_trackcargo_arrivals(db)
+    except Exception as tc_sync_err:
+        logger.warning(f"[Orders] TrackCargo auto-arrival sync skipped: {tc_sync_err}")
+        db.rollback()
     is_dealer = _is_dealer_user(current_user)
     is_dealer_corp_stock_view = False
 
@@ -4112,13 +4153,32 @@ async def trackcargo_webhook(request: Request, db: Session = Depends(get_db)):
                 shipment.eta = dt.replace(tzinfo=None)
             except Exception as e:
                 print(f"[TrackCargo Webhook] ETA parsing error: {e}")
+
+        ata_str = data_source.get("actualArrival") or data_source.get("ata") or data_source.get("podActualArrival")
+        if ata_str:
+            try:
+                dt = datetime.fromisoformat(ata_str.replace('Z', '+00:00'))
+                shipment.ata = dt.replace(tzinfo=None)
+            except Exception as e:
+                print(f"[TrackCargo Webhook] ATA parsing error: {e}")
                 
         shipment.trackcargo_last_sync = datetime.utcnow()
         
-        # 연관된 Order 들의 ETD/ETA 동기화 업데이트 (실제 도착일로 매핑)
+        # 연관된 Order 들의 ETD/ETA/Actual 공유 및 ETA 경과·도착 시 SHIPPING -> ARRIVED 자동 전환 (IN_STOCK 이상 보호)
+        shipping_ids = [
+            o.id for o in shipment.orders
+            if o.current_status == models.OrderStatus.SHIPPING and o.id is not None
+        ]
+        rolled_back_ids = _get_manually_rolled_back_order_ids(db, shipping_ids)
+        actor_user_id = _resolve_system_actor_id(db)
         for order in shipment.orders:
-            if shipment.eta:
-                order.actual_date = shipment.eta
+            sync_order_with_trackcargo_shipment(
+                order,
+                shipment,
+                db=db,
+                actor_user_id=actor_user_id,
+                manually_rolled_back=(order.id in rolled_back_ids),
+            )
                 
         db.commit()
         return {"status": "success", "message": f"Shipment {shipment.mbl_no} successfully updated"}

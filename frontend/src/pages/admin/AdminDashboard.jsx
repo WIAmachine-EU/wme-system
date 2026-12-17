@@ -108,6 +108,27 @@ const getPackingHighlight = (packingVal, requestDateVal, isKo) => {
   };
 };
 
+const isTrackCargoLinkedShipment = (shipment) => {
+  if (!shipment) return false;
+  const tcId = String(shipment.trackcargo_order_id || '').trim();
+  if (tcId && !tcId.startsWith('ord_mock_')) return true;
+  if (shipment.trackcargo_last_sync || shipment.route_updated_at) return true;
+  if (String(shipment.trackcargo_status || '').trim()) return true;
+  return false;
+};
+
+const getOrderScheduleInfo = (order, shipmentsMap) => {
+  const linkedShipment =
+    order?.shipment ||
+    (shipmentsMap && (shipmentsMap[order?.id] || shipmentsMap[order?.reference_no])) ||
+    null;
+  const isTracked = isTrackCargoLinkedShipment(linkedShipment);
+  const etd = order?.etd || (isTracked ? linkedShipment?.etd : null) || null;
+  const eta = (isTracked && linkedShipment?.eta) ? linkedShipment.eta : (order?.eta || null);
+  const actual = order?.actual_date || (isTracked ? (linkedShipment?.ata || linkedShipment?.eta) : null) || null;
+  return { etd, eta, actual, isTracked };
+};
+
 const renderTrafficLight = (reqDateStr) => {
   if (!reqDateStr) return null;
   const current = new Date();
@@ -737,14 +758,25 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                       <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Port:</span>
                       <span>{order.incoterms ? `${order.incoterms} ` : ''}{getStandardPort(order.destination_port)}</span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Clock size={15} color="var(--accent-blue)" />
-                      <span style={{ fontWeight: 600 }}>
-                        <span style={{ color: 'var(--text-primary)' }}>ETD:</span> <span style={{ color: 'var(--accent-blue)' }}>{order.etd ? new Date(order.etd).toLocaleDateString() : '-'}</span>
-                        <span style={{ color: 'var(--text-primary)', margin: '0 4px' }}>/</span>
-                        <span style={{ color: 'var(--text-primary)' }}>ETA:</span> <span style={{ color: 'var(--accent-blue)' }}>{order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</span>
-                      </span>
-                    </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Clock size={15} color="var(--accent-blue)" />
+                        {(() => {
+                          const sched = getOrderScheduleInfo(order, shipmentsMap);
+                          return (
+                            <span style={{ fontWeight: 600 }}>
+                              <span style={{ color: 'var(--text-primary)' }}>ETD:</span> <span style={{ color: 'var(--accent-blue)' }}>{sched.etd ? new Date(sched.etd).toLocaleDateString() : '-'}</span>
+                              <span style={{ color: 'var(--text-primary)', margin: '0 4px' }}>/</span>
+                              <span style={{ color: 'var(--text-primary)' }}>ETA:</span> <span style={{ color: 'var(--accent-blue)' }}>{sched.eta ? new Date(sched.eta).toLocaleDateString() : '-'}</span>
+                              {sched.actual && (
+                                <>
+                                  <span style={{ color: 'var(--text-primary)', margin: '0 4px' }}>/</span>
+                                  <span style={{ color: 'var(--text-primary)' }}>Actual:</span> <span style={{ color: 'var(--accent-blue)' }}>{new Date(sched.actual).toLocaleDateString()}</span>
+                                </>
+                              )}
+                            </span>
+                          );
+                        })()}
+                      </div>
                   </div>
 
                   {currentRole === 'RSM' ? (
@@ -871,6 +903,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                   sortedOrders.map((order, index) => {
                     const showSchedule = !['CONFIRMED', 'IN_PRODUCTION'].includes(order.current_status);
                     const packingInfo = getPackingHighlight(order.packing_date, order.delivery_request_date, isKo);
+                    const sched = getOrderScheduleInfo(order, shipmentsMap);
                     return (
                       <React.Fragment key={order.id}>
                         <tr
@@ -928,13 +961,13 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                             {showSchedule && (
                               <>
                                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                                  ETD: {order.etd ? new Date(order.etd).toLocaleDateString() : '-'}
+                                  ETD: {sched.etd ? new Date(sched.etd).toLocaleDateString() : '-'}
                                 </div>
                                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                                  ETA: {order.eta ? new Date(order.eta).toLocaleDateString() : '-'}
+                                  ETA: {sched.eta ? new Date(sched.eta).toLocaleDateString() : '-'}
                                 </div>
                                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                                  Actual: {order.actual_date ? new Date(order.actual_date).toLocaleDateString() : '-'}
+                                  Actual: {sched.actual ? new Date(sched.actual).toLocaleDateString() : '-'}
                                 </div>
                               </>
                             )}

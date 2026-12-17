@@ -5,6 +5,27 @@ import StepBar from '../../components/StepBar';
 import DealerVesselTrackingModal from '../../components/DealerVesselTrackingModal';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 
+const isTrackCargoLinkedShipment = (shipment) => {
+  if (!shipment) return false;
+  const tcId = String(shipment.trackcargo_order_id || '').trim();
+  if (tcId && !tcId.startsWith('ord_mock_')) return true;
+  if (shipment.trackcargo_last_sync || shipment.route_updated_at) return true;
+  if (String(shipment.trackcargo_status || '').trim()) return true;
+  return false;
+};
+
+const getOrderScheduleInfo = (order, shipmentsMap) => {
+  const linkedShipment =
+    order?.shipment ||
+    (shipmentsMap && (shipmentsMap[order?.id] || shipmentsMap[order?.reference_no])) ||
+    null;
+  const isTracked = isTrackCargoLinkedShipment(linkedShipment);
+  const etd = order?.etd || (isTracked ? linkedShipment?.etd : null) || null;
+  const eta = (isTracked && linkedShipment?.eta) ? linkedShipment.eta : (order?.eta || null);
+  const actual = order?.actual_date || (isTracked ? (linkedShipment?.ata || linkedShipment?.eta) : null) || null;
+  return { etd, eta, actual, isTracked };
+};
+
 export default function DealerOrders({ isMobileView, dealerCompanyId, dealerCompanyName }) {
   const { t } = useTranslation();
   const { cardRef, toolbarRef } = useStickyTableHeader(!isMobileView);
@@ -343,9 +364,14 @@ export default function DealerOrders({ isMobileView, dealerCompanyId, dealerComp
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <Clock size={15} color="var(--accent-blue)" />
                       <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{t('dealer_orders.eta')}</span>
-                      <span style={{ color: 'var(--accent-blue)', fontWeight: 600 }}>
-                        {order.eta ? new Date(order.eta).toLocaleDateString() : '-'}
-                      </span>
+                      {(() => {
+                        const sched = getOrderScheduleInfo(order, shipmentsMap);
+                        return (
+                          <span style={{ color: 'var(--accent-blue)', fontWeight: 600 }}>
+                            {sched.eta ? new Date(sched.eta).toLocaleDateString() : '-'}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -445,19 +471,22 @@ export default function DealerOrders({ isMobileView, dealerCompanyId, dealerComp
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '12px', paddingTop: '12px' }}>
                             <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>{getStandardPort(order.destination_port)}</div>
-                            {showSchedule && (
-                              <>
-                                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                                  ETD: {order.etd ? new Date(order.etd).toLocaleDateString() : '-'}
-                                </div>
-                                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                                  ETA: {order.eta ? new Date(order.eta).toLocaleDateString() : '-'}
-                                </div>
-                                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                                  Actual: {order.actual_date ? new Date(order.actual_date).toLocaleDateString() : '-'}
-                                </div>
-                              </>
-                            )}
+                            {showSchedule && (() => {
+                              const sched = getOrderScheduleInfo(order, shipmentsMap);
+                              return (
+                                <>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                                    ETD: {sched.etd ? new Date(sched.etd).toLocaleDateString() : '-'}
+                                  </div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                                    ETA: {sched.eta ? new Date(sched.eta).toLocaleDateString() : '-'}
+                                  </div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                                    Actual: {sched.actual ? new Date(sched.actual).toLocaleDateString() : '-'}
+                                  </div>
+                                </>
+                              );
+                            })()}
                           </td>
                           {/* 화물추적 액션 컬럼 */}
                           <td 

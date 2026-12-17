@@ -5,6 +5,12 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy.orm import Session
 from database import SessionLocal
 import models
+from utils.trackcargo_arrival import (
+    auto_sync_trackcargo_arrivals,
+    sync_order_with_trackcargo_shipment,
+    _get_manually_rolled_back_order_ids,
+    _resolve_system_actor_id,
+)
 from email_service import (
     send_shipping_interval_notification,
     send_eta_update_notification,
@@ -64,11 +70,13 @@ def process_periodic_eta_notifications():
                     if tracking_data.get("voyage"):
                         shipment.voyage = tracking_data.get("voyage")
                         
-                    shipment.etd = tracking_data.get("etd")
-                    shipment.eta = tracking_data.get("eta")
+                    if tracking_data.get("etd"):
+                        shipment.etd = tracking_data.get("etd")
+                    if tracking_data.get("eta"):
+                        shipment.eta = tracking_data.get("eta")
                         
                     # Sync to orders
-                    new_eta = tracking_data.get("eta")
+                    new_eta = tracking_data.get("eta") or shipment.eta
 
                     # 이미 입고(IN_STOCK) 이상 단계에 도달한 주문은 TrackCargo가 상태 역행/덮어쓰기 및 ETA 알림 발송을 하지 않도록 보호
                     post_arrival_statuses = (
@@ -76,37 +84,26 @@ def process_periodic_eta_notifications():
                         models.OrderStatus.DISPATCHED,
                         models.OrderStatus.SOLD,
                     )
-                    pre_arrival_statuses = (
-                        models.OrderStatus.CONFIRMED,
-                        models.OrderStatus.IN_PRODUCTION,
-                        models.OrderStatus.SHIPPING,
-                    )
+                    shipping_ids = [
+                        o.id for o in shipment.orders
+                        if o.current_status == models.OrderStatus.SHIPPING and o.id is not None
+                    ]
+                    rolled_back_ids = _get_manually_rolled_back_order_ids(db, shipping_ids)
+                    actor_user_id = _resolve_system_actor_id(db)
                     
                     for order in shipment.orders:
                         if order.current_status in post_arrival_statuses:
                             continue
 
-                        changed = False
-                        # Update actual_date, etd, and eta from CargoTrack API
-                        if order.actual_date != new_eta:
-                            order.actual_date = new_eta
-                            changed = True
-                        if tracking_data.get("eta") and order.eta != tracking_data.get("eta"):
-                            order.eta = tracking_data.get("eta")
-                            changed = True
-                        if tracking_data.get("etd") and order.etd != tracking_data.get("etd"):
-                            order.etd = tracking_data.get("etd")
-                            changed = True
-                            
-                        if tracking_data.get("vessel") and order.vessel != tracking_data.get("vessel"):
-                            order.vessel = tracking_data.get("vessel")
-                            changed = True
-                            
-                        if tracking_data.get("is_arrived") or shipment.trackcargo_status == "Arrived":
-                            if order.current_status in pre_arrival_statuses:
-                                order.current_status = models.OrderStatus.ARRIVED
-                                order.current_status_changed_at = datetime.utcnow()
-                                changed = True
+                        sync_res = sync_order_with_trackcargo_shipment(
+                            order,
+                            shipment,
+                            db=db,
+                            is_arrived_flag=bool(tracking_data.get("is_arrived")),
+                            actor_user_id=actor_user_id,
+                            manually_rolled_back=(order.id in rolled_back_ids),
+                        )
+                        changed = sync_res["changed"]
                                 
                         if changed:
                             logger.info(f"Order {order.reference_no} updated from TrackCargo Shipment {shipment.mbl_no}")
@@ -134,6 +131,13 @@ def process_periodic_eta_notifications():
                 logger.error(f"Error syncing shipment {shipment.mbl_no}: {e}")
                 
         db.commit()
+
+        # Completed 선적 포함 전체 TrackCargo 연동 주문의 ETA 경과 자동 항구도착 전환 점검
+        try:
+            auto_sync_trackcargo_arrivals(db)
+        except Exception as auto_err:
+            logger.error(f"Error in auto_sync_trackcargo_arrivals during periodic sync: {auto_err}")
+            db.rollback()
 
         active_orders = db.query(models.Order).filter(
             models.Order.current_status == models.OrderStatus.SHIPPING

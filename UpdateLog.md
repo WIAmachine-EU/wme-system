@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-17] `[WIA 창고]`·`[내 구매 내역]` 액션 버튼 색상 전환 및 상단 네비게이션 바 **`Timestamp`** 기능 추가
+## [2026-12-17] `[WIA 창고]`·`[내 구매 내역]` 액션 버튼 색상 전환, 상단 네비게이션 바 **`Timestamp`** 기능 및 TrackCargo 연동 P/O **`항구도착` 자동 전환** 추가
 
 ### 1. `[WIA 창고]`·`[내 구매 내역]` 활성 액션 버튼 기본/호버 색상 개편 (`frontend/src/index.css`, `frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/pages/dealer/DealerSalesArchive.jsx`)
 * **기본 색상(Cool Gray & WIA Blue) ↔ 마우스 오버 색상(WIA Light Gold & White) 상호 전환**:
@@ -17,6 +17,15 @@
 * **상단 바 UI 배치 및 실시간 무새로고침 동기화 (`Navbar.jsx`, `main.jsx`)**:
   * 언어변경(`KR`/`EN`)·로그아웃 버튼 왼쪽에 **`Timestamp:  YYYY-MM-DD updated`** 배지를 배치(마우스 오버 시 상세 시각 툴팁 표시).
   * 전역 `window.fetch` 래퍼(`main.jsx`)에서 운영 데이터 변경 API 성공 시 `wme-data-updated` 이벤트를 발행해 페이지 새로고침 없이 상단 `Timestamp`가 즉시 갱신되며, 탭 복귀(`focus`/`visibilitychange`) 시에도 자동 동기화.
+
+### 3. `[주문 / 배송현황]` 타임라인 TrackCargo 연동 P/O `ETA`·`Actual` 공유 및 `ETA` 경과 시 `항구도착` 자동 전환 (`backend/utils/trackcargo_arrival.py`, `backend/main.py`, `backend/scheduler.py`, `backend/services/trackcargo_route_scheduler.py`, `frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/pages/dealer/DealerOrders.jsx`)
+* **TrackCargo 연동 일정 공유·자동 항구도착 단일 기준 모듈 신설 (`backend/utils/trackcargo_arrival.py`)**:
+  * `is_trackcargo_linked_shipment()`로 실제 화물 추적이 연동된 선적(`trackcargo_order_id`, `trackcargo_last_sync`, `route_updated_at`, `trackcargo_status`)을 판별해 연결된 주문의 `ETA`·`Actual`(`ata || eta`)·`ETD`·선박명을 공유.
+  * `has_eta_passed_today()`로 유럽 법인 기준(`Europe/Berlin`) 현재 날짜가 `ETA`를 지난 경우(`eta_date < today`, 예: 오늘 `2026-12-17`, ETA `2026-12-13`) `배송(SHIPPING)` 단계를 **`항구도착(ARRIVED)`**으로 자동 전환하고 `OrderStatusHistory`에 자동 전환 이력을 기록.
+  * 이미 `IN_STOCK`·`DISPATCHED`·`SOLD` 단계에 도달한 주문은 상태 역행 및 `actual_date` 덮어쓰기를 차단하며, 관리자가 `ARRIVED → SHIPPING`으로 수동 롤백(`BACKWARD`)한 건은 최신 이력을 확인해 자동 재전환하지 않도록 보호.
+* **전 동기화·조회·웹훅 경로 통합 및 프론트엔드 `PORT` 상세란 표시 연동**:
+  * `on_startup()`, `GET /api/orders`, `POST /api/shipments/upload`, `POST /api/webhooks/trackcargo` (`main.py`) 및 정기 스케줄러(`scheduler.py`, `trackcargo_route_scheduler.py`) 전 경로에 일관되게 연동해 서버 기동·정기 동기화·페이지 조회 시 모두 누락 없이 자동 반영.
+  * `AdminDashboard.jsx` 및 `DealerOrders.jsx`의 `도착지 / 일정`(`PORT`) 컬럼·모바일 카드에 TrackCargo 연동 `order.shipment`의 `ETA`·`Actual` 폴백 공유 로직(`getOrderScheduleInfo`)을 적용.
 
 ## [2026-12-16] 신규 기종 3종·신규 딜러(`DEIBAR`) 마스터 등록, 로그인 2단계 인증 UI 개선 및 `[WIA 창고]` **`매출(Billing)`** 항목·테이블 레이아웃 개편
 

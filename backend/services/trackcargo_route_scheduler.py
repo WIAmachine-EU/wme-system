@@ -19,6 +19,12 @@ from services.trackcargo_sync import (
     TRACKCARGO_API_KEY
 )
 from trackcargo_api import get_scac_code, normalize_tracking_id
+from utils.trackcargo_arrival import (
+    auto_sync_trackcargo_arrivals,
+    sync_order_with_trackcargo_shipment,
+    _get_manually_rolled_back_order_ids,
+    _resolve_system_actor_id,
+)
 
 logger = logging.getLogger("erp.route_sync")
 
@@ -154,22 +160,23 @@ async def sync_routes_every_2hours() -> Dict[str, Any]:
                             shipment.trackcargo_status = parsed.get("tracking_status")
                             shipment.route_updated_at = datetime.now(timezone.utc)
                             
-                            # 연결된 주문 선박명 및 도착 완료 상태(가이드 v5.0) 자동 동기화
+                            # 연결된 주문 선박명·ETA/Actual 및 도착 완료/ETA 경과 상태 자동 동기화
                             # 이미 입고(IN_STOCK)/출고(DISPATCHED)/판매완료(SOLD) 상태인 주문은 역행 방지
+                            shipping_ids = [
+                                o.id for o in shipment.orders
+                                if o.current_status == models.OrderStatus.SHIPPING and o.id is not None
+                            ]
+                            rolled_back_ids = _get_manually_rolled_back_order_ids(db, shipping_ids)
+                            actor_user_id = _resolve_system_actor_id(db)
                             for order in shipment.orders:
-                                if parsed.get("vessel_name") and order.vessel != parsed.get("vessel_name"):
-                                    order.vessel = parsed.get("vessel_name")
-                                if (
-                                    parsed.get("is_arrived")
-                                    and order.current_status not in (
-                                        models.OrderStatus.IN_STOCK,
-                                        models.OrderStatus.DISPATCHED,
-                                        models.OrderStatus.SOLD,
-                                    )
-                                ):
-                                    order.current_status = models.OrderStatus.ARRIVED
-                                    if not order.actual_date and shipment.eta:
-                                        order.actual_date = shipment.eta
+                                sync_order_with_trackcargo_shipment(
+                                    order,
+                                    shipment,
+                                    db=db,
+                                    is_arrived_flag=bool(parsed.get("is_arrived")),
+                                    actor_user_id=actor_user_id,
+                                    manually_rolled_back=(order.id in rolled_back_ids),
+                                )
 
                             updated_count += 1
                         else:
@@ -188,6 +195,13 @@ async def sync_routes_every_2hours() -> Dict[str, Any]:
         # 변경점이 있는 경우에만 최종 DB Commit
         if updated_count > 0:
             db.commit()
+
+        # 좌표 변동이 없거나 Completed 상태인 TrackCargo 연동 주문도 ETA 경과 시 ARRIVED 자동 전환
+        try:
+            auto_sync_trackcargo_arrivals(db)
+        except Exception as auto_err:
+            logger.error(f"Error in auto_sync_trackcargo_arrivals during 2h route sync: {auto_err}")
+            db.rollback()
 
         total_count = len(active_shipments)
         efficiency_ratio = round((updated_count / total_count) * 100, 1) if total_count > 0 else 0.0
