@@ -666,15 +666,17 @@ def on_startup():
             logger.error(f"Error syncing invoiced orders to SOLD: {e}")
             db.rollback()
 
-        # [TrackCargo 연동 ETA 경과 자동 항구도착(ARRIVED) 동기화]
+        # [TrackCargo 연동 및 미연동 선적 ETA 경과 자동 항구도착(ARRIVED) 동기화]
         try:
             tc_res = auto_sync_trackcargo_arrivals(db)
             if tc_res.get("synced") or tc_res.get("promoted"):
                 logger.info(
-                    "[Startup] TrackCargo auto-arrival sync: checked=%d, synced=%d, promoted=%d",
+                    "[Startup] Auto-arrival sync: checked=%d, synced=%d, promoted=%d (trackcargo=%d, non_trackcargo=%d)",
                     tc_res.get("checked", 0),
                     tc_res.get("synced", 0),
                     tc_res.get("promoted", 0),
+                    tc_res.get("promoted_trackcargo", 0),
+                    tc_res.get("promoted_non_trackcargo", 0),
                 )
         except Exception as e:
             logger.error(f"Error syncing TrackCargo auto-arrivals on startup: {e}")

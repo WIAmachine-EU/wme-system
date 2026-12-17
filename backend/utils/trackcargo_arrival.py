@@ -1,15 +1,17 @@
 """
-TrackCargo 연동 선적(Shipment) 기반 주문(Order) 일정(ETA/Actual) 공유 및
+선적(Shipment) 기반 일정(ETA/Actual) 공유 및
 ETA 경과 시 진행상황 자동 업데이트(SHIPPING -> ARRIVED) 단일 기준 모듈.
 
 규칙:
 1. TrackCargo와 실제 연동되어 화물 추적이 진행 중인 선적(Shipment)에 연결된 P/O는
    선적의 ETA / Actual(ATA 또는 ETA) 정보를 Order.eta / Order.actual_date에 공유합니다.
-2. 화물 추적 중인 P/O의 ETA(도착예정일)가 현재 날짜(유럽 법인 기준 Europe/Berlin 일자)를
-   지난 경우(eta_date < today), 진행상황이 '배송(SHIPPING)' 단계라면 '항구도착(ARRIVED)'으로
-   자동 전환합니다.
-3. 이미 입고(IN_STOCK)·출고(DISPATCHED)·판매완료(SOLD) 단계에 도달한 주문은 절대 역행하거나
-   입고일/실제일자를 덮어쓰지 않습니다.
+2. TrackCargo 연동 여부와 무관하게(과거 배송 완료 건 등 미연동 P/O 포함),
+   진행상황이 '배송(SHIPPING)' 단계이면서 ETA(도착예정일)가 현재 날짜(유럽 법인 기준
+   Europe/Berlin 일자)를 지난 경우(eta_date < today) '항구도착(ARRIVED)'으로 자동 전환합니다.
+   - TrackCargo 미연동 주문은 UI의 'Actual: -' 표기를 유지하기 위해 actual_date를 임의로 채우지 않습니다.
+   - TrackCargo 미연동 주문은 '배송(SHIPPING)' 단계에 있고 Order.eta가 존재하는 건만 전환합니다.
+3. 이미 입고(IN_STOCK)·출고(DISPATCHED)·판매완료(SOLD) 단계에 도달한 주문이나
+   타임라인이 완료 처리(is_timeline_completed=True)된 주문은 절대 역행하거나 변경하지 않습니다.
 4. 관리자가 수동으로 '항구도착(ARRIVED)'에서 '배송(SHIPPING)'으로 롤백(BACKWARD)한 직후의
    주문은 관리자 의도를 존중하여 자동 재전환하지 않습니다.
 """
@@ -20,6 +22,7 @@ from datetime import date, datetime, timezone
 import logging
 from typing import Dict, Iterable, Optional, Set, Tuple
 
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 import models
@@ -119,38 +122,41 @@ def _get_manually_rolled_back_order_ids(
     주어진 order_ids 중 가장 최근 상태 변경 이력이 관리자의 수동 롤백
     (BACKWARD: ARRIVED -> SHIPPING)인 주문 ID 집합을 단일 쿼리로 조회합니다.
     """
-    id_list = [oid for oid in order_ids if oid is not None]
+    id_list = list(dict.fromkeys(oid for oid in order_ids if oid is not None))
     if not id_list:
         return set()
 
-    rows = (
-        db.query(
-            models.OrderStatusHistory.order_id,
-            models.OrderStatusHistory.direction,
-            models.OrderStatusHistory.from_status,
-            models.OrderStatusHistory.to_status,
-        )
-        .filter(models.OrderStatusHistory.order_id.in_(id_list))
-        .order_by(
-            models.OrderStatusHistory.order_id.asc(),
-            models.OrderStatusHistory.changed_at.desc(),
-            models.OrderStatusHistory.id.desc(),
-        )
-        .all()
-    )
-
     rolled_back: Set[int] = set()
-    seen: Set[int] = set()
-    for oid, direction, from_status, to_status in rows:
-        if oid in seen:
-            continue
-        seen.add(oid)
-        if (
-            direction == models.OrderDirection.BACKWARD
-            and from_status == models.OrderStatus.ARRIVED
-            and to_status == models.OrderStatus.SHIPPING
-        ):
-            rolled_back.add(oid)
+    chunk_size = 400
+    for idx in range(0, len(id_list), chunk_size):
+        chunk = id_list[idx : idx + chunk_size]
+        rows = (
+            db.query(
+                models.OrderStatusHistory.order_id,
+                models.OrderStatusHistory.direction,
+                models.OrderStatusHistory.from_status,
+                models.OrderStatusHistory.to_status,
+            )
+            .filter(models.OrderStatusHistory.order_id.in_(chunk))
+            .order_by(
+                models.OrderStatusHistory.order_id.asc(),
+                models.OrderStatusHistory.changed_at.desc(),
+                models.OrderStatusHistory.id.desc(),
+            )
+            .all()
+        )
+
+        seen: Set[int] = set()
+        for oid, direction, from_status, to_status in rows:
+            if oid in seen:
+                continue
+            seen.add(oid)
+            if (
+                direction == models.OrderDirection.BACKWARD
+                and from_status == models.OrderStatus.ARRIVED
+                and to_status == models.OrderStatus.SHIPPING
+            ):
+                rolled_back.add(oid)
     return rolled_back
 
 
@@ -281,38 +287,161 @@ def sync_order_with_trackcargo_shipment(
     return {"changed": changed, "status_promoted": status_promoted}
 
 
+def _would_trackcargo_order_promote(order: models.Order, ref_now: datetime) -> bool:
+    shipment = order.shipment
+    if shipment is None or order.current_status in POST_ARRIVAL_STATUSES:
+        return False
+    ship_eta = _to_naive_utc(shipment.eta)
+    ship_ata = _to_naive_utc(getattr(shipment, "ata", None))
+    effective_eta = ship_eta or _to_naive_utc(order.eta) or _to_naive_utc(order.actual_date)
+    eta_passed = has_eta_passed_today(effective_eta, now_utc=ref_now)
+    ata_passed = has_eta_passed_today(ship_ata, now_utc=ref_now) if ship_ata else False
+    tc_arrived = is_trackcargo_arrived_status(shipment.trackcargo_status)
+    if order.current_status == models.OrderStatus.SHIPPING:
+        return eta_passed or ata_passed or tc_arrived
+    if order.current_status in (models.OrderStatus.CONFIRMED, models.OrderStatus.IN_PRODUCTION):
+        return tc_arrived
+    return False
+
+
+def sync_non_trackcargo_order_arrival(
+    order: models.Order,
+    *,
+    db: Optional[Session] = None,
+    now_utc: Optional[datetime] = None,
+    actor_user_id: Optional[int] = None,
+    manually_rolled_back: bool = False,
+) -> Dict[str, bool]:
+    """
+    TrackCargo 미연동 주문(과거 배송 완료 건 등) 중 '배송(SHIPPING)' 상태이면서
+    Order.eta가 현재 날짜(Europe/Berlin 기준)를 지난 경우 '항구도착(ARRIVED)'으로 자동 전환합니다.
+    미연동 주문은 실제 도착일(actual_date)을 임의로 덮어쓰지 않아 UI의 'Actual: -' 표기를 유지합니다.
+    """
+    if (
+        order.current_status != models.OrderStatus.SHIPPING
+        or order.is_timeline_completed is True
+        or manually_rolled_back
+    ):
+        return {"changed": False, "status_promoted": False}
+
+    effective_eta = _to_naive_utc(order.eta)
+    if not has_eta_passed_today(effective_eta, now_utc=now_utc):
+        return {"changed": False, "status_promoted": False}
+
+    ref_now = _to_naive_utc(now_utc) or datetime.utcnow()
+    order.current_status = models.OrderStatus.ARRIVED
+    order.current_status_changed_at = ref_now
+
+    if db is not None and actor_user_id is not None and order.id is not None:
+        db.add(
+            models.OrderStatusHistory(
+                order_id=order.id,
+                from_status=models.OrderStatus.SHIPPING,
+                to_status=models.OrderStatus.ARRIVED,
+                direction=models.OrderDirection.FORWARD,
+                changed_by_id=actor_user_id,
+                changed_at=ref_now,
+                reason=f"ETA 경과 자동 항구도착 전환 (ETA: {_to_eu_date(effective_eta)})",
+                snapshot={
+                    "etd": order.etd.isoformat() if order.etd else None,
+                    "eta": order.eta.isoformat() if order.eta else None,
+                    "actual_date": order.actual_date.isoformat() if order.actual_date else None,
+                    "trackcargo_linked": False,
+                },
+            )
+        )
+
+    return {"changed": True, "status_promoted": True}
+
+
 def auto_sync_trackcargo_arrivals(
     db: Session,
     now_utc: Optional[datetime] = None,
 ) -> Dict[str, int]:
     """
-    활성 타임라인의 TrackCargo 연동 주문들을 일괄 점검하여:
-    - 선적(Shipment)의 ETA / Actual 일정을 Order에 공유 동기화하고,
-    - '배송(SHIPPING)' 상태이면서 ETA가 현재 날짜를 지난 주문은 '항구도착(ARRIVED)'으로 자동 전환합니다.
+    활성 타임라인의 주문들을 일괄 점검하여:
+    1) TrackCargo 연동 주문: 선적(Shipment)의 ETA / Actual 일정을 Order에 공유 동기화하고,
+       ETA/ATA 경과 또는 TrackCargo 도착 판정 시 '항구도착(ARRIVED)'으로 자동 전환합니다.
+    2) TrackCargo 미연동 주문: '배송(SHIPPING)' 상태이면서 Order.eta가 현재 날짜를 지난 경우
+       '항구도착(ARRIVED)'으로 자동 전환합니다(Actual 값은 덮어쓰지 않음).
     """
     candidates = (
         db.query(models.Order)
         .options(joinedload(models.Order.shipment))
         .filter(
-            models.Order.shipment_id.isnot(None),
             models.Order.current_status.notin_(POST_ARRIVAL_STATUSES),
             models.Order.is_timeline_completed.isnot(True),
+            or_(
+                models.Order.shipment_id.isnot(None),
+                and_(
+                    models.Order.current_status == models.OrderStatus.SHIPPING,
+                    models.Order.eta.isnot(None),
+                ),
+            ),
         )
         .all()
     )
-    linked_orders = [o for o in candidates if is_trackcargo_linked_shipment(o.shipment)]
-    if not linked_orders:
-        return {"checked": 0, "synced": 0, "promoted": 0}
-
-    shipping_ids = [
-        o.id for o in linked_orders if o.current_status == models.OrderStatus.SHIPPING and o.id is not None
-    ]
-    rolled_back_ids = _get_manually_rolled_back_order_ids(db, shipping_ids)
-    actor_user_id = _resolve_system_actor_id(db)
+    if not candidates:
+        return {
+            "checked": 0,
+            "synced": 0,
+            "promoted": 0,
+            "promoted_trackcargo": 0,
+            "promoted_non_trackcargo": 0,
+        }
 
     ref_now = _to_naive_utc(now_utc) or datetime.utcnow()
+
+    linked_orders = []
+    unlinked_promotable_orders = []
+    for order in candidates:
+        if is_trackcargo_linked_shipment(order.shipment):
+            linked_orders.append(order)
+        elif (
+            order.current_status == models.OrderStatus.SHIPPING
+            and has_eta_passed_today(order.eta, now_utc=ref_now)
+        ):
+            unlinked_promotable_orders.append(order)
+
+    if not linked_orders and not unlinked_promotable_orders:
+        return {
+            "checked": len(candidates),
+            "synced": 0,
+            "promoted": 0,
+            "promoted_trackcargo": 0,
+            "promoted_non_trackcargo": 0,
+        }
+
+    promotable_shipping_ids = [
+        o.id
+        for o in linked_orders
+        if o.id is not None
+        and o.current_status == models.OrderStatus.SHIPPING
+        and _would_trackcargo_order_promote(o, ref_now)
+    ] + [
+        o.id
+        for o in unlinked_promotable_orders
+        if o.id is not None
+    ]
+
+    rolled_back_ids = (
+        _get_manually_rolled_back_order_ids(db, promotable_shipping_ids)
+        if promotable_shipping_ids
+        else set()
+    )
+    needs_actor = bool(
+        promotable_shipping_ids
+        or any(
+            o.current_status in (models.OrderStatus.CONFIRMED, models.OrderStatus.IN_PRODUCTION)
+            and _would_trackcargo_order_promote(o, ref_now)
+            for o in linked_orders
+        )
+    )
+    actor_user_id = _resolve_system_actor_id(db) if needs_actor else None
+
     synced_count = 0
-    promoted_count = 0
+    promoted_trackcargo = 0
+    promoted_non_trackcargo = 0
 
     for order in linked_orders:
         res = sync_order_with_trackcargo_shipment(
@@ -328,15 +457,37 @@ def auto_sync_trackcargo_arrivals(
         if res["changed"]:
             synced_count += 1
         if res["status_promoted"]:
-            promoted_count += 1
+            promoted_trackcargo += 1
 
+    for order in unlinked_promotable_orders:
+        res = sync_non_trackcargo_order_arrival(
+            order,
+            db=db,
+            now_utc=ref_now,
+            actor_user_id=actor_user_id,
+            manually_rolled_back=(order.id in rolled_back_ids),
+        )
+        if res["changed"]:
+            synced_count += 1
+        if res["status_promoted"]:
+            promoted_non_trackcargo += 1
+
+    promoted_count = promoted_trackcargo + promoted_non_trackcargo
     if synced_count > 0 or promoted_count > 0:
         db.commit()
         logger.info(
-            "[TrackCargo Auto-Arrival] Checked=%d, Synced=%d, Promoted SHIPPING->ARRIVED=%d",
-            len(linked_orders),
+            "[Auto-Arrival] Checked=%d, Synced=%d, Promoted SHIPPING->ARRIVED=%d (trackcargo=%d, non_trackcargo=%d)",
+            len(candidates),
             synced_count,
             promoted_count,
+            promoted_trackcargo,
+            promoted_non_trackcargo,
         )
 
-    return {"checked": len(linked_orders), "synced": synced_count, "promoted": promoted_count}
+    return {
+        "checked": len(candidates),
+        "synced": synced_count,
+        "promoted": promoted_count,
+        "promoted_trackcargo": promoted_trackcargo,
+        "promoted_non_trackcargo": promoted_non_trackcargo,
+    }

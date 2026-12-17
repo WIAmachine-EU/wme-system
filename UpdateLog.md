@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-17] `[WIA 창고]`·`[내 구매 내역]` 액션 버튼 색상 전환, 상단 네비게이션 바 **`Timestamp`** 기능 및 TrackCargo 연동 P/O **`항구도착` 자동 전환** 추가
+## [2026-12-17] `[WIA 창고]`·`[내 구매 내역]` 액션 버튼 색상 전환, 상단 네비게이션 바 **`Timestamp`** 기능 및 TrackCargo 연동·미연동 P/O **`항구도착` 자동 전환** 추가
 
 ### 1. `[WIA 창고]`·`[내 구매 내역]` 활성 액션 버튼 기본/호버 색상 개편 (`frontend/src/index.css`, `frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/pages/dealer/DealerSalesArchive.jsx`)
 * **기본 색상(Cool Gray & WIA Blue) ↔ 마우스 오버 색상(WIA Light Gold & White) 상호 전환**:
@@ -26,6 +26,14 @@
 * **전 동기화·조회·웹훅 경로 통합 및 프론트엔드 `PORT` 상세란 표시 연동**:
   * `on_startup()`, `GET /api/orders`, `POST /api/shipments/upload`, `POST /api/webhooks/trackcargo` (`main.py`) 및 정기 스케줄러(`scheduler.py`, `trackcargo_route_scheduler.py`) 전 경로에 일관되게 연동해 서버 기동·정기 동기화·페이지 조회 시 모두 누락 없이 자동 반영.
   * `AdminDashboard.jsx` 및 `DealerOrders.jsx`의 `도착지 / 일정`(`PORT`) 컬럼·모바일 카드에 TrackCargo 연동 `order.shipment`의 `ETA`·`Actual` 폴백 공유 로직(`getOrderScheduleInfo`)을 적용.
+
+### 4. `[주문 / 배송현황]` 타임라인 TrackCargo 미연동(과거 배송 완료 등) P/O `ETA` 경과 시 **`항구도착` 자동 전환** 확장 (`backend/utils/trackcargo_arrival.py`, `backend/main.py`)
+* **미연동 `SHIPPING` 주문 `ETA` 경과 자동 `ARRIVED` 전환 (`sync_non_trackcargo_order_arrival`, `auto_sync_trackcargo_arrivals`)**:
+  * TrackCargo와 연동되지 않은 일반/과거 배송 주문(선적 미연결 `shipment_id=None` 및 비연동 선적 포함)이라도 현재 상태가 **`배송(SHIPPING)`**이고 `Order.eta`가 유럽 법인 기준 현재 날짜(`Europe/Berlin`)를 지난 경우(`eta_date < today`) **`항구도착(ARRIVED)`**으로 자동 전환하고 `OrderStatusHistory`에 자동 전환 이력을 기록.
+  * 미연동 주문은 `actual_date`를 임의로 채우지 않아 타임라인의 **`Actual: -`** 표기를 그대로 유지함으로써 TrackCargo 화물 추적 연동 건과 명확히 구분.
+* **기존 상태/운영 보호 규칙 유지 및 조회 성능 최적화**:
+  * 이미 `IN_STOCK`·`DISPATCHED`·`SOLD`에 도달한 주문, 타임라인 완료 처리(`is_timeline_completed=True`) 주문, `CONFIRMED`·`IN_PRODUCTION` 상태, `ETA` 미입력 건은 자동 전환 대상에서 제외.
+  * 관리자가 수동으로 `ARRIVED → SHIPPING` 롤백(`BACKWARD`)한 주문은 자동 재전환을 방지하며(400건 청크 일괄 조회 및 실제 전환 후보가 있을 때만 이력 조회), 서버 기동(`on_startup`) 로그에 TrackCargo 연동·미연동 전환 건수를 구분 기록.
 
 ## [2026-12-16] 신규 기종 3종·신규 딜러(`DEIBAR`) 마스터 등록, 로그인 2단계 인증 UI 개선 및 `[WIA 창고]` **`매출(Billing)`** 항목·테이블 레이아웃 개편
 
