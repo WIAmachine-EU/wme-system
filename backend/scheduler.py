@@ -11,6 +11,7 @@ from utils.trackcargo_arrival import (
     _get_manually_rolled_back_order_ids,
     _resolve_system_actor_id,
 )
+from utils.order_status_sync import auto_sync_timeline_orders
 from email_service import (
     send_shipping_interval_notification,
     send_eta_update_notification,
@@ -132,11 +133,11 @@ def process_periodic_eta_notifications():
                 
         db.commit()
 
-        # Completed 선적 포함 전체 TrackCargo 연동 주문의 ETA 경과 자동 항구도착 전환 점검
+        # Completed 선적 포함 전체 활성 주문의 5단계 진행상황 및 ETA 경과 자동 항구도착 전환 점검
         try:
-            auto_sync_trackcargo_arrivals(db)
+            auto_sync_timeline_orders(db)
         except Exception as auto_err:
-            logger.error(f"Error in auto_sync_trackcargo_arrivals during periodic sync: {auto_err}")
+            logger.error(f"Error in auto_sync_timeline_orders during periodic sync: {auto_err}")
             db.rollback()
 
         active_orders = db.query(models.Order).filter(

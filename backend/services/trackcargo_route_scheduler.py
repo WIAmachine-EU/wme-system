@@ -25,6 +25,7 @@ from utils.trackcargo_arrival import (
     _get_manually_rolled_back_order_ids,
     _resolve_system_actor_id,
 )
+from utils.order_status_sync import auto_sync_timeline_orders
 
 logger = logging.getLogger("erp.route_sync")
 
@@ -196,11 +197,11 @@ async def sync_routes_every_2hours() -> Dict[str, Any]:
         if updated_count > 0:
             db.commit()
 
-        # 좌표 변동이 없거나 Completed 상태인 TrackCargo 연동 주문도 ETA 경과 시 ARRIVED 자동 전환
+        # 좌표 변동이 없거나 Completed 상태인 주문 포함 전체 활성 타임라인 5단계 자동 연동 점검
         try:
-            auto_sync_trackcargo_arrivals(db)
+            auto_sync_timeline_orders(db)
         except Exception as auto_err:
-            logger.error(f"Error in auto_sync_trackcargo_arrivals during 2h route sync: {auto_err}")
+            logger.error(f"Error in auto_sync_timeline_orders during 2h route sync: {auto_err}")
             db.rollback()
 
         total_count = len(active_shipments)

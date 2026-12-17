@@ -1,6 +1,6 @@
-# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
+﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-17] `[WIA 창고]`·`[내 구매 내역]` 액션 버튼 색상 전환, 상단 네비게이션 바 **`Timestamp`** 기능 및 TrackCargo 연동·미연동 P/O **`항구도착` 자동 전환** 추가
+## [2026-12-17] `[WIA 창고]`·`[내 구매 내역]` 액션 버튼 색상 전환, 상단 **`Timestamp`** 추가, **`항구도착` 자동 전환** 및 `[주문 / 배송현황]` **5단계 진행상황 자동 연동** 구축
 
 ### 1. `[WIA 창고]`·`[내 구매 내역]` 활성 액션 버튼 기본/호버 색상 개편 (`frontend/src/index.css`, `frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/pages/dealer/DealerSalesArchive.jsx`)
 * **기본 색상(Cool Gray & WIA Blue) ↔ 마우스 오버 색상(WIA Light Gold & White) 상호 전환**:
@@ -34,6 +34,20 @@
 * **기존 상태/운영 보호 규칙 유지 및 조회 성능 최적화**:
   * 이미 `IN_STOCK`·`DISPATCHED`·`SOLD`에 도달한 주문, 타임라인 완료 처리(`is_timeline_completed=True`) 주문, `CONFIRMED`·`IN_PRODUCTION` 상태, `ETA` 미입력 건은 자동 전환 대상에서 제외.
   * 관리자가 수동으로 `ARRIVED → SHIPPING` 롤백(`BACKWARD`)한 주문은 자동 재전환을 방지하며(400건 청크 일괄 조회 및 실제 전환 후보가 있을 때만 이력 조회), 서버 기동(`on_startup`) 로그에 TrackCargo 연동·미연동 전환 건수를 구분 기록.
+
+### 5. `[주문 / 배송현황]` 타임라인 P/O 정보값 기반 5단계 **`진행상황` 자동 연동** 구축 (`backend/utils/order_status_sync.py`, `backend/erp_upload_router.py`, `backend/ai_cargo_parser.py`, `backend/main.py`, `backend/scheduler.py`, `backend/services/trackcargo_route_scheduler.py`, `frontend/src/components/ErpSyncPanel.jsx`)
+* **단일 기준 5단계 자동 연동 엔진 신설 (`backend/utils/order_status_sync.py`)**:
+  * `derive_auto_order_status`·`apply_auto_order_status`·`auto_sync_timeline_orders`를 구현해 P/O 정보값에 따른 단계 전이 규칙을 통합 관리:
+    * **1단계 `[주문]` (`CONFIRMED`)**: 신규 발주 생성·업로드 시 기본 시작 단계.
+    * **2단계 `[생산]` (`IN_PRODUCTION`)**: `포장예정(packing_date)`에 유효한 날짜(`YYYY-MM-DD`, `YYYY.MM`, `DD.MM.YYYY`, `26년 12월` 등 `has_packing_date_value`) 또는 포장완료(`PACKED`/`포장완료`) 표기 시 자동 전환.
+    * **3단계 `[배송]` (`SHIPPING`)**: `포장예정` 날짜가 현재 날짜를 지났거나 섹션·MBL만 있더라도 `도착지/일정`의 `ETD` 또는 `ETA`가 미입력 상태이면 `[배송]`으로 넘어가지 않고, **`ETD`/`ETA` 정보값이 실제로 존재하는 경우에만 `[배송]` 전환**.
+    * **4단계 `[항구도착]` (`ARRIVED`)**: 기존 로직과 동일하게 유럽 법인(`Europe/Berlin`) 기준 `ETA` 경과(`eta_date < today`) 또는 TrackCargo 도착(`ATA`/도착 상태) 판정 시 전환(TrackCargo 미연동 건 `Actual: -` 보존).
+    * **5단계 `[입고]` (`IN_STOCK`)**: 입고증 PDF 업로드(`Einlagerungsmeldung`)로 입고 확인 완료 시 최종 `[입고]` 전환 및 창고 위치(`resolve_order_warehouse`)·`OrderStatusHistory` 기록.
+  * 이미 `IN_STOCK`·`DISPATCHED`·`SOLD` 단계에 도달하거나 완료(`is_timeline_completed=True`)된 주문의 역행을 차단하며, 관리자 수동 롤백(`BACKWARD`) 건은 조회/배치 동기화 시 재전환하지 않도록 보호.
+* **전 업로드·수정·동기화·PDF 파싱 경로 실시간 연동**:
+  * **AI 엑셀 동기화 & P/O 일괄 보충 (`erp_upload_router.py`, `ErpSyncPanel.jsx`)**: `_derive_target_status`·`_compute_preview`·`_execute_atomic_apply`·`_execute_atomic_enrichment`와 프론트엔드 인라인 수정 드로어(`deriveAutoPreviewStatus`)를 5단계 규칙에 맞춰 통일하고 승격 이력(`OrderStatusHistory`) 기록 추가.
+  * **발주 생성·수정·선적·조회·정기 스케줄러 (`main.py`, `scheduler.py`, `trackcargo_route_scheduler.py`)**: `POST /api/orders`, `POST /api/upload/excel`(선택 `PACKING`/`ETD`/`ETA` 열 지원), `PATCH /api/orders/{order_id}`, `POST /api/shipments/upload`, `POST /api/webhooks/trackcargo`, `on_startup()`, `GET /api/orders`, 정기 크론에서 모두 `auto_sync_timeline_orders` 및 `apply_auto_order_status`를 호출.
+  * **입고증 PDF 즉시 분석 및 `[입고]` 자동 전환 (`ai_cargo_parser.py`, `POST /api/upload/pdf-cargo`)**: `google-genai` 멀티모달·텍스트 추출 병행 파서와 대소문자/하이픈 무관 `S/N`·보조 `P/O` 매칭을 구현하고, `CargoDetail` 저장과 동시에 매칭 P/O를 `[입고(IN_STOCK)]`로 실시간 전환·결과 반환.
 
 ## [2026-12-16] 신규 기종 3종·신규 딜러(`DEIBAR`) 마스터 등록, 로그인 2단계 인증 UI 개선 및 `[WIA 창고]` **`매출(Billing)`** 항목·테이블 레이아웃 개편
 

@@ -47,6 +47,61 @@ const EMPTY_TOKENS = new Set([
 
 const PO_REGEX = /^[A-Z0-9][A-Z0-9\-/_]{3,}$/;
 
+function getPreviewRowUid(row) {
+  return row.row_uid || `r${row.excel_row}_${row.reference_no}`;
+}
+
+const ORDER_STATUS_RANK = {
+  CONFIRMED: 10,
+  IN_PRODUCTION: 20,
+  SHIPPING: 30,
+  ARRIVED: 40,
+  IN_STOCK: 50,
+  DISPATCHED: 60,
+  SOLD: 70,
+};
+
+function hasPackingScheduleForProduction(val) {
+  const s = String(val ?? "").trim();
+  if (!s || EMPTY_TOKENS.has(s.toLowerCase())) return false;
+  const compact = s.replace(/\s+/g, "").toUpperCase();
+  if (compact === "PACKED" || compact === "포장완료") return true;
+  if (/^(20\d{2})[-./](\d{1,2})([-./](\d{1,2}))?(?:[T\s].*)?$/.test(s)) return true;
+  if (/^(\d{1,2})[-./](\d{1,2})[-./](20\d{2})$/.test(s)) return true;
+  if (/^(\d{2})[-./](\d{1,2})([-./](\d{1,2}))?$/.test(s)) return true;
+  if (/^(?:20)?(\d{2})년\s*(\d{1,2})월(?:\s*(\d{1,2})일)?$/.test(s)) return true;
+  return false;
+}
+
+function isEtaDatePassedToday(etaVal) {
+  if (!etaVal) return false;
+  const s = String(etaVal).trim();
+  const m = s.match(/^(20\d{2})[-./](\d{1,2})[-./](\d{1,2})/);
+  if (!m) return false;
+  const etaYmd = `${m[1]}-${String(parseInt(m[2], 10)).padStart(2, "0")}-${String(parseInt(m[3], 10)).padStart(2, "0")}`;
+  try {
+    const todayEu = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+    return etaYmd < todayEu;
+  } catch {
+    const now = new Date();
+    const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return etaYmd < todayLocal;
+  }
+}
+
+function deriveAutoPreviewStatus(mergedPayload, baseStatus) {
+  const cur = baseStatus || mergedPayload.current_status || "CONFIRMED";
+  if (cur === "IN_STOCK" || cur === "DISPATCHED" || cur === "SOLD") return cur;
+  const hasEtdOrEta = Boolean(cleanNullable(mergedPayload.etd) || cleanNullable(mergedPayload.eta));
+  let candidate = "CONFIRMED";
+  if (hasEtdOrEta) {
+    candidate = isEtaDatePassedToday(mergedPayload.eta) ? "ARRIVED" : "SHIPPING";
+  } else if (hasPackingScheduleForProduction(mergedPayload.packing_date)) {
+    candidate = "IN_PRODUCTION";
+  }
+  return (ORDER_STATUS_RANK[cur] || 0) >= (ORDER_STATUS_RANK[candidate] || 0) ? cur : candidate;
+}
+
 // ERP 표준 추출 17개 컬럼 정의 (순서 및 백엔드 필드 매핑)
 const STANDARD_17_COLUMNS = [
   { header: "NO", field: null },
@@ -239,7 +294,7 @@ export default function ErpSyncPanel({
     const poCounts = {};
     const snCounts = {};
     const activeEntries = rows.map((row) => {
-      const uid = row.row_uid || `r${row.excel_row}_${row.reference_no}`;
+      const uid = getPreviewRowUid(row);
       const isExcluded = Boolean(excludedUids[uid]);
       const base = row.apply_payload || {};
       const payload = editedPayloads[uid] ? { ...base, ...editedPayloads[uid] } : base;
@@ -704,6 +759,18 @@ export default function ErpSyncPanel({
           next.is_corporate_stock = false;
           next.stock_type = "DEALER_ORDER";
         }
+      }
+      if (field === "packing_date" || field === "etd" || field === "eta") {
+        const baseRow = (previewData?.preview_rows || []).find(
+          (r) => getPreviewRowUid(r) === uid
+        );
+        const merged = { ...(baseRow?.apply_payload || {}), ...next };
+        const baseFloorStatus =
+          baseRow?.diffs?.current_status?.db ||
+          baseRow?.apply_payload?.current_status ||
+          current.current_status ||
+          "CONFIRMED";
+        next.current_status = deriveAutoPreviewStatus(merged, baseFloorStatus);
       }
       return { ...prev, [uid]: next };
     });

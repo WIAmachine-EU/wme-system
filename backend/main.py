@@ -69,6 +69,13 @@ from utils.trackcargo_arrival import (
     _get_manually_rolled_back_order_ids,
     _resolve_system_actor_id,
 )
+from utils.order_status_sync import (
+    STATUS_RANK as UNIFIED_ORDER_STATUS_RANK,
+    apply_auto_order_status,
+    auto_sync_timeline_orders,
+    derive_auto_order_status,
+    get_latest_manual_rollbacks,
+)
 
 app = FastAPI(
     title="공작기계 글로벌 SCM 재고 관리 ERP API (V5)",
@@ -666,20 +673,23 @@ def on_startup():
             logger.error(f"Error syncing invoiced orders to SOLD: {e}")
             db.rollback()
 
-        # [TrackCargo 연동 및 미연동 선적 ETA 경과 자동 항구도착(ARRIVED) 동기화]
+        # [타임라인 5단계 자동 진행상황 및 TrackCargo 도착(ARRIVED) 통합 동기화]
         try:
-            tc_res = auto_sync_trackcargo_arrivals(db)
+            tc_res = auto_sync_timeline_orders(db)
             if tc_res.get("synced") or tc_res.get("promoted"):
                 logger.info(
-                    "[Startup] Auto-arrival sync: checked=%d, synced=%d, promoted=%d (trackcargo=%d, non_trackcargo=%d)",
+                    "[Startup] Auto-timeline sync: checked=%d, synced=%d, promoted=%d "
+                    "(IN_PRODUCTION=%d, SHIPPING=%d, ARRIVED=%d, IN_STOCK=%d)",
                     tc_res.get("checked", 0),
                     tc_res.get("synced", 0),
                     tc_res.get("promoted", 0),
-                    tc_res.get("promoted_trackcargo", 0),
-                    tc_res.get("promoted_non_trackcargo", 0),
+                    tc_res.get("promoted_in_production", 0),
+                    tc_res.get("promoted_shipping", 0),
+                    tc_res.get("promoted_arrived", 0),
+                    tc_res.get("promoted_in_stock", 0),
                 )
         except Exception as e:
-            logger.error(f"Error syncing TrackCargo auto-arrivals on startup: {e}")
+            logger.error(f"Error syncing auto-timeline statuses on startup: {e}")
             db.rollback()
 
         # [창고 위치(warehouse) 정규화 및 오염 데이터(선박명·숫자 '1'·비창고 항구명) 자동 정화]
@@ -1442,12 +1452,7 @@ async def upload_shipments(
                     elif shipment.pod and shipment.pod.strip() and not matched_order.destination_port:
                         matched_order.destination_port = shipment.pod.strip()
 
-                    # 선적 등록 시 CONFIRMED 또는 IN_PRODUCTION 상태라면 SHIPPING으로 승격
-                    if matched_order.current_status in [models.OrderStatus.CONFIRMED, models.OrderStatus.IN_PRODUCTION]:
-                        matched_order.current_status = models.OrderStatus.SHIPPING
-                        matched_order.current_status_changed_at = datetime.utcnow()
-
-                    # TrackCargo 연동 선적인 경우 ETA/Actual 공유 및 ETA 경과 시 ARRIVED 자동 전환
+                    # TrackCargo 연동 선적인 경우 ETA/Actual 공유 및 ARRIVED 판정 우선 적용
                     if is_trackcargo_linked_shipment(shipment):
                         sync_order_with_trackcargo_shipment(
                             matched_order,
@@ -1455,6 +1460,16 @@ async def upload_shipments(
                             db=db,
                             actor_user_id=current_user.id,
                         )
+
+                    # 5단계 자동 진행상황 연동: ETD 또는 ETA가 존재하는 경우에만 SHIPPING(또는 ETA 경과 시 ARRIVED) 전환
+                    apply_auto_order_status(
+                        matched_order,
+                        db=db,
+                        shipment=shipment,
+                        actor_user_id=current_user.id,
+                        trigger_source="선적 업로드",
+                        respect_manual_rollback=False,
+                    )
                 else:
                     unmatched_rows.append({
                         "mbl_no": shipment.mbl_no,
@@ -1604,9 +1619,9 @@ def get_orders(
 ):
     auto_release_expired_order_reservations(db)
     try:
-        auto_sync_trackcargo_arrivals(db)
+        auto_sync_timeline_orders(db)
     except Exception as tc_sync_err:
-        logger.warning(f"[Orders] TrackCargo auto-arrival sync skipped: {tc_sync_err}")
+        logger.warning(f"[Orders] Auto-timeline status sync skipped: {tc_sync_err}")
         db.rollback()
     is_dealer = _is_dealer_user(current_user)
     is_dealer_corp_stock_view = False
@@ -1789,6 +1804,19 @@ def create_order(
             payload.destination_port,
         )
 
+    raw_packing = (payload.packing_date.strip() or None) if isinstance(payload.packing_date, str) else None
+    clean_packing = None if (not raw_packing or raw_packing == "-") else raw_packing
+    if is_invoiced_sold:
+        initial_status = models.OrderStatus.SOLD
+    else:
+        initial_status, _ = derive_auto_order_status(
+            existing_status=None,
+            packing_date=clean_packing,
+            etd=payload.etd,
+            eta=payload.eta,
+            preserve_existing=False,
+        )
+
     new_order = models.Order(
         reference_no=payload.reference_no,
         serial_number=payload.serial_number,
@@ -1798,7 +1826,7 @@ def create_order(
         is_corporate_stock=is_corp_stock,
         is_timeline_completed=is_invoiced_sold,
         stock_type=stock_type,
-        current_status=models.OrderStatus.SOLD if is_invoiced_sold else models.OrderStatus.CONFIRMED,
+        current_status=initial_status,
         etd=payload.etd,
         eta=payload.eta,
         nc=payload.nc,
@@ -1813,7 +1841,7 @@ def create_order(
         dealer_order_date=payload.dealer_order_date,
         dealer_order_no=payload.dealer_order_no,
         delivery_request_date=payload.delivery_request_date,
-        packing_date=(payload.packing_date.strip() or None) if isinstance(payload.packing_date, str) else None
+        packing_date=clean_packing
     )
     db.add(new_order)
     db.commit()
@@ -1830,6 +1858,11 @@ def update_order_info(
     order = db.query(models.Order).filter(models.Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="해당 발주 건을 찾을 수 없습니다.")
+
+    prev_packing_date = order.packing_date
+    prev_etd = order.etd
+    prev_eta = order.eta
+    prev_serial_number = order.serial_number
     
     if payload.serial_number is not None:
         # Check if S/N already exists for another order
@@ -1990,6 +2023,39 @@ def update_order_info(
         order.etd = payload.etd
     if "eta" in payload.model_fields_set:
         order.eta = payload.eta
+
+    # [타임라인 5단계 진행상황 자동 연동] 포장예정 / ETD / ETA / 입고증(CargoDetail) 기준 자동 승격
+    if order.current_status not in (
+        models.OrderStatus.IN_STOCK,
+        models.OrderStatus.DISPATCHED,
+        models.OrderStatus.SOLD,
+    ):
+        schedule_or_sn_changed = (
+            order.packing_date != prev_packing_date
+            or order.etd != prev_etd
+            or order.eta != prev_eta
+            or order.serial_number != prev_serial_number
+        )
+        has_receipt = False
+        if order.serial_number and str(order.serial_number).strip():
+            has_receipt = (
+                db.query(models.CargoDetail.id)
+                .filter(
+                    func.upper(func.trim(models.CargoDetail.serial_number))
+                    == str(order.serial_number).strip().upper()
+                )
+                .first()
+                is not None
+            )
+        apply_auto_order_status(
+            order,
+            db=db,
+            shipment=order.shipment,
+            has_warehouse_receipt=has_receipt,
+            actor_user_id=current_user.id,
+            trigger_source="장비 정보 수정",
+            respect_manual_rollback=(not schedule_or_sn_changed),
+        )
 
     # 딜러주문 확정 자동 동기화 (관리자가 명시적으로 법인재고 상태로 수동 전환한 경우 제외)
     if not manual_corp_stock_override:
@@ -3008,6 +3074,36 @@ async def upload_excel_bulk(file: UploadFile = File(...), db: Session = Depends(
             except:
                 pass
 
+        # 선택적 PACKING / ETD / ETA 컬럼 추출 (포함 시 5단계 진행상황 자동 연동)
+        def _parse_optional_excel_dt(raw_cell):
+            if raw_cell is None or not pd.notnull(raw_cell):
+                return None
+            raw_s = str(raw_cell).strip().lower()
+            if raw_s in ('', '-', '--', 'nan', 'none', 'nat', 'null', 'n/a', 'tbd'):
+                return None
+            try:
+                parsed = pd.to_datetime(raw_cell, errors='coerce')
+                if pd.notnull(parsed):
+                    return parsed.to_pydatetime().replace(tzinfo=None)
+            except Exception:
+                return None
+            return None
+
+        packing_raw = row.get('PACKING', row.get('PACKING DATE', row.get('포장예정', row.get('포장예정일', None))))
+        packing_val = None
+        if pd.notnull(packing_raw):
+            if isinstance(packing_raw, (pd.Timestamp, datetime)):
+                dt_pack = pd.to_datetime(packing_raw, errors='coerce')
+                if pd.notnull(dt_pack):
+                    packing_val = dt_pack.strftime('%Y-%m-%d')
+            else:
+                p_str = str(packing_raw).strip()
+                if p_str and p_str.lower() not in ('nan', 'none', 'nat', 'null', '-'):
+                    packing_val = p_str
+
+        parsed_etd = _parse_optional_excel_dt(row.get('ETD', row.get('출항예정일', None)))
+        parsed_eta = _parse_optional_excel_dt(row.get('ETA', row.get('도착예정일', None)))
+
         existing = db.query(models.Order).filter(models.Order.reference_no == ref_no).first()
         if not existing:
             is_corp_stock, order_stock_type = resolve_stock_classification(
@@ -3015,6 +3111,13 @@ async def upload_excel_bulk(file: UploadFile = File(...), db: Session = Depends(
                 dealer_name=d_name,
                 dealer_order_date=parsed_order_date,
                 dealer_order_no=dealer_order_no_val,
+            )
+            initial_status, _ = derive_auto_order_status(
+                existing_status=None,
+                packing_date=packing_val,
+                etd=parsed_etd,
+                eta=parsed_eta,
+                preserve_existing=False,
             )
 
             new_order = models.Order(
@@ -3024,9 +3127,10 @@ async def upload_excel_bulk(file: UploadFile = File(...), db: Session = Depends(
                 dealer_company_id=dealers_dict[d_name],
                 dealer_order_date=parsed_order_date,
                 dealer_order_no=dealer_order_no_val,
-                current_status=models.OrderStatus.CONFIRMED,
-                etd=None,
-                eta=None,
+                current_status=initial_status,
+                etd=parsed_etd,
+                eta=parsed_eta,
+                packing_date=packing_val,
                 is_corporate_stock=is_corp_stock,
                 stock_type=order_stock_type,
                 nc=nc_val if nc_val else None,
@@ -3041,8 +3145,9 @@ async def upload_excel_bulk(file: UploadFile = File(...), db: Session = Depends(
             session_ref_nos.add(ref_no)
             valid_count += 1
         else:
-            # 이미 존재하는 P/O인 경우, S/N, Dealer Order Date/No, Buying, Sales Price 정보가 제공되었으면 데이터베이스 업데이트 적용
+            # 이미 존재하는 P/O인 경우, S/N, Dealer Order Date/No, Buying, Sales Price, PACKING/ETD/ETA 업데이트 적용
             updated = False
+            schedule_updated = False
             if sn_val:
                 existing.serial_number = sn_val
                 updated = True
@@ -3055,6 +3160,28 @@ async def upload_excel_bulk(file: UploadFile = File(...), db: Session = Depends(
             if clean_price_val:
                 existing.price = clean_price_val
                 updated = True
+            if packing_val and existing.packing_date != packing_val:
+                existing.packing_date = packing_val
+                updated = True
+                schedule_updated = True
+            if parsed_etd and existing.etd != parsed_etd:
+                existing.etd = parsed_etd
+                updated = True
+                schedule_updated = True
+            if parsed_eta and existing.eta != parsed_eta:
+                existing.eta = parsed_eta
+                updated = True
+                schedule_updated = True
+            if schedule_updated:
+                status_res = apply_auto_order_status(
+                    existing,
+                    db=db,
+                    shipment=existing.shipment,
+                    trigger_source="신규 발주 엑셀 업로드",
+                    respect_manual_rollback=False,
+                )
+                if status_res["changed"]:
+                    updated = True
             ex_dealer_name = existing.dealer_company.name if existing.dealer_company else d_name
             if is_confirmed_dealer_order(
                 reference_no=existing.reference_no,
@@ -4054,9 +4181,38 @@ async def upload_pdf_cargo(
             file_key = file.filename
             
         import ai_cargo_parser
-        background_tasks.add_task(ai_cargo_parser.process_file_event, file_key)
+        parse_result = await ai_cargo_parser.process_file_event(file_key, file_bytes=content)
+        if parse_result.get("status") == "error":
+            return {
+                "status": "error",
+                "message": f"[{file.filename}] 입고증 PDF 분석 중 오류가 발생했습니다: {parse_result.get('error', '알 수 없는 오류')}",
+                **parse_result,
+            }
 
-        return {"status": "success", "message": f"[{file.filename}] 파일 업로드 및 AI 자동 분석 지시가 완료되었습니다."}
+        promoted_pos = parse_result.get("updated_pos") or []
+        extracted_cnt = parse_result.get("extracted_items", 0)
+        matched_cnt = parse_result.get("matched_orders", 0)
+        if promoted_pos:
+            msg = (
+                f"[{file.filename}] 입고증 분석 완료 — 화물정보 {extracted_cnt}건 추출, "
+                f"P/O {', '.join(promoted_pos)} 진행상황이 [입고(IN_STOCK)] 단계로 자동 전환되었습니다."
+            )
+        elif matched_cnt > 0:
+            msg = (
+                f"[{file.filename}] 입고증 분석 완료 — 화물정보 {extracted_cnt}건 추출, "
+                f"매칭 P/O {matched_cnt}건의 입고 정보가 반영되었습니다."
+            )
+        else:
+            msg = (
+                f"[{file.filename}] 파일 업로드 및 분석이 완료되었으나 시스템에 매칭되는 P/O(S/N)가 없습니다. "
+                f"(추출 항목 {extracted_cnt}건)"
+            )
+
+        return {
+            "status": "success",
+            "message": msg,
+            **parse_result,
+        }
     except Exception as e:
         return {"status": "error", "message": f"업로드 실패: {str(e)}"}
 
@@ -4166,20 +4322,45 @@ async def trackcargo_webhook(request: Request, db: Session = Depends(get_db)):
                 
         shipment.trackcargo_last_sync = datetime.utcnow()
         
-        # 연관된 Order 들의 ETD/ETA/Actual 공유 및 ETA 경과·도착 시 SHIPPING -> ARRIVED 자동 전환 (IN_STOCK 이상 보호)
-        shipping_ids = [
+        # 연관된 Order 들의 ETD/ETA/Actual 공유 및 5단계 진행상황 자동 전환 (IN_STOCK 이상·완료·수동 롤백 보호)
+        active_order_ids = [
             o.id for o in shipment.orders
-            if o.current_status == models.OrderStatus.SHIPPING and o.id is not None
+            if o.id is not None
+            and o.current_status not in (
+                models.OrderStatus.IN_STOCK,
+                models.OrderStatus.DISPATCHED,
+                models.OrderStatus.SOLD,
+            )
+            and getattr(o, "is_timeline_completed", False) is not True
         ]
-        rolled_back_ids = _get_manually_rolled_back_order_ids(db, shipping_ids)
+        rollbacks_by_order = get_latest_manual_rollbacks(db, active_order_ids)
         actor_user_id = _resolve_system_actor_id(db)
         for order in shipment.orders:
+            if getattr(order, "is_timeline_completed", False) is True:
+                continue
+            rb_info = rollbacks_by_order.get(order.id)
+            rb_matches = bool(rb_info and rb_info[1] == order.current_status)
+            rb_blocks_arrived = bool(
+                rb_matches
+                and UNIFIED_ORDER_STATUS_RANK.get(models.OrderStatus.ARRIVED, 0)
+                >= UNIFIED_ORDER_STATUS_RANK.get(rb_info[0], 0)
+            )
             sync_order_with_trackcargo_shipment(
                 order,
                 shipment,
                 db=db,
                 actor_user_id=actor_user_id,
-                manually_rolled_back=(order.id in rolled_back_ids),
+                manually_rolled_back=rb_blocks_arrived,
+            )
+            apply_auto_order_status(
+                order,
+                db=db,
+                shipment=shipment,
+                actor_user_id=actor_user_id,
+                trigger_source="TrackCargo Webhook",
+                respect_manual_rollback=True,
+                rolled_back_from_status=(rb_info[0] if rb_matches else None),
+                rollback_prefetched=True,
             )
                 
         db.commit()

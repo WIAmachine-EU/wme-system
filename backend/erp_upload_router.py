@@ -46,6 +46,11 @@ from utils.mbl_utils import (
     get_mbl_core_id,
     resolve_shipment_from_collections,
 )
+from utils.order_status_sync import (
+    STATUS_RANK as UNIFIED_STATUS_RANK,
+    apply_auto_order_status,
+    derive_auto_order_status,
+)
 from utils.pii_sanitizer import sanitize_tabular_data_with_stats, sanitize_unmapped_headers
 from utils.stock_utils import (
     CORPORATE_DEALER_ALIASES,
@@ -480,6 +485,7 @@ class MasterCache:
     shipments_by_mbl: Dict[str, models.Shipment] = field(default_factory=dict)
     shipments_by_core: Dict[str, List[models.Shipment]] = field(default_factory=dict)
     shipments_by_id: Dict[int, models.Shipment] = field(default_factory=dict)
+    cargo_sns: Set[str] = field(default_factory=set)
 
 
 def prefetch_master_and_state(db: Session) -> MasterCache:
@@ -542,6 +548,12 @@ def prefetch_master_and_state(db: Session) -> MasterCache:
             cache.orders_by_ref[_norm_key(od.reference_no)] = od
         if od.serial_number:
             cache.orders_by_sn[_norm_key(od.serial_number)] = od
+
+    cache.cargo_sns = {
+        _norm_key(sn_val)
+        for sn_val in db.execute(select(models.CargoDetail.serial_number).distinct()).scalars().all()
+        if sn_val and _norm_key(sn_val)
+    }
 
     return cache
 
@@ -925,22 +937,31 @@ def _derive_target_status(
     etd: Optional[datetime.datetime],
     packing: Optional[str],
     existing_status: Optional[models.OrderStatus],
+    *,
+    eta: Optional[datetime.datetime] = None,
+    shipment: Optional[models.Shipment] = None,
+    has_warehouse_receipt: bool = False,
 ) -> models.OrderStatus:
     """
-    HQ 엑셀 섹션/선적 정보로부터 목표 OrderStatus를 산출하되,
-    이미 DB에서 ARRIVED/IN_STOCK/DISPATCHED/SOLD로 진척된 주문은 절대 역행시키지 않습니다.
+    P/O 정보값 기반 5단계 진행상황 자동 연동 규칙에 따라 목표 OrderStatus를 산출합니다.
+    - 1단계 [주문] (CONFIRMED): 기본 시작 단계
+    - 2단계 [생산] (IN_PRODUCTION): '포장예정'에 유효한 날짜 정보값(또는 PACKED)이 존재하는 경우
+    - 3단계 [배송] (SHIPPING): '도착지/일정'의 ETD 또는 ETA 정보값이 존재하는 경우에만 전환
+      (포장예정 날짜 경과나 섹션/MBL만으로는 [배송]으로 넘어가지 않음)
+    - 4단계 [항구도착] (ARRIVED): ETA 경과 또는 TrackCargo 도착 판정 시 전환
+    - 5단계 [입고] (IN_STOCK): 입고증 PDF(CargoDetail) 확인 완료 시 전환
+    - 이미 DB에서 더 상위 단계로 진척된 주문은 절대 역행시키지 않습니다.
     """
-    if section == "SHIPPED" or mbl_no:
-        candidate = models.OrderStatus.SHIPPING
-    elif section == "SHIPMENT PLAN" or (packing and packing.upper() in ("PACKED", "포장완료")):
-        candidate = models.OrderStatus.IN_PRODUCTION
-    else:
-        candidate = models.OrderStatus.CONFIRMED
-
-    if existing_status is not None:
-        if STATUS_RANK.get(existing_status, 0) >= STATUS_RANK.get(candidate, 0):
-            return existing_status
-    return candidate
+    derived, _ = derive_auto_order_status(
+        existing_status=existing_status,
+        packing_date=packing,
+        etd=etd,
+        eta=eta,
+        shipment=shipment,
+        has_warehouse_receipt=has_warehouse_receipt,
+        preserve_existing=True,
+    )
+    return derived
 
 
 def _compute_preview(
@@ -1166,24 +1187,38 @@ def _compute_preview(
         # ------------------------------------------------------------------
         # (5) 최종 목표 Order 페이로드 구성 (기존 값 보존 원칙: 엑셀 공란은 기존 DB 값 유지)
         # ------------------------------------------------------------------
-        target_status = _derive_target_status(
-            section=row["section"],
-            mbl_no=mbl_no,
-            etd=row["etd"],
-            packing=row["packing"],
-            existing_status=existing_order.current_status if existing_order else None,
-        )
-
         existing_mbl = None
+        existing_linked_sh = None
         if existing_order and existing_order.shipment_id:
-            sh_obj = cache.shipments_by_id.get(existing_order.shipment_id)
-            existing_mbl = sh_obj.mbl_no.upper() if sh_obj and sh_obj.mbl_no else None
+            existing_linked_sh = cache.shipments_by_id.get(existing_order.shipment_id)
+            existing_mbl = existing_linked_sh.mbl_no.upper() if existing_linked_sh and existing_linked_sh.mbl_no else None
+
+        effective_sn = sn_val if sn_val is not None else (existing_order.serial_number if existing_order else None)
+        effective_etd = row["etd"] or (existing_order.etd if existing_order else None)
+        effective_eta = row["eta"] or (existing_order.eta if existing_order else None)
+        effective_packing = row["packing"] or (existing_order.packing_date if existing_order else None)
+        linked_sh_for_status = existing_sh or existing_linked_sh
+        has_receipt = bool(effective_sn and _norm_key(effective_sn) in cache.cargo_sns)
+
+        if existing_order and getattr(existing_order, "is_timeline_completed", False) is True:
+            target_status = existing_order.current_status
+        else:
+            target_status = _derive_target_status(
+                section=row["section"],
+                mbl_no=mbl_no or existing_mbl,
+                etd=effective_etd,
+                eta=effective_eta,
+                packing=effective_packing,
+                existing_status=existing_order.current_status if existing_order else None,
+                shipment=linked_sh_for_status,
+                has_warehouse_receipt=has_receipt,
+            )
 
         merged_payload = {
             "reference_no": ref_no,
             "product_model_id": product_model_id,
             "dealer_company_id": dealer_company_id,
-            "serial_number": sn_val if sn_val is not None else (existing_order.serial_number if existing_order else None),
+            "serial_number": effective_sn,
             "so_no": row["so_no"] or (existing_order.so_no if existing_order else None),
             "current_status": target_status.value,
             "is_corporate_stock": is_corp_stock,
@@ -1195,9 +1230,9 @@ def _compute_preview(
             "vessel": row["vessel"] or (existing_order.vessel if existing_order else None),
             "price": row["price"] or (existing_order.price if existing_order else None),
             "sales_price": sales_price,
-            "etd": (row["etd"] or (existing_order.etd if existing_order else None)),
-            "eta": (row["eta"] or (existing_order.eta if existing_order else None)),
-            "packing_date": row["packing"] or (existing_order.packing_date if existing_order else None),
+            "etd": effective_etd,
+            "eta": effective_eta,
+            "packing_date": effective_packing,
             "dealer_order_date": row["dealer_order_date"] or (existing_order.dealer_order_date if existing_order else None),
             "dealer_order_no": row["dealer_order_no"] or (existing_order.dealer_order_no if existing_order else None),
             "delivery_request_date": row["delivery_request_date"] or (existing_order.delivery_request_date if existing_order else None),
@@ -1558,6 +1593,7 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
 
         # Step B: Orders Bulk Upsert (도메인 규칙 A/F 및 상태 비역행 최종 강제)
         order_values: List[Dict[str, Any]] = []
+        status_transitions_to_log: List[Dict[str, Any]] = []
         created_count = 0
         updated_count = 0
 
@@ -1606,19 +1642,58 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                     existing.sales_price if existing else None
                 )
 
-            # 상태 비역행 보호
-            final_status = od.current_status
-            if existing and STATUS_RANK.get(existing.current_status, 0) > STATUS_RANK.get(final_status, 0):
+            resolved_mbl = _resolve_apply_mbl(od.mbl_no)
+            mbl_key = _norm_key(resolved_mbl) if resolved_mbl else ""
+            shipment_id = mbl_to_id.get(mbl_key) if mbl_key else (existing.shipment_id if existing else None)
+            linked_sh_obj = (
+                cache.shipments_by_id.get(shipment_id)
+                if shipment_id is not None
+                else None
+            )
+            eff_packing_apply = (
+                canonical_packing(od.packing_date)
+                or clean_nullable_str(od.packing_date)
+                or (existing.packing_date if existing else None)
+            )
+            eff_etd_apply = od.etd or (existing.etd if existing else None)
+            eff_eta_apply = od.eta or (existing.eta if existing else None)
+            eff_sn_apply = od.serial_number or (existing.serial_number if existing else None)
+            has_receipt_apply = bool(eff_sn_apply and _norm_key(eff_sn_apply) in cache.cargo_sns)
+
+            # 5단계 자동 연동 규칙 재평가 + 상태 비역행 보호
+            auto_status, auto_reason = derive_auto_order_status(
+                existing_status=existing.current_status if existing else None,
+                packing_date=eff_packing_apply,
+                etd=eff_etd_apply,
+                eta=eff_eta_apply,
+                shipment=linked_sh_obj,
+                has_warehouse_receipt=has_receipt_apply,
+                now_utc=now,
+                preserve_existing=True,
+            )
+            final_status = auto_status
+            if UNIFIED_STATUS_RANK.get(od.current_status, 0) > UNIFIED_STATUS_RANK.get(final_status, 0):
+                final_status = od.current_status
+            if existing and (
+                getattr(existing, "is_timeline_completed", False) is True
+                or UNIFIED_STATUS_RANK.get(existing.current_status, 0) > UNIFIED_STATUS_RANK.get(final_status, 0)
+            ):
                 final_status = existing.current_status
             status_changed_at = (
                 now
                 if (existing is None or existing.current_status != final_status)
                 else existing.current_status_changed_at
             )
-
-            resolved_mbl = _resolve_apply_mbl(od.mbl_no)
-            mbl_key = _norm_key(resolved_mbl) if resolved_mbl else ""
-            shipment_id = mbl_to_id.get(mbl_key) if mbl_key else (existing.shipment_id if existing else None)
+            if existing is not None and existing.current_status != final_status and existing.id is not None:
+                status_transitions_to_log.append({
+                    "order_id": existing.id,
+                    "from_status": existing.current_status,
+                    "to_status": final_status,
+                    "reason": f"[AI 엑셀 동기화] {auto_reason}" if auto_reason else "[AI 엑셀 동기화] 진행상황 자동 업데이트",
+                    "packing_date": eff_packing_apply,
+                    "etd": eff_etd_apply.isoformat() if eff_etd_apply else None,
+                    "eta": eff_eta_apply.isoformat() if eff_eta_apply else None,
+                })
 
             if existing is None:
                 created_count += 1
@@ -1720,6 +1795,34 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                 )
                 for conv_od in converted_orders:
                     clear_corporate_stock_links(conv_od, db)
+
+            # 진행상황 자동 승격 이력 기록
+            if status_transitions_to_log:
+                admin_actor = (
+                    db.query(models.CustomUser.id)
+                    .filter(models.CustomUser.role == models.UserRole.SCM_ADMIN)
+                    .order_by(models.CustomUser.id.asc())
+                    .first()
+                )
+                actor_id = admin_actor[0] if admin_actor else None
+                if actor_id is not None:
+                    for tr in status_transitions_to_log:
+                        db.add(
+                            models.OrderStatusHistory(
+                                order_id=tr["order_id"],
+                                from_status=tr["from_status"],
+                                to_status=tr["to_status"],
+                                direction=models.OrderDirection.FORWARD,
+                                changed_by_id=actor_id,
+                                changed_at=now,
+                                reason=tr["reason"],
+                                snapshot={
+                                    "packing_date": tr["packing_date"],
+                                    "etd": tr["etd"],
+                                    "eta": tr["eta"],
+                                },
+                            )
+                        )
 
         if order_values or upserted_shipments > 0:
             record_system_data_update(db, source="POST /api/erp-sync/apply", commit=False)
@@ -2738,6 +2841,7 @@ def _execute_atomic_enrichment(req: ApplyEnrichRequest, db: Session) -> Dict[str
                 field_fill_counts[f_name] += 1
 
             changed_this_order = False
+            sh_obj = None
             fallback_pod = None
             if existing_order.shipment_id:
                 sh_obj = cache.shipments_by_id.get(existing_order.shipment_id)
@@ -2755,6 +2859,22 @@ def _execute_atomic_enrichment(req: ApplyEnrichRequest, db: Session) -> Dict[str
                 sold_status_converted += 1
                 sold_converted_reference_nos.append(ref_no)
                 changed_this_order = True
+            else:
+                # ETD / ETA / S/N 보충에 따른 타임라인 5단계 자동 진행상황 연동
+                eff_sn_enrich = _norm_key(existing_order.serial_number) if existing_order.serial_number else ""
+                has_receipt_enrich = bool(eff_sn_enrich and eff_sn_enrich in cache.cargo_sns)
+                auto_res = apply_auto_order_status(
+                    existing_order,
+                    db=db,
+                    shipment=sh_obj,
+                    has_warehouse_receipt=has_receipt_enrich,
+                    now_utc=now,
+                    actor_user_id=admin_user_id,
+                    trigger_source="P/O 일괄 보충",
+                    respect_manual_rollback=(filled_this_order == 0),
+                )
+                if auto_res["changed"]:
+                    changed_this_order = True
 
             db_dealer = cache.dealers_by_id.get(existing_order.dealer_company_id)
             db_dealer_name = db_dealer.name if db_dealer else None
