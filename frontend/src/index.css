@@ -445,10 +445,10 @@ input[type="date"]::-webkit-datetime-edit-year-field {
 }
 
 .btn-wia-warehouse-hover:not(:disabled):hover {
-  background: rgb(226, 227, 228) !important;
-  background-color: rgb(226, 227, 228) !important;
-  border-color: rgb(226, 227, 228) !important;
-  color: rgb(10, 28, 143) !important;
+  background: rgb(205, 170, 125) !important;
+  background-color: rgb(205, 170, 125) !important;
+  border-color: rgb(205, 170, 125) !important;
+  color: rgb(255, 255, 255) !important;
 }
 
 .btn-outline {

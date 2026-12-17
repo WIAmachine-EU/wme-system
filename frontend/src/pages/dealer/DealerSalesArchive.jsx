@@ -214,8 +214,8 @@ const getStatusColor = (status) => {
   }
 };
 
-const DEALER_ACTION_BTN_BG = 'rgb(205, 170, 125)';
-const DEALER_ACTION_BTN_TEXT = 'rgb(255, 255, 255)';
+const DEALER_ACTION_BTN_BG = 'rgb(226, 227, 228)';
+const DEALER_ACTION_BTN_TEXT = 'rgb(10, 28, 143)';
 
 const getDealerActionBtnStyle = (isActive, { isMobile = false, extra = {} } = {}) => ({
   background: isActive ? DEALER_ACTION_BTN_BG : 'transparent',

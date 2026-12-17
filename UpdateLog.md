@@ -1,5 +1,15 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-17] `[WIA 창고]`·`[내 구매 내역]` UI 액션 버튼 기본·호버 색상 전환 (`rgb(226, 227, 228)` ↔ `rgb(205, 170, 125)`)
+
+### 1. `[WIA 창고]`·`[내 구매 내역]` 활성 액션 버튼 기본/호버 색상 개편 (`frontend/src/index.css`, `frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/pages/dealer/DealerSalesArchive.jsx`)
+* **기본 색상(Cool Gray & WIA Blue) ↔ 마우스 오버 색상(WIA Light Gold & White) 상호 전환**:
+  * **기본 상태**: `WAREHOUSE_ACTION_BTN_BG`/`WAREHOUSE_ACTION_BTN_TEXT`(`AdminDispatch.jsx`) 및 `DEALER_ACTION_BTN_BG`/`DEALER_ACTION_BTN_TEXT`(`DealerSalesArchive.jsx`)를 **배경·테두리 `rgb(226, 227, 228)`**, **텍스트·아이콘 `rgb(10, 28, 143)`**로 일괄 변경.
+  * **마우스 오버 상태**: `index.css`의 `.btn-wia-warehouse-hover:not(:disabled):hover` 규칙을 **배경·테두리 `rgb(205, 170, 125)`**, **텍스트·아이콘 `rgb(255, 255, 255)`**로 전환.
+* **적용 대상 (데스크톱 테이블 및 모바일 카드 뷰 공통)**:
+  * `[WIA 창고]`: `화물정보(cm/kg)`·`통관`·`픽업`·`진행(출고)` 활성 버튼 기본/호버 및 `매출(Billing)` 상태 표시 아이콘 활성 색상(비활성 버튼 및 타 페이지 `.btn-wia-gold-hover` 영향 없음).
+  * `[내 구매 내역]`: `Cargo(cm / kg)`·`Customs`·`Pickup`·`Summary` 활성 버튼 기본/호버 색상.
+
 ## [2026-12-16] 신규 기종 3종·신규 딜러(`DEIBAR`) 마스터 등록, 로그인 2단계 인증 UI 개선 및 `[WIA 창고]` **`매출(Billing)`** 항목·테이블 레이아웃 개편
 
 ### 1. 신규 기종 `KF4600 II`·`KF5600 II`·`F600D` 표준 기종 데이터 등록 및 카탈로그·썸네일 매핑 (`backend/import_models.py`, `backend/update_thumbnails.py`, `backend/main.py`, `frontend/update_models.py`)
