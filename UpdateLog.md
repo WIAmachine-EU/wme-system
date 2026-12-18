@@ -1,6 +1,6 @@
 ﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-18] `[주문 / 배송현황]` **무효 B/L 차단·`YYYY-MM-00` 포장예정 인식·TrackCargo 연동 일정 정렬** 및 운영 DB 타임라인 오판정 270건 정상화
+## [2026-12-18] `[주문 / 배송현황]` **무효 B/L 차단·`YYYY-MM-00` 포장예정 인식·TrackCargo 연동 일정 정렬**, 운영 DB 타임라인 270건 정상화 및 `[WIA 창고]` 상세 영역 **`ETD / ETA` 단일 라인 통합**
 
 ### 1. 무효 B/L(`'0'` 등) 원천 차단 및 기동 시 더미 선적 자동 정리 (`backend/utils/mbl_utils.py`, `backend/erp_upload_router.py`, `backend/main.py`)
 * **유효 B/L 엄격 검증 (`is_valid_mbl_no`, `clean_mbl_no`)**:
@@ -26,6 +26,11 @@
   * `shipment_id = 42` 연결 `SHIPPING` 1건(`F26-06-04`) → `[생산]` 1건.
   * 구 동기화 레거시 미일정 `SHIPPING` 50건 → `[주문]` 39건(`A26-11-63~65` 등), `[생산]` 11건.
 * **최종 활성 타임라인 정합성 검증 완료 (총 344건)**: `[주문]` 65건 · `[생산]` 226건 · `[배송]` 43건 · `[항구도착]` 10건 전 항목 100% 규칙 일치 및 Goldfish 무상태 코드 감사 통과.
+
+### 4. `[WIA 창고]` 입고 장비 목록 하단 상세 영역 `ETD / ETA` 단일 라인 UI 통합 (`frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/locales/ko/translation.json`, `frontend/src/locales/en/translation.json`)
+* **상세 영역 `ETD`·`ETA` 단일 라인 통합**:
+  * 기존 위아래 2줄로 분리 배치되던 `ETD:` / `ETA:` 항목을 `[WIA 재고리스트]`(`AdminInventory.jsx`)와 동일한 **`ETD / ETA:`** 단일 라인(`ETD / ETA`, 둘 다 미입력 시 `-`)으로 통합해 데스크톱 테이블 및 모바일 카드 뷰 모두에 일괄 적용하고 좌·우 상세 영역 행 균형을 맞춤.
+  * 한·영 다국어 리소스(`ko/translation.json`, `en/translation.json`)의 `dispatch` 섹션에 `detail_etd_eta` 키 추가 및 `vite build` 프로덕션 빌드 검증 완료.
 
 ---
 

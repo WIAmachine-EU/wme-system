@@ -1693,8 +1693,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
 
                     {expandedRows.has(order.id) && (
                       <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed var(--border-color)', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_etd', 'ETD')}:</strong> <span>{order.etd ? new Date(order.etd).toLocaleDateString() : '-'}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_eta', 'ETA')}:</strong> <span>{order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</span></div>
+                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_etd_eta', 'ETD / ETA')}:</strong> <span>{(order.etd || order.eta) ? `${order.etd ? new Date(order.etd).toLocaleDateString() : '-'} / ${order.eta ? new Date(order.eta).toLocaleDateString() : '-'}` : '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_inbound_date', '입고일자')}:</strong> <span>{order.current_status_changed_at ? new Date(order.current_status_changed_at).toLocaleDateString() : '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_port', '항구')}:</strong> <span>{getStandardPort(order.destination_port || order.shipment?.pod) || '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_so', 'S/O')}:</strong> <span>{order.so_no || '-'}</span></div>
@@ -1989,8 +1988,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                                   paddingLeft: '16px', borderLeft: '3px solid var(--wia-blue)',
                                   display: 'flex', flexDirection: 'column', gap: '4px'
                                 }}>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_etd', 'ETD')}:</span> {order.etd ? new Date(order.etd).toLocaleDateString() : '-'}</div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_eta', 'ETA')}:</span> {order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</div>
+                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_etd_eta', 'ETD / ETA')}:</span> {(order.etd || order.eta) ? `${order.etd ? new Date(order.etd).toLocaleDateString() : '-'} / ${order.eta ? new Date(order.eta).toLocaleDateString() : '-'}` : '-'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_inbound_date', '입고일자')}:</span> {order.current_status_changed_at ? new Date(order.current_status_changed_at).toLocaleDateString() : '-'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_port', '항구')}:</span> {getStandardPort(order.destination_port || order.shipment?.pod) || '-'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_so', 'S/O')}:</span> {order.so_no || '-'}</div>

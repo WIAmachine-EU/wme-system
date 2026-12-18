@@ -643,6 +643,7 @@
     "timeline_title": "Timeline View (Progress History)",
     "no_history": "No history data available.",
     "close": "Close",
+    "detail_etd_eta": "ETD / ETA",
     "detail_etd": "ETD",
     "detail_eta": "ETA",
     "detail_inbound_date": "Inbound Date",
