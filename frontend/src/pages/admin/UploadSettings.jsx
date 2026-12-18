@@ -343,7 +343,7 @@ export default function UploadSettings({ onOpenErpSync }) {
           />
           <button type="submit" disabled={uploading || !selectedFile} className="btn btn-primary upload-hover-btn">
             <Upload size={16} />
-            <span>{uploading ? 'Data validation and upload...' : t('management.btn_upload', 'Upload Standard EXCEL Template')}</span>
+            <span>{uploading ? 'Data validation and upload...' : t('management.btn_upload', 'Upload Standard Excel Template')}</span>
           </button>
 
           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
@@ -725,7 +725,7 @@ export default function UploadSettings({ onOpenErpSync }) {
                   </CopyableField>
                 </div>
                 <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_sales_price', 'SALES PRICE (판매가)')}</label>
+                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_sales_price', 'Sales Price (판매가)')}</label>
                   <CopyableField value={newOrderForm.sales_price}>
                     <input
                       type="text"

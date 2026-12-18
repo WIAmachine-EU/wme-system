@@ -16,8 +16,8 @@ import "./ErpSyncPanel.css";
 const ENRICH_HEADER_COLUMNS = [
   { header: "Order Month", field: "order_month" },
   { header: "Dealer", field: "dealer" },
-  { header: "DEALER Order Date", field: "dealer_order_date" },
-  { header: "DEALER Order no", field: "dealer_order_no" },
+  { header: "Dealer Order Date", field: "dealer_order_date" },
+  { header: "Dealer Order No", field: "dealer_order_no" },
   { header: "Model", field: "model" },
   { header: "S/N", field: "serial_number" },
   { header: "NC", field: "nc" },
@@ -33,18 +33,18 @@ const ENRICH_HEADER_COLUMNS = [
 ];
 
 const FIELD_LABELS = {
-  order_month: "ORDER MONTH",
-  dealer_order_date: "ORDER DATE",
-  dealer_order_no: "ORDER NO",
+  order_month: "Order Month",
+  dealer_order_date: "Order Date",
+  dealer_order_no: "Order No",
   serial_number: "S/N",
   nc: "NC",
-  incoterms: "INCOTERMS",
-  destination_port: "PORT",
+  incoterms: "Incoterms",
+  destination_port: "Port",
   etd: "ETD",
   eta: "ETA",
-  sales_price: "SELLING",
-  price: "BUYING",
-  sales_month: "INVOICE",
+  sales_price: "Selling",
+  price: "Buying",
+  sales_month: "Invoice",
   so_no: "S/O",
 };
 
@@ -870,7 +870,7 @@ export default function OrderEnrichPanel({
                                 )}
                                 {row.target_dealer_name && (
                                   <span className="erp-sync-diff-pill enrich-pill">
-                                    <strong>{isKo ? "딜러:" : "DEALER:"}</strong>{" "}
+                                    <strong>{isKo ? "딜러:" : "Dealer:"}</strong>{" "}
                                     <span className="erp-sync-diff-old">{row.db_dealer}</span>
                                     <span>→</span>
                                     <span className="erp-sync-diff-new">{row.target_dealer_name}</span>
@@ -969,8 +969,8 @@ export default function OrderEnrichPanel({
                       <th style={{ width: "140px" }}>P/O</th>
                       <th style={{ width: "150px" }}>{isKo ? "엑셀 딜러" : "Excel Dealer"}</th>
                       <th style={{ width: "150px" }}>{isKo ? "엑셀 모델" : "Excel Model"}</th>
-                      <th style={{ width: "160px" }}>ORDER NO</th>
-                      <th style={{ width: "110px" }}>SELLING</th>
+                      <th style={{ width: "160px" }}>Order No</th>
+                      <th style={{ width: "110px" }}>Selling</th>
                       <th>{isKo ? "처리 안내" : "Note"}</th>
                     </tr>
                   </thead>

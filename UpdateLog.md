@@ -1,5 +1,21 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일 (약자 전면 대문자 유지)
+
+### 1. 전역 CSS 강제 대문자 규칙 해제 (`frontend/src/index.css`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
+* **테이블 헤더·KPI·라벨 대문자 강제 변환 제거**:
+  * `frontend/src/index.css`의 `.data-table th` 및 `.kpi-title`에 지정된 `text-transform: uppercase;`를 `text-transform: none;`으로 변경해 모든 페이지 테이블 헤더가 다국어·컴포넌트에 정의된 Title Case 대소문자 그대로 렌더링되도록 조치.
+  * `ShipmentTracking.jsx` AIS 위치 카드 라벨의 인라인 `textTransform: 'uppercase'` 제거.
+
+### 2. 한·영 다국어 리소스 및 전 페이지·컴포넌트 항목명 일괄 통일 (`frontend/src/locales/ko|en/translation.json`, 관리자·딜러 페이지 및 공통 패널 14개 파일)
+* **Title Case 규칙 일괄 적용 + 약자 대문자(`P/O`, `S/N`, `S/O`, `NC`, `ETD`, `ETA`, `B/L`, `MBL`, `POL`, `POD`, `IP`, `SCM`, `PDF`) 유지**:
+  * **`[주문 / 배송현황]`** (`AdminDashboard.jsx`, `DealerOrders.jsx`): `* - Model - P/O - Dealer - Packing - Status - Port - Progress` 및 상세·수정 모달 항목(`Order Date`, `Dealer Order No`, `NC`, `S/O`, `Spec`, `Incoterms`, `ETD / ETA`, `Vessel`, `Remark`) 통일.
+  * **`[WIA 재고리스트]`·`[WIA 프로모션]`** (`AdminInventory.jsx`, `DealerInventory.jsx`, `AdminPromotion.jsx`, `DealerPromotion.jsx`): `Model`, `NC`, `S/N`, `Buying(€)`, `Price(€)`, `P/O`, `Spec`, `ETA`, `Port`, `Type`, `Order`, `Dealer`, `Reservation`, `Request`, `Exclude` 및 상세 영역 `Status`, `Remark`, `Incoterms`, `Vessel`, `Spec (Option)` 통일.
+  * **`[판매 목록]`·`[WIA 창고]`·`[내 구매 내역]`** (`AdminSalesArchive.jsx`, `AdminDispatch.jsx`, `OrderSummaryModal.jsx`): `Order Month`, `Dealer`, `Order Date`, `Model`, `S/N`, `P/O`, `NC`, `Selling`, `Buying`, `Invoice`, `Pickup`, `Order No`, `Spec`, `Vessel`, `Remark` 등 통일.
+  * **`[AI 엑셀 동기화]`·`[업로드 / 설정관리]`·`[사이드바]`·`[유저 및 보안관리]`** (`ErpSyncPanel.jsx`, `OrderEnrichPanel.jsx`, `UploadSettings.jsx`, `translation.json`): `No`, `Dual Item`, `Packing`, `Sales Price`, `MBL No`, `Excel`, `SCM Navigation`, `User / Email` 등 통일 및 `vite build` 프로덕션 빌드 검증 완료.
+
+---
+
 ## [2026-12-18] `[주문 / 배송현황]` **무효 B/L 차단·`YYYY-MM-00` 포장예정 인식·TrackCargo 연동 일정 정렬**, 운영 DB 타임라인 270건 정상화, `[WIA 창고]` **`ETD / ETA` 단일 라인 통합** 및 시스템 전체 **`SPEC`** 명칭 통일
 
 ### 1. 무효 B/L(`'0'` 등) 원천 차단 및 기동 시 더미 선적 자동 정리 (`backend/utils/mbl_utils.py`, `backend/erp_upload_router.py`, `backend/main.py`)

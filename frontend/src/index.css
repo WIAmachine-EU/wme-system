@@ -356,8 +356,8 @@ h6 {
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  text-transform: none;
+  letter-spacing: 0.02em;
   margin-bottom: 8px;
 }
 
@@ -621,9 +621,9 @@ input[type="date"]::-webkit-datetime-edit-year-field {
   font-weight: 600;
   color: var(--text-secondary);
   border-bottom: 2px solid var(--border-color);
-  text-transform: uppercase;
+  text-transform: none;
   font-size: 0.75rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
 }
 
 .data-table td {

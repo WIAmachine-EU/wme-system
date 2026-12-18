@@ -104,22 +104,22 @@ function deriveAutoPreviewStatus(mergedPayload, baseStatus) {
 
 // ERP 표준 추출 17개 컬럼 정의 (순서 및 백엔드 필드 매핑)
 const STANDARD_17_COLUMNS = [
-  { header: "NO", field: null },
+  { header: "No", field: null },
   { header: "S/O", field: "so_no" },
-  { header: "MODEL", field: "model" },
-  { header: "DUAL ITEM", field: "dual_item" },
-  { header: "DEALER", field: "dealer" },
+  { header: "Model", field: "model" },
+  { header: "Dual Item", field: "dual_item" },
+  { header: "Dealer", field: "dealer" },
   { header: "S/N", field: "serial_number" },
   { header: "P/O", field: "reference_no" },
   { header: "Port", field: "destination_port" },
-  { header: "PACKING", field: "packing" },
+  { header: "Packing", field: "packing" },
   { header: "ETD", field: "etd" },
   { header: "ETA", field: "eta" },
-  { header: "BUYING", field: "price" },
+  { header: "Buying", field: "price" },
   { header: "NC", field: "nc" },
-  { header: "SPEC", field: "detail_spec" },
-  { header: "INVOICE(E/C)", field: "invoice_ec" },
-  { header: "VESSEL", field: "vessel" },
+  { header: "Spec", field: "detail_spec" },
+  { header: "Invoice(E/C)", field: "invoice_ec" },
+  { header: "Vessel", field: "vessel" },
   { header: "B/L", field: "mbl_no" },
 ];
 
@@ -127,24 +127,24 @@ const DIFF_FIELD_LABELS = {
   reference_no: "P/O",
   so_no: "S/O",
   serial_number: "S/N",
-  product_model_id: "MODEL",
-  dealer_company_id: "DEALER",
-  current_status: "STATUS",
+  product_model_id: "Model",
+  dealer_company_id: "Dealer",
+  current_status: "Status",
   destination_port: "Port",
   etd: "ETD",
   eta: "ETA",
-  packing_date: "PACKING",
-  price: "BUYING",
-  sales_price: "SALES PRICE",
+  packing_date: "Packing",
+  price: "Buying",
+  sales_price: "Sales Price",
   nc: "NC",
-  detail_spec: "SPEC",
-  vessel: "VESSEL",
+  detail_spec: "Spec",
+  vessel: "Vessel",
   mbl_no: "B/L",
-  incoterms: "INCOTERMS",
-  stock_type: "STOCK TYPE",
-  is_corporate_stock: "CORP STOCK",
-  dealer_order_date: "ORDER DATE",
-  dealer_order_no: "ORDER NO",
+  incoterms: "Incoterms",
+  stock_type: "Stock Type",
+  is_corporate_stock: "Corp Stock",
+  dealer_order_date: "Order Date",
+  dealer_order_no: "Order No",
 };
 
 function normKey(v) {
@@ -901,7 +901,7 @@ export default function ErpSyncPanel({
             </div>
             <div className="erp-sync-mode-tab-desc">
               {isKo
-                ? "딜러 주문 리스트 엑셀(P/O 기준)으로 기등록 A·F 발주의 빈 칸(Order Month·ORDER NO·Selling·Buying·Invoice 등)만 안전 보충"
+                ? "딜러 주문 리스트 엑셀(P/O 기준)으로 기등록 A·F 발주의 빈 칸(Order Month·Order No·Selling·Buying·Invoice 등)만 안전 보충"
                 : "Fill empty ('-') fields of existing A & F orders by P/O without overwriting existing values"}
             </div>
           </div>
@@ -1306,7 +1306,7 @@ export default function ErpSyncPanel({
                   <table className="erp-sync-table">
                     <thead>
                       <tr>
-                        <th>MBL NO</th>
+                        <th>MBL No</th>
                         <th>{isKo ? "선사" : "Carrier"}</th>
                         <th>POL → POD</th>
                         <th>{isKo ? "선박 / 항차" : "Vessel / Voyage"}</th>
@@ -2051,7 +2051,7 @@ export default function ErpSyncPanel({
                                   {/* Vessel */}
                                   <div>
                                     <label className="erp-sync-field-label">
-                                      {isKo ? "선박명 (VESSEL)" : "VESSEL"}
+                                      {isKo ? "선박명 (Vessel)" : "Vessel"}
                                     </label>
                                     <input
                                       type="text"
@@ -2085,7 +2085,7 @@ export default function ErpSyncPanel({
                                   {/* PACKING (포장예정) */}
                                   <div>
                                     <label className="erp-sync-field-label">
-                                      {isKo ? "PACKING (포장예정)" : "PACKING"}
+                                      {isKo ? "Packing (포장예정)" : "Packing"}
                                     </label>
                                     <input
                                       type="text"
@@ -2155,8 +2155,8 @@ export default function ErpSyncPanel({
                                   <div>
                                     <label className="erp-sync-field-label">
                                       {isKo
-                                        ? "구매가 (BUYING / EUR)"
-                                        : "BUYING (EUR)"}
+                                        ? "구매가 (Buying / EUR)"
+                                        : "Buying (EUR)"}
                                     </label>
                                     <input
                                       type="text"
@@ -2172,8 +2172,8 @@ export default function ErpSyncPanel({
                                   <div className="erp-sync-drawer-span-5">
                                     <label className="erp-sync-field-label">
                                       {isKo
-                                        ? "상세 사양 (SPEC)"
-                                        : "SPEC"}
+                                        ? "상세 사양 (Spec)"
+                                        : "Spec"}
                                     </label>
                                     <input
                                       type="text"

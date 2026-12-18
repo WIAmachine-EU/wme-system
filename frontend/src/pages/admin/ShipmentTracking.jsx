@@ -794,7 +794,7 @@ export default function ShipmentTracking({ isMobileView, onNavigateUpload }) {
                         {isShipmentArrived ? <CheckCircle2 size={18} /> : <Compass size={18} />}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: '10px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        <div style={{ fontSize: '10px', fontWeight: 700, color: '#64748b', letterSpacing: '0.02em' }}>
                           {isShipmentArrived
                             ? (isKo ? '목적항 (DEHAM, 함부르크)' : 'Destination Port (DEHAM, Hamburg)')
                             : (isKo ? '최후 AIS 수신 위치' : 'Last AIS Position')}

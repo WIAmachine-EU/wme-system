@@ -1634,8 +1634,8 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                         title={
                           hasSales
                             ? (salesInvoice
-                                ? t('dispatch.sales_confirmed_tooltip', { invoice: salesInvoice, defaultValue: `매출 확정 (INVOICE: ${salesInvoice})` })
-                                : t('dispatch.sales_confirmed_pdf_tooltip', '매출 확정 (INVOICE PDF 등록됨)'))
+                                ? t('dispatch.sales_confirmed_tooltip', { invoice: salesInvoice, defaultValue: `매출 확정 (Invoice: ${salesInvoice})` })
+                                : t('dispatch.sales_confirmed_pdf_tooltip', '매출 확정 (Invoice PDF 등록됨)'))
                             : t('dispatch.sales_pending', '매출 미확정')
                         }
                         aria-label={t('dispatch.header_sales', '매출')}
@@ -1699,7 +1699,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_so', 'S/O')}:</strong> <span>{order.so_no || '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_option', '옵션')}:</strong> <span>{order.detail_spec || '-'}</span></div>
                         <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_buying', '구매가')}:</strong> <span>{order.price ? (!isNaN(order.price) ? `€ ${Number(order.price).toLocaleString()}` : order.price) : '-'}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_remark', 'REMARK')}:</strong> <span>{order.remark || '-'}</span></div>
+                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_remark', 'Remark')}:</strong> <span>{order.remark || '-'}</span></div>
                         {String(order.stock_type || '').trim().toUpperCase() === 'RENTAL' ? (
                           <>
                             <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('dispatch.detail_rental_dealer', '임대 딜러')}:</strong> <span>{order.dealer_company?.name || order.dealer?.name || order.rental_dealer || '-'}</span></div>
@@ -1922,8 +1922,8 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                               title={
                                 hasSales
                                   ? (salesInvoice
-                                      ? t('dispatch.sales_confirmed_tooltip', { invoice: salesInvoice, defaultValue: `매출 확정 (INVOICE: ${salesInvoice})` })
-                                      : t('dispatch.sales_confirmed_pdf_tooltip', '매출 확정 (INVOICE PDF 등록됨)'))
+                                      ? t('dispatch.sales_confirmed_tooltip', { invoice: salesInvoice, defaultValue: `매출 확정 (Invoice: ${salesInvoice})` })
+                                      : t('dispatch.sales_confirmed_pdf_tooltip', '매출 확정 (Invoice PDF 등록됨)'))
                                   : t('dispatch.sales_pending', '매출 미확정')
                               }
                               aria-label={t('dispatch.header_sales', '매출')}
@@ -2001,7 +2001,7 @@ export default function AdminDispatch({ isMobileView, currentRole = 'SCM_ADMIN' 
                                 }}>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_option', '옵션')}:</span> {order.detail_spec || '-'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_buying', '구매가')}:</span> {order.price ? (!isNaN(order.price) ? `€ ${Number(order.price).toLocaleString()}` : order.price) : '-'}</div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_remark', 'REMARK')}:</span> {order.remark || '-'}</div>
+                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_remark', 'Remark')}:</span> {order.remark || '-'}</div>
                                   {String(order.stock_type || '').trim().toUpperCase() === 'RENTAL' ? (
                                     <>
                                       <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '110px' }}>{t('dispatch.detail_rental_dealer', '임대 딜러')}:</span> {order.dealer_company?.name || order.dealer?.name || order.rental_dealer || '-'}</div>

@@ -256,17 +256,17 @@ export default function AdminSalesArchive({ isMobileView }) {
 
     const headers = [
       t('menu4.header_no', '*'),
-      t('menu4.header_order_month', 'ORDER MONTH'),
-      t('menu4.header_dealer', 'DEALER'),
-      t('menu4.header_order_date', 'ORDER DATE'),
-      t('menu4.header_model', 'MODEL'),
+      t('menu4.header_order_month', 'Order Month'),
+      t('menu4.header_dealer', 'Dealer'),
+      t('menu4.header_order_date', 'Order Date'),
+      t('menu4.header_model', 'Model'),
       t('menu4.header_sn', 'S/N'),
       t('menu4.header_po', 'P/O'),
       t('menu4.header_nc', 'NC'),
-      t('menu4.header_sales_price', 'SELLING'),
-      t('menu4.header_buying_price', 'BUYING'),
-      t('menu4.header_sales_month', 'INVOICE'),
-      t('menu4.header_pickup', 'PICKUP')
+      t('menu4.header_sales_price', 'Selling'),
+      t('menu4.header_buying_price', 'Buying'),
+      t('menu4.header_sales_month', 'Invoice'),
+      t('menu4.header_pickup', 'Pickup')
     ];
     const rows = sortedOrders.map((order, idx) => [
       idx + 1,
@@ -644,28 +644,28 @@ export default function AdminSalesArchive({ isMobileView }) {
               title={t('common.sort_by', '정렬 기준')}
             >
               <option value="">{t('common.sort_default', '기본 정렬')}</option>
-              <option value="order_month_asc">{t('menu4.header_order_month', 'ORDER MONTH')} ▲</option>
-              <option value="order_month_desc">{t('menu4.header_order_month', 'ORDER MONTH')} ▼</option>
-              <option value="dealer_asc">{t('menu4.header_dealer', 'DEALER')} ▲</option>
-              <option value="dealer_desc">{t('menu4.header_dealer', 'DEALER')} ▼</option>
-              <option value="order_date_asc">{t('menu4.header_order_date', 'ORDER DATE')} ▲ {t('common.sort_oldest', '(과거순)')}</option>
-              <option value="order_date_desc">{t('menu4.header_order_date', 'ORDER DATE')} ▼ {t('common.sort_newest', '(최신순)')}</option>
-              <option value="model_asc">{t('menu4.header_model', 'MODEL')} ▲ {t('common.sort_asc', '(오름차순)')}</option>
-              <option value="model_desc">{t('menu4.header_model', 'MODEL')} ▼ {t('common.sort_desc', '(내림차순)')}</option>
+              <option value="order_month_asc">{t('menu4.header_order_month', 'Order Month')} ▲</option>
+              <option value="order_month_desc">{t('menu4.header_order_month', 'Order Month')} ▼</option>
+              <option value="dealer_asc">{t('menu4.header_dealer', 'Dealer')} ▲</option>
+              <option value="dealer_desc">{t('menu4.header_dealer', 'Dealer')} ▼</option>
+              <option value="order_date_asc">{t('menu4.header_order_date', 'Order Date')} ▲ {t('common.sort_oldest', '(과거순)')}</option>
+              <option value="order_date_desc">{t('menu4.header_order_date', 'Order Date')} ▼ {t('common.sort_newest', '(최신순)')}</option>
+              <option value="model_asc">{t('menu4.header_model', 'Model')} ▲ {t('common.sort_asc', '(오름차순)')}</option>
+              <option value="model_desc">{t('menu4.header_model', 'Model')} ▼ {t('common.sort_desc', '(내림차순)')}</option>
               <option value="sn_asc">{t('menu4.header_sn', 'S/N')} ▲</option>
               <option value="sn_desc">{t('menu4.header_sn', 'S/N')} ▼</option>
               <option value="po_asc">{t('menu4.header_po', 'P/O')} ▲</option>
               <option value="po_desc">{t('menu4.header_po', 'P/O')} ▼</option>
               <option value="nc_asc">{t('menu4.header_nc', 'NC')} ▲</option>
               <option value="nc_desc">{t('menu4.header_nc', 'NC')} ▼</option>
-              <option value="sales_price_asc">{t('menu4.header_sales_price', 'SELLING')} ▲ {t('common.sort_lowest', '(낮은순)')}</option>
-              <option value="sales_price_desc">{t('menu4.header_sales_price', 'SELLING')} ▼ {t('common.sort_highest', '(높은순)')}</option>
-              <option value="buying_price_asc">{t('menu4.header_buying_price', 'BUYING')} ▲ {t('common.sort_lowest', '(낮은순)')}</option>
-              <option value="buying_price_desc">{t('menu4.header_buying_price', 'BUYING')} ▼ {t('common.sort_highest', '(높은순)')}</option>
-              <option value="sales_month_asc">{t('menu4.header_sales_month', 'INVOICE')} ▲</option>
-              <option value="sales_month_desc">{t('menu4.header_sales_month', 'INVOICE')} ▼</option>
-              <option value="pickup_asc">{t('menu4.header_pickup', 'PICKUP')} ▲</option>
-              <option value="pickup_desc">{t('menu4.header_pickup', 'PICKUP')} ▼</option>
+              <option value="sales_price_asc">{t('menu4.header_sales_price', 'Selling')} ▲ {t('common.sort_lowest', '(낮은순)')}</option>
+              <option value="sales_price_desc">{t('menu4.header_sales_price', 'Selling')} ▼ {t('common.sort_highest', '(높은순)')}</option>
+              <option value="buying_price_asc">{t('menu4.header_buying_price', 'Buying')} ▲ {t('common.sort_lowest', '(낮은순)')}</option>
+              <option value="buying_price_desc">{t('menu4.header_buying_price', 'Buying')} ▼ {t('common.sort_highest', '(높은순)')}</option>
+              <option value="sales_month_asc">{t('menu4.header_sales_month', 'Invoice')} ▲</option>
+              <option value="sales_month_desc">{t('menu4.header_sales_month', 'Invoice')} ▼</option>
+              <option value="pickup_asc">{t('menu4.header_pickup', 'Pickup')} ▲</option>
+              <option value="pickup_desc">{t('menu4.header_pickup', 'Pickup')} ▼</option>
             </select>
 
             {/* CSV Export Button */}
@@ -708,15 +708,15 @@ export default function AdminSalesArchive({ isMobileView }) {
 
                     <div className="mobile-order-meta" style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                        <span style={{ color: 'var(--text-muted)' }}>{t('menu4.header_order_month', 'ORDER MONTH')}:</span>
+                        <span style={{ color: 'var(--text-muted)' }}>{t('menu4.header_order_month', 'Order Month')}:</span>
                         <strong style={{ color: 'var(--text-primary)' }}>{formatOrderMonth(order.order_month)}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                        <span style={{ color: 'var(--text-muted)' }}>{t('menu4.header_dealer', 'DEALER')}:</span>
+                        <span style={{ color: 'var(--text-muted)' }}>{t('menu4.header_dealer', 'Dealer')}:</span>
                         <strong style={{ color: 'var(--text-primary)' }}>{order.dealer_company?.name || '-'}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                        <span style={{ color: 'var(--text-muted)' }}>{t('menu4.header_order_date', 'ORDER DATE')}:</span>
+                        <span style={{ color: 'var(--text-muted)' }}>{t('menu4.header_order_date', 'Order Date')}:</span>
                         <span>{order.dealer_order_date ? formatDate(order.dealer_order_date) : (order.created_at ? formatDate(order.created_at) : '-')}</span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
@@ -735,11 +735,11 @@ export default function AdminSalesArchive({ isMobileView }) {
                       display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem'
                     }}>
                       <div>
-                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t('menu4.header_sales_price', 'SELLING')}: </span>
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t('menu4.header_sales_price', 'Selling')}: </span>
                         <strong style={{ color: 'var(--text-primary)' }}>{formatPrice(order.sales_price)}</strong>
                       </div>
                       <div>
-                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t('menu4.header_buying_price', 'BUYING')}: </span>
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t('menu4.header_buying_price', 'Buying')}: </span>
                         <span style={{ color: 'var(--text-secondary)' }}>{formatPrice(order.price)}</span>
                       </div>
                     </div>
@@ -750,11 +750,11 @@ export default function AdminSalesArchive({ isMobileView }) {
                       display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem'
                     }}>
                       <div>
-                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t('menu4.header_sales_month', 'INVOICE')}: </span>
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t('menu4.header_sales_month', 'Invoice')}: </span>
                         <strong style={{ color: 'var(--wia-blue)' }}>{order.sales_month || '-'}</strong>
                       </div>
                       <div>
-                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t('menu4.header_pickup', 'PICKUP')}: </span>
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t('menu4.header_pickup', 'Pickup')}: </span>
                         {isPickedUp ? (
                           <strong style={{ color: 'var(--status-stock, #10b981)' }}>{formatDate(order.pickup_date)}</strong>
                         ) : (
@@ -793,17 +793,17 @@ export default function AdminSalesArchive({ isMobileView }) {
                   >
                     {t('menu4.header_no', '*')}
                   </th>
-                  {renderSortHeader('order_month', t('menu4.header_order_month', 'ORDER MONTH'), '9%', 'center')}
-                  {renderSortHeader('dealer', t('menu4.header_dealer', 'DEALER'), '10%', 'center')}
-                  {renderSortHeader('order_date', t('menu4.header_order_date', 'ORDER DATE'), '9%', 'center')}
-                  {renderSortHeader('model', t('menu4.header_model', 'MODEL'), '10%', 'center')}
+                  {renderSortHeader('order_month', t('menu4.header_order_month', 'Order Month'), '9%', 'center')}
+                  {renderSortHeader('dealer', t('menu4.header_dealer', 'Dealer'), '10%', 'center')}
+                  {renderSortHeader('order_date', t('menu4.header_order_date', 'Order Date'), '9%', 'center')}
+                  {renderSortHeader('model', t('menu4.header_model', 'Model'), '10%', 'center')}
                   {renderSortHeader('sn', t('menu4.header_sn', 'S/N'), '10%', 'center')}
                   {renderSortHeader('po', t('menu4.header_po', 'P/O'), '9%', 'center')}
                   {renderSortHeader('nc', t('menu4.header_nc', 'NC'), '5%', 'center')}
-                  {renderSortHeader('sales_price', t('menu4.header_sales_price', 'SELLING'), '8%', 'right')}
-                  {renderSortHeader('buying_price', t('menu4.header_buying_price', 'BUYING'), '8%', 'right')}
-                  {renderSortHeader('sales_month', t('menu4.header_sales_month', 'INVOICE'), '8%', 'center')}
-                  {renderSortHeader('pickup', t('menu4.header_pickup', 'PICKUP'), '11%', 'center')}
+                  {renderSortHeader('sales_price', t('menu4.header_sales_price', 'Selling'), '8%', 'right')}
+                  {renderSortHeader('buying_price', t('menu4.header_buying_price', 'Buying'), '8%', 'right')}
+                  {renderSortHeader('sales_month', t('menu4.header_sales_month', 'Invoice'), '8%', 'center')}
+                  {renderSortHeader('pickup', t('menu4.header_pickup', 'Pickup'), '11%', 'center')}
                 </tr>
               </thead>
               <tbody>
@@ -1109,7 +1109,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                       {/* MODEL */}
                       <div>
                         <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                          {t('menu4.header_model', 'MODEL')}
+                          {t('menu4.header_model', 'Model')}
                         </label>
                         <select
                           value={editForm.product_model_id}
@@ -1167,7 +1167,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                       {/* DEALER */}
                       <div>
                         <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                          {t('menu4.header_dealer', 'DEALER')}
+                          {t('menu4.header_dealer', 'Dealer')}
                         </label>
                         <select
                           value={editForm.dealer_company_id}
@@ -1195,7 +1195,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                       {/* ORDER DATE */}
                       <div>
                         <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                          {t('menu4.header_order_date', 'ORDER DATE')}
+                          {t('menu4.header_order_date', 'Order Date')}
                         </label>
                         <input
                           type="date"
@@ -1219,7 +1219,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                       {/* ORDER NO (DEALER Order no - P/O 기준 동일 데이터) */}
                       <div>
                         <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                          {t('menu4.edit_modal.order_no_label', 'ORDER NO')}
+                          {t('menu4.edit_modal.order_no_label', 'Order No')}
                         </label>
                         <CopyableField value={editForm.dealer_order_no}>
                           <input
@@ -1336,7 +1336,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                     {/* Row 4: SPEC */}
                     <div>
                       <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.edit_modal.detail_spec_label', 'SPEC')}
+                        {t('menu4.edit_modal.detail_spec_label', 'Spec')}
                       </label>
                       <CopyableField value={editForm.detail_spec}>
                         <input
@@ -1379,7 +1379,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
                         <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                          {t('menu4.label_order_month', 'ORDER MONTH (주문월)')}
+                          {t('menu4.label_order_month', 'Order Month (주문월)')}
                         </label>
                         <div style={{ display: 'flex', gap: '4px' }}>
                           <button
@@ -1448,7 +1448,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
                         <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                          {t('menu4.label_sales_month', 'INVOICE (인보이스 발행월)')}
+                          {t('menu4.label_sales_month', 'Invoice (인보이스 발행월)')}
                         </label>
                         <button
                           type="button"
@@ -1895,7 +1895,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                       {/* VESSEL */}
                       <div>
                         <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                          {t('menu4.edit_modal.vessel_label', 'VESSEL')}
+                          {t('menu4.edit_modal.vessel_label', 'Vessel')}
                         </label>
                         <CopyableField value={editForm.vessel}>
                           <input
@@ -1923,7 +1923,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                     {/* Row 3: REMARK */}
                     <div>
                       <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.edit_modal.remark_label', 'REMARK')}
+                        {t('menu4.edit_modal.remark_label', 'Remark')}
                       </label>
                       <CopyableField value={editForm.remark} multiline>
                         <textarea
