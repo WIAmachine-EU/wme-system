@@ -44,6 +44,7 @@ from utils.mbl_utils import (
     canonicalize_mbl_no,
     clean_mbl_no,
     get_mbl_core_id,
+    is_valid_mbl_no,
     resolve_shipment_from_collections,
 )
 from utils.order_status_sync import (
@@ -315,6 +316,10 @@ def canonical_packing(val: Any) -> Optional[str]:
     if not s:
         return None
 
+    # '00:00:00' 같은 시간 전용 문자열은 유효한 포장예정일이 아니므로 제거
+    if re.fullmatch(r"\d{1,2}:\d{2}(:\d{2})?", s):
+        return None
+
     compact = re.sub(r"\s+", "", s).upper()
     if compact in ("포장완료", "PACKED", "COMPLETE", "COMPLETED", "완료"):
         return "PACKED"
@@ -534,7 +539,7 @@ def prefetch_master_and_state(db: Session) -> MasterCache:
 
     for sh in db.execute(select(models.Shipment)).scalars().all():
         cache.shipments_by_id[sh.id] = sh
-        if sh.mbl_no:
+        if sh.mbl_no and is_valid_mbl_no(sh.mbl_no):
             cache.shipments_by_mbl[_norm_key(sh.mbl_no)] = sh
             clean_mbl = clean_mbl_no(sh.mbl_no)
             if clean_mbl:
@@ -876,7 +881,7 @@ def parse_hq_excel_bytes(
             "detail_spec": clean_nullable_str(_get(r, "detail_spec")),
             "invoice_ec": clean_nullable_str(_get(r, "invoice_ec")),
             "vessel": clean_nullable_str(_get(r, "vessel")),
-            "mbl_no": clean_nullable_str(_get(r, "mbl_no")),
+            "mbl_no": canonicalize_mbl_no(clean_nullable_str(_get(r, "mbl_no"))) or None,
             "dealer_order_no": clean_nullable_str(_get(r, "dealer_order_no")),
             "dealer_order_date": parse_excel_datetime(_get(r, "dealer_order_date")),
             "delivery_request_date": clean_nullable_str(_get(r, "delivery_request_date")),
@@ -1190,8 +1195,10 @@ def _compute_preview(
         existing_mbl = None
         existing_linked_sh = None
         if existing_order and existing_order.shipment_id:
-            existing_linked_sh = cache.shipments_by_id.get(existing_order.shipment_id)
-            existing_mbl = existing_linked_sh.mbl_no.upper() if existing_linked_sh and existing_linked_sh.mbl_no else None
+            cand_linked_sh = cache.shipments_by_id.get(existing_order.shipment_id)
+            if cand_linked_sh and is_valid_mbl_no(cand_linked_sh.mbl_no):
+                existing_linked_sh = cand_linked_sh
+                existing_mbl = cand_linked_sh.mbl_no.upper()
 
         effective_sn = sn_val if sn_val is not None else (existing_order.serial_number if existing_order else None)
         effective_etd = row["etd"] or (existing_order.etd if existing_order else None)
@@ -1488,12 +1495,15 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
             cleaned = clean_nullable_str(raw_mbl)
             if not cleaned:
                 return None
+            canon = canonicalize_mbl_no(cleaned)
+            if not canon:
+                return None
             ex_sh = resolve_shipment_from_collections(
-                cleaned, cache.shipments_by_mbl, cache.shipments_by_core
+                canon, cache.shipments_by_mbl, cache.shipments_by_core
             )
-            if ex_sh and ex_sh.mbl_no:
+            if ex_sh and ex_sh.mbl_no and is_valid_mbl_no(ex_sh.mbl_no):
                 return ex_sh.mbl_no.upper()
-            return canonicalize_mbl_no(cleaned) or cleaned.upper()
+            return canon
 
         shipment_rows_by_mbl: Dict[str, Dict[str, Any]] = {}
         for sh in req.shipments:
@@ -1644,15 +1654,20 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
 
             resolved_mbl = _resolve_apply_mbl(od.mbl_no)
             mbl_key = _norm_key(resolved_mbl) if resolved_mbl else ""
-            shipment_id = mbl_to_id.get(mbl_key) if mbl_key else (existing.shipment_id if existing else None)
+            existing_valid_sh_id = None
+            if existing and existing.shipment_id is not None:
+                ex_sh_obj = cache.shipments_by_id.get(existing.shipment_id)
+                if ex_sh_obj is not None and is_valid_mbl_no(ex_sh_obj.mbl_no):
+                    existing_valid_sh_id = existing.shipment_id
+            shipment_id = mbl_to_id.get(mbl_key) if mbl_key else existing_valid_sh_id
             linked_sh_obj = (
                 cache.shipments_by_id.get(shipment_id)
                 if shipment_id is not None
                 else None
             )
+            canon_packing_apply = canonical_packing(od.packing_date)
             eff_packing_apply = (
-                canonical_packing(od.packing_date)
-                or clean_nullable_str(od.packing_date)
+                canon_packing_apply
                 or (existing.packing_date if existing else None)
             )
             eff_etd_apply = od.etd or (existing.etd if existing else None)
@@ -1721,7 +1736,7 @@ def _execute_atomic_upsert(req: ApplySyncRequest, db: Session) -> Dict[str, Any]
                 "sales_price": final_sales_price,
                 "etd": od.etd,
                 "eta": od.eta,
-                "packing_date": canonical_packing(od.packing_date) or clean_nullable_str(od.packing_date),
+                "packing_date": canon_packing_apply,
                 "dealer_order_date": od.dealer_order_date,
                 "dealer_order_no": clean_nullable_str(od.dealer_order_no),
                 "delivery_request_date": clean_nullable_str(od.delivery_request_date),

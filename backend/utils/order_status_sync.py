@@ -34,8 +34,10 @@ from typing import Any, Dict, Iterable, Optional, Set, Tuple
 from sqlalchemy.orm import Session, joinedload
 
 import models
+from utils.mbl_utils import is_valid_mbl_no
 from utils.trackcargo_arrival import (
     POST_ARRIVAL_STATUSES,
+    SYSTEM_NORMALIZATION_REASON_PREFIX,
     _resolve_system_actor_id,
     _to_eu_date,
     _to_naive_utc,
@@ -112,11 +114,14 @@ def has_packing_date_value(val: Any) -> bool:
     if not s or s.lower() in _EMPTY_PACKING_TOKENS:
         return False
 
-    # 1) YYYY-MM-DD / YYYY.MM.DD / YYYY/MM/DD (선택적 시간 접미사)
+    # 1) YYYY-MM-DD / YYYY.MM.DD / YYYY/MM/DD (선택적 시간 접미사, 일자 미정 'YYYY-MM-00' 월 단위 표기 포함)
     m_ymd = re.match(r"^(20\d{2})[-./](\d{1,2})[-./](\d{1,2})(?:[T\s].*)?$", s)
     if m_ymd:
+        year, month, day = int(m_ymd.group(1)), int(m_ymd.group(2)), int(m_ymd.group(3))
+        if day == 0:
+            return 1 <= month <= 12
         try:
-            date(int(m_ymd.group(1)), int(m_ymd.group(2)), int(m_ymd.group(3)))
+            date(year, month, day)
             return True
         except ValueError:
             return False
@@ -130,11 +135,14 @@ def has_packing_date_value(val: Any) -> bool:
         except ValueError:
             return False
 
-    # 3) YY-MM-DD / YY.MM.DD / YY/MM/DD
+    # 3) YY-MM-DD / YY.MM.DD / YY/MM/DD (일자 미정 'YY-MM-00' 허용)
     m_y2md = re.match(r"^(\d{2})[-./](\d{1,2})[-./](\d{1,2})$", s)
     if m_y2md:
+        year, month, day = 2000 + int(m_y2md.group(1)), int(m_y2md.group(2)), int(m_y2md.group(3))
+        if day == 0:
+            return 1 <= month <= 12
         try:
-            date(2000 + int(m_y2md.group(1)), int(m_y2md.group(2)), int(m_y2md.group(3)))
+            date(year, month, day)
             return True
         except ValueError:
             return False
@@ -186,22 +194,34 @@ def resolve_effective_schedule(
     """
     Order 및 연결된 Shipment의 유효한 ETD / ETA / ATA 일정을 산출하고,
     '도착지/일정' 내 ETD 또는 ETA 정보값 존재 여부를 반환합니다.
+
+    프론트엔드(AdminDashboard.getOrderScheduleInfo) 및 trackcargo_arrival과 동일하게:
+    - 유효한 B/L을 보유하고 TrackCargo와 실제 연동된 선적인 경우에만 Shipment의 ETD/ETA/ATA를 폴백 참조합니다.
+    - TrackCargo 미연동 선적(또는 무효 B/L)은 Order 자체의 ETD/ETA만 기준으로 판정하여
+      화면('ETD: -, ETA: -')과 백엔드 상태 판정이 불일치하거나 더미 선적 일정이 유입되는 것을 차단합니다.
     """
     ord_etd = _to_naive_utc(etd)
     ord_eta = _to_naive_utc(eta)
-    ship_etd = _to_naive_utc(shipment.etd) if shipment is not None else None
-    ship_eta = _to_naive_utc(shipment.eta) if shipment is not None else None
-    ship_ata = _to_naive_utc(getattr(shipment, "ata", None)) if shipment is not None else None
+    valid_shipment = (
+        shipment
+        if (shipment is not None and is_valid_mbl_no(getattr(shipment, "mbl_no", None)))
+        else None
+    )
 
-    if is_trackcargo_linked_shipment(shipment):
+    if valid_shipment is not None and is_trackcargo_linked_shipment(valid_shipment):
+        ship_etd = _to_naive_utc(valid_shipment.etd)
+        ship_eta = _to_naive_utc(valid_shipment.eta)
+        ship_ata = _to_naive_utc(getattr(valid_shipment, "ata", None))
         eff_etd = ord_etd or ship_etd
         eff_eta = ship_eta or ord_eta
+        eff_ata = ship_ata
     else:
-        eff_etd = ord_etd or ship_etd
-        eff_eta = ord_eta or ship_eta
+        eff_etd = ord_etd
+        eff_eta = ord_eta
+        eff_ata = None
 
     has_etd_or_eta = eff_etd is not None or eff_eta is not None
-    return has_etd_or_eta, eff_etd, eff_eta, ship_ata
+    return has_etd_or_eta, eff_etd, eff_eta, eff_ata
 
 
 def derive_auto_order_status(
@@ -228,13 +248,18 @@ def derive_auto_order_status(
         return models.OrderStatus.IN_STOCK, None
 
     ref_now = _to_naive_utc(now_utc) or datetime.utcnow()
-    has_etd_or_eta, eff_etd, eff_eta, ship_ata = resolve_effective_schedule(etd, eta, shipment)
+    valid_shipment = (
+        shipment
+        if (shipment is not None and is_valid_mbl_no(getattr(shipment, "mbl_no", None)))
+        else None
+    )
+    has_etd_or_eta, eff_etd, eff_eta, ship_ata = resolve_effective_schedule(etd, eta, valid_shipment)
 
-    tc_linked = is_trackcargo_linked_shipment(shipment)
+    tc_linked = is_trackcargo_linked_shipment(valid_shipment)
     tc_arrived = bool(is_trackcargo_arrived) or (
         tc_linked
         and (
-            is_trackcargo_arrived_status(getattr(shipment, "trackcargo_status", None))
+            is_trackcargo_arrived_status(getattr(valid_shipment, "trackcargo_status", None))
             or (ship_ata is not None and has_eta_passed_today(ship_ata, now_utc=ref_now))
         )
     )
@@ -250,8 +275,8 @@ def derive_auto_order_status(
     # 4단계 [항구도착]: TrackCargo 도착 판정 또는 유효 ETD/ETA 보유 + ETA 경과
     elif tc_arrived:
         candidate = models.OrderStatus.ARRIVED
-        mbl_hint = f", MBL: {shipment.mbl_no}" if shipment and shipment.mbl_no else ""
-        tc_stat = getattr(shipment, "trackcargo_status", None) if shipment else None
+        mbl_hint = f", MBL: {valid_shipment.mbl_no}" if valid_shipment and valid_shipment.mbl_no else ""
+        tc_stat = getattr(valid_shipment, "trackcargo_status", None) if valid_shipment else None
         if ship_ata is not None and has_eta_passed_today(ship_ata, now_utc=ref_now):
             reason = f"TrackCargo 실제 도착일(ATA) 경과 자동 항구도착 전환 (ATA: {_to_eu_date(ship_ata)}{mbl_hint})"
         else:
@@ -313,6 +338,7 @@ def get_latest_manual_rollbacks(
                 models.OrderStatusHistory.direction,
                 models.OrderStatusHistory.from_status,
                 models.OrderStatusHistory.to_status,
+                models.OrderStatusHistory.reason,
             )
             .filter(models.OrderStatusHistory.order_id.in_(chunk))
             .order_by(
@@ -324,8 +350,10 @@ def get_latest_manual_rollbacks(
         )
 
         seen: Set[int] = set()
-        for oid, direction, from_status, to_status in rows:
+        for oid, direction, from_status, to_status, reason in rows:
             if oid in seen:
+                continue
+            if (reason or "").strip().startswith(SYSTEM_NORMALIZATION_REASON_PREFIX):
                 continue
             seen.add(oid)
             if direction == models.OrderDirection.BACKWARD and from_status and to_status:
@@ -337,28 +365,29 @@ def get_order_manual_rollback_from_status(
     db: Session,
     order: models.Order,
 ) -> Optional[models.OrderStatus]:
-    """단건 주문의 최신 상태 이력이 현재 상태로의 수동 BACKWARD 롤백이면 롤백 이전 상태를 반환합니다."""
+    """단건 주문의 최신 비-시스템 상태 이력이 현재 상태로의 수동 BACKWARD 롤백이면 롤백 이전 상태를 반환합니다."""
     if order.id is None:
         return None
-    latest = (
+    rows = (
         db.query(
             models.OrderStatusHistory.direction,
             models.OrderStatusHistory.from_status,
             models.OrderStatusHistory.to_status,
+            models.OrderStatusHistory.reason,
         )
         .filter(models.OrderStatusHistory.order_id == order.id)
         .order_by(
             models.OrderStatusHistory.changed_at.desc(),
             models.OrderStatusHistory.id.desc(),
         )
-        .first()
+        .all()
     )
-    if (
-        latest
-        and latest[0] == models.OrderDirection.BACKWARD
-        and latest[2] == order.current_status
-    ):
-        return latest[1]
+    for direction, from_status, to_status, reason in rows:
+        if (reason or "").strip().startswith(SYSTEM_NORMALIZATION_REASON_PREFIX):
+            continue
+        if direction == models.OrderDirection.BACKWARD and to_status == order.current_status:
+            return from_status
+        return None
     return None
 
 
@@ -624,4 +653,137 @@ def auto_sync_timeline_orders(
         "promoted_shipping": promoted_shipping,
         "promoted_arrived": promoted_arrived,
         "promoted_in_stock": promoted_in_stock,
+    }
+
+
+def normalize_legacy_unscheduled_shipping_orders(
+    db: Session,
+    now_utc: Optional[datetime] = None,
+) -> Dict[str, int]:
+    """
+    기동 시(1회 안전 점검):
+    과거 구 동기화 로직 등으로 인해 ETD/ETA 일정이 전혀 없는데도 'SHIPPING(배송)'으로
+    저장되어 있고, 관리자가 수동으로 'SHIPPING'으로 승격한 이력(OrderStatusHistory: FORWARD -> SHIPPING)이
+    없는 활성 미완료 주문을 본래 규칙(포장예정 있음 -> IN_PRODUCTION, 없음 -> CONFIRMED)으로 정상화합니다.
+
+    - 관리자가 수동 클릭([다음 >>])으로 SHIPPING에 올린 건은 이력이 존재하므로 절대 건드리지 않습니다.
+    - 입고증(CargoDetail)이 이미 등록된 건은 제외합니다.
+    """
+    candidates = (
+        db.query(models.Order)
+        .options(joinedload(models.Order.shipment))
+        .filter(
+            models.Order.current_status == models.OrderStatus.SHIPPING,
+            models.Order.is_timeline_completed.isnot(True),
+        )
+        .all()
+    )
+    if not candidates:
+        return {"checked": 0, "normalized": 0, "to_confirmed": 0, "to_in_production": 0}
+
+    unscheduled = []
+    for order in candidates:
+        has_etd_or_eta, _, _, eff_ata = resolve_effective_schedule(order.etd, order.eta, order.shipment)
+        if has_etd_or_eta or eff_ata is not None:
+            continue
+        if (
+            is_trackcargo_linked_shipment(order.shipment)
+            and is_trackcargo_arrived_status(getattr(order.shipment, "trackcargo_status", None))
+        ):
+            continue
+        unscheduled.append(order)
+
+    if not unscheduled:
+        return {"checked": len(candidates), "normalized": 0, "to_confirmed": 0, "to_in_production": 0}
+
+    unscheduled_ids = [o.id for o in unscheduled if o.id is not None]
+    # 관리자가 수동으로 SHIPPING으로 전이한 건(FORWARD [다음 >>] 및 BACKWARD ARRIVED->SHIPPING 롤백 모두) 보호
+    protected_shipping_ids: Set[int] = set()
+    chunk_size = 400
+    for idx in range(0, len(unscheduled_ids), chunk_size):
+        chunk = unscheduled_ids[idx : idx + chunk_size]
+        rows = (
+            db.query(models.OrderStatusHistory.order_id, models.OrderStatusHistory.reason)
+            .filter(
+                models.OrderStatusHistory.order_id.in_(chunk),
+                models.OrderStatusHistory.to_status == models.OrderStatus.SHIPPING,
+            )
+            .all()
+        )
+        for oid, reason in rows:
+            if oid is not None and not (reason or "").strip().startswith(SYSTEM_NORMALIZATION_REASON_PREFIX):
+                protected_shipping_ids.add(oid)
+
+    has_any_sn = any(o.serial_number and str(o.serial_number).strip() for o in unscheduled)
+    cargo_sns: Set[str] = set()
+    if has_any_sn:
+        cargo_sns = {
+            str(row[0]).strip().upper()
+            for row in db.query(models.CargoDetail.serial_number).distinct().all()
+            if row[0] and str(row[0]).strip()
+        }
+
+    ref_now = _to_naive_utc(now_utc) or datetime.utcnow()
+    actor_user_id = _resolve_system_actor_id(db)
+    to_confirmed = 0
+    to_in_production = 0
+
+    for order in unscheduled:
+        if order.id in protected_shipping_ids:
+            continue
+        sn_key = str(order.serial_number).strip().upper() if order.serial_number else ""
+        if sn_key and sn_key in cargo_sns:
+            continue
+
+        target_status = (
+            models.OrderStatus.IN_PRODUCTION
+            if should_be_in_production_by_packing(order.packing_date)
+            else models.OrderStatus.CONFIRMED
+        )
+        prev_status = order.current_status
+        order.current_status = target_status
+        order.current_status_changed_at = ref_now
+
+        if target_status == models.OrderStatus.IN_PRODUCTION:
+            to_in_production += 1
+        else:
+            to_confirmed += 1
+
+        if actor_user_id is not None and order.id is not None:
+            db.add(
+                models.OrderStatusHistory(
+                    order_id=order.id,
+                    from_status=prev_status,
+                    to_status=target_status,
+                    direction=models.OrderDirection.BACKWARD,
+                    changed_by_id=actor_user_id,
+                    changed_at=ref_now,
+                    reason=(
+                        f"{SYSTEM_NORMALIZATION_REASON_PREFIX} ETD/ETA 미입력 레거시 배송 상태 보정 "
+                        f"({prev_status.value} -> {target_status.value})"
+                    ),
+                    snapshot={
+                        "packing_date": order.packing_date,
+                        "etd": None,
+                        "eta": None,
+                        "system_normalization": True,
+                    },
+                )
+            )
+
+    total_normalized = to_confirmed + to_in_production
+    if total_normalized > 0:
+        db.commit()
+        logger.info(
+            "[Startup] Normalized %d legacy unscheduled SHIPPING orders (to_CONFIRMED=%d, to_IN_PRODUCTION=%d).",
+            total_normalized,
+            to_confirmed,
+            to_in_production,
+        )
+
+    return {
+        "checked": len(candidates),
+        "normalized": total_normalized,
+        "to_confirmed": to_confirmed,
+        "to_in_production": to_in_production,
     }

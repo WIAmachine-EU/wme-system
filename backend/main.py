@@ -33,6 +33,7 @@ from storage import default_storage
 from utils.rate_limiter import rate_limit
 from utils.mbl_utils import (
     canonicalize_mbl_no,
+    cleanup_invalid_shipments,
     find_existing_shipment,
     has_explicit_scac_prefix,
     is_shipment_completed_or_arrived,
@@ -75,6 +76,7 @@ from utils.order_status_sync import (
     auto_sync_timeline_orders,
     derive_auto_order_status,
     get_latest_manual_rollbacks,
+    normalize_legacy_unscheduled_shipping_orders,
 )
 
 app = FastAPI(
@@ -671,6 +673,34 @@ def on_startup():
                 )
         except Exception as e:
             logger.error(f"Error syncing invoiced orders to SOLD: {e}")
+            db.rollback()
+
+        # [무효 더미 선적(B/L='0' 등) 정리 및 레거시 미일정 배송 상태 안전 보정]
+        # 반드시 auto_sync_timeline_orders 선행 실행하여 무효 선적 일정 유입을 차단합니다.
+        try:
+            inv_sh_res = cleanup_invalid_shipments(db)
+            if inv_sh_res.get("deleted_shipments") or inv_sh_res.get("unlinked_orders"):
+                logger.info(
+                    "[Startup] Cleaned invalid shipments: deleted=%d, unlinked_orders=%d",
+                    inv_sh_res.get("deleted_shipments", 0),
+                    inv_sh_res.get("unlinked_orders", 0),
+                )
+        except Exception as e:
+            logger.error(f"Error cleaning invalid shipments on startup: {e}")
+            db.rollback()
+
+        try:
+            norm_res = normalize_legacy_unscheduled_shipping_orders(db)
+            if norm_res.get("normalized"):
+                logger.info(
+                    "[Startup] Normalized legacy unscheduled SHIPPING orders: total=%d "
+                    "(to_CONFIRMED=%d, to_IN_PRODUCTION=%d)",
+                    norm_res.get("normalized", 0),
+                    norm_res.get("to_confirmed", 0),
+                    norm_res.get("to_in_production", 0),
+                )
+        except Exception as e:
+            logger.error(f"Error normalizing legacy unscheduled shipping orders on startup: {e}")
             db.rollback()
 
         # [타임라인 5단계 자동 진행상황 및 TrackCargo 도착(ARRIVED) 통합 동기화]

@@ -26,10 +26,12 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 import models
-from utils.mbl_utils import COMPLETED_TRACKCARGO_STATUSES
+from utils.mbl_utils import COMPLETED_TRACKCARGO_STATUSES, is_valid_mbl_no
 from utils.system_timestamp import _get_eu_tz
 
 logger = logging.getLogger(__name__)
+
+SYSTEM_NORMALIZATION_REASON_PREFIX = "[시스템 정상화]"
 
 POST_ARRIVAL_STATUSES = (
     models.OrderStatus.IN_STOCK,
@@ -72,10 +74,12 @@ def _to_eu_date(dt: Optional[datetime]) -> Optional[date]:
 
 def is_trackcargo_linked_shipment(shipment: Optional[models.Shipment]) -> bool:
     """
-    해당 Shipment가 TrackCargo와 실제 연동(등록/동기화/경로수집/상태수신)된 선적인지 판별합니다.
-    단순 엑셀 업로드로 B/L만 생성되었고 TrackCargo와 연동되지 않은 선적은 False를 반환합니다.
+    해당 Shipment가 유효한 B/L을 가지고 TrackCargo와 실제 연동(등록/동기화/경로수집/상태수신)된
+    선적인지 판별합니다. 단순 엑셀 업로드로 B/L만 생성되었거나 무효 B/L('0' 등)인 선적은 False를 반환합니다.
     """
     if shipment is None:
+        return False
+    if not is_valid_mbl_no(getattr(shipment, "mbl_no", None)):
         return False
     tc_id = (shipment.trackcargo_order_id or "").strip()
     if tc_id and not tc_id.startswith("ord_mock_"):
@@ -136,6 +140,7 @@ def _get_manually_rolled_back_order_ids(
                 models.OrderStatusHistory.direction,
                 models.OrderStatusHistory.from_status,
                 models.OrderStatusHistory.to_status,
+                models.OrderStatusHistory.reason,
             )
             .filter(models.OrderStatusHistory.order_id.in_(chunk))
             .order_by(
@@ -147,8 +152,10 @@ def _get_manually_rolled_back_order_ids(
         )
 
         seen: Set[int] = set()
-        for oid, direction, from_status, to_status in rows:
+        for oid, direction, from_status, to_status, reason in rows:
             if oid in seen:
+                continue
+            if (reason or "").strip().startswith(SYSTEM_NORMALIZATION_REASON_PREFIX):
                 continue
             seen.add(oid)
             if (

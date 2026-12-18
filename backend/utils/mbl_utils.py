@@ -92,9 +92,59 @@ _STATUS_PROGRESS_RANK: Dict[str, int] = {
 }
 
 
+INVALID_MBL_TOKENS = frozenset({
+    "",
+    "0",
+    "00",
+    "000",
+    "0.0",
+    "NONE",
+    "NULL",
+    "NAN",
+    "NAT",
+    "NA",
+    "N/A",
+    "TBD",
+    "TBA",
+    "PENDING",
+    "UNASSIGNED",
+    "UNKNOWN",
+    "NONE0",
+})
+MIN_VALID_MBL_LENGTH = 6
+
+
+def is_valid_mbl_no(mbl_no: Optional[str]) -> bool:
+    """
+    유효한 해상 Master B/L 번호인지 판별합니다.
+    엑셀 수식 기본값('0', '0.0'), 공란 플레이스홀더('-', 'N/A', 'TBD'),
+    전부 0으로 채워진 값, 6자리 미만 무효 문자열을 차단합니다.
+    """
+    if mbl_no is None:
+        return False
+    raw = str(mbl_no).strip().upper()
+    if not raw or raw in INVALID_MBL_TOKENS:
+        return False
+    if re.fullmatch(r"0+(\.0+)?", raw):
+        return False
+    compact = re.sub(r"[\s\-/_.,]+", "", raw)
+    if not compact or compact in INVALID_MBL_TOKENS:
+        return False
+    if set(compact) <= {"0"}:
+        return False
+    if len(compact) < MIN_VALID_MBL_LENGTH:
+        return False
+    if not re.fullmatch(r"[A-Z0-9]+", compact) or not re.search(r"\d", compact):
+        return False
+    return True
+
+
 def clean_mbl_no(mbl_no: Optional[str]) -> str:
-    """공백·하이픈을 제거하고 대문자로 정규화한 B/L 문자열을 반환합니다."""
-    if not mbl_no:
+    """
+    공백·하이픈을 제거하고 대문자로 정규화한 유효 B/L 문자열을 반환합니다.
+    '0', '0.0', '-', 'N/A' 등 무효 B/L은 빈 문자열("")을 반환합니다.
+    """
+    if not is_valid_mbl_no(mbl_no):
         return ""
     return re.sub(r"[\s\-]+", "", str(mbl_no).strip().upper())
 
@@ -662,4 +712,45 @@ def merge_duplicate_shipments(
         "deleted_duplicates": deleted_duplicates,
         "reassigned_orders": reassigned_orders,
         "normalized_mbls": normalized_mbls,
+    }
+
+
+def cleanup_invalid_shipments(db: Session) -> Dict[str, int]:
+    """
+    mbl_no가 '0', '0.0', '-', 6자리 미만 등 무효한 더미 Shipment 레코드를 탐지하여
+    연결된 모든 주문의 shipment_id를 NULL로 해제하고 무효 선적 레코드를 안전하게 삭제합니다.
+    (id/mbl_no 최소 컬럼만 조회하여 route_coordinates JSON 풀로드를 방지하고, 400건 청크로 일괄 처리합니다.)
+    """
+    rows = db.query(models.Shipment.id, models.Shipment.mbl_no).all()
+    invalid_ids = [sid for sid, mbl in rows if not is_valid_mbl_no(mbl)]
+    if not invalid_ids:
+        return {"deleted_shipments": 0, "unlinked_orders": 0}
+
+    unlinked_orders = 0
+    deleted_shipments = 0
+    chunk_size = 400
+    for idx in range(0, len(invalid_ids), chunk_size):
+        chunk = invalid_ids[idx : idx + chunk_size]
+        unlinked_orders += (
+            db.query(models.Order)
+            .filter(models.Order.shipment_id.in_(chunk))
+            .update({models.Order.shipment_id: None}, synchronize_session="fetch")
+        )
+        db.flush()
+        deleted_shipments += (
+            db.query(models.Shipment)
+            .filter(models.Shipment.id.in_(chunk))
+            .delete(synchronize_session="fetch")
+        )
+
+    db.commit()
+    logger.info(
+        "[MBL Cleanup] Deleted %d invalid shipments (ids=%s) and unlinked %d orders.",
+        deleted_shipments,
+        invalid_ids,
+        unlinked_orders,
+    )
+    return {
+        "deleted_shipments": int(deleted_shipments or 0),
+        "unlinked_orders": int(unlinked_orders or 0),
     }

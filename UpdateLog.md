@@ -1,5 +1,34 @@
 ﻿# 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-18] `[주문 / 배송현황]` **무효 B/L 차단·`YYYY-MM-00` 포장예정 인식·TrackCargo 연동 일정 정렬** 및 운영 DB 타임라인 오판정 270건 정상화
+
+### 1. 무효 B/L(`'0'` 등) 원천 차단 및 기동 시 더미 선적 자동 정리 (`backend/utils/mbl_utils.py`, `backend/erp_upload_router.py`, `backend/main.py`)
+* **유효 B/L 엄격 검증 (`is_valid_mbl_no`, `clean_mbl_no`)**:
+  * 엑셀 수식 기본값(`'0'`, `'0.0'`), 공란 플레이스홀더(`'-'`, `'N/A'`, `'TBD'`), 엑셀 오류(`'#VALUE!'`, `'#NAME?'`, `'#DIV/0!'`), 숫자 미포함·6자리 미만 무효 B/L을 `""`/`None`으로 원천 차단.
+  * `[AI 엑셀 동기화]`(`erp_upload_router.py`)의 프리패치·파싱(`parse_hq_excel_bytes`)·프리뷰(`_compute_preview`)·원자적 업서트(`_resolve_apply_mbl`, `_execute_atomic_upsert`) 전 경로에서 무효 B/L 선적 생성 및 기존 무효 선적 매칭을 차단.
+* **기동 시 경량 무효 선적 정리 (`cleanup_invalid_shipments`)**:
+  * `(Shipment.id, Shipment.mbl_no)` 최소 컬럼만 조회해 `route_coordinates` JSON 풀로드를 방지하고, 400건 청크 일괄 `UPDATE`(`orders.shipment_id = NULL`) → `DELETE`로 무효 더미 선적을 안전하게 정리(`on_startup`에서 `auto_sync_timeline_orders` 직전 선행 실행).
+
+### 2. `resolve_effective_schedule` 프론트엔드 기준 정렬, `YYYY-MM-00` 포장예정 인식 및 레거시 미일정 배송 보정 (`backend/utils/order_status_sync.py`, `backend/utils/trackcargo_arrival.py`, `backend/erp_upload_router.py`, `backend/main.py`)
+* **TrackCargo 미연동 선적 일정 폴백 차단 (`resolve_effective_schedule`, `is_trackcargo_linked_shipment`)**:
+  * 프론트엔드(`AdminDashboard.jsx`의 `getOrderScheduleInfo`)와 100% 일치하도록 **유효 B/L이면서 TrackCargo 실제 연동된 선적**에 한해서만 `Shipment.etd/eta/ata`를 폴백 참조하고, TrackCargo 미연동 선적은 `Order` 자체의 `etd/eta`만 기준으로 판정해 더미/비연동 선적 일정 유입에 의한 오승격을 차단.
+* **월 단위 `YYYY-MM-00` 포장예정 인식 및 `'00:00:00'` 더미값 차단 (`has_packing_date_value`, `canonical_packing`)**:
+  * 본사 엑셀 월 단위 포장예정 표기(`2027-01-00`, `2027-02-00`, `27-03-00` 등 일자 `00` + 유효 월 `1~12`)를 2단계 `[생산]` 유효 일정으로 인식하도록 보완.
+  * 시간 전용 더미 문자열(`'00:00:00'` 등)은 `canonical_packing()` 및 `/apply` 경로에서 `None`으로 정화하여 우회 저장 차단.
+* **레거시 미일정 `SHIPPING` 기동 안전 보정 및 `[시스템 정상화]` 이력 투명 스킵 (`normalize_legacy_unscheduled_shipping_orders`)**:
+  * `on_startup` 시 `ETD/ETA`·`ATA`·TrackCargo 도착·입고증(`CargoDetail`) 및 관리자 수동 `SHIPPING` 전이(`FORWARD`/`BACKWARD`) 이력이 없는 레거시 `SHIPPING` 주문을 포장예정 유무에 따라 `[생산]`/`[주문]`으로 자동 보정.
+  * `get_latest_manual_rollbacks`, `get_order_manual_rollback_from_status`, `_get_manually_rolled_back_order_ids`에서 `[시스템 정상화]` 이력을 투명 스킵해 향후 정상 승격을 막지 않으면서 기존 관리자 수동 롤백 이력은 그대로 보존.
+
+### 3. 운영 PostgreSQL DB 타임라인 오판정 건 트랜잭션 정상화 (사전 스냅샷 백업 완료)
+* **더미 선적(`shipments.id = 42, mbl_no = '0'`) 정리**: 연결된 585개 주문의 `shipment_id`를 `NULL`로 해제(이미 `IN_STOCK`/`SOLD` 완료된 365건 상태·일정 보존) 후 더미 선적 1건 및 가짜 ETA(`2025-03-26`)로 기록된 오판정 `ARRIVED` 이력 219건 삭제.
+* **활성 타임라인 270건 정상화**:
+  * `shipment_id = 42` 오승격 `ARRIVED` 219건 → `[생산]` 214건, `[주문]` 4건(`F26-06-40`의 `'00:00:00'` 정화 포함), `[배송]` 1건(`F25-01-94`, 실제 `etd` 보유).
+  * `shipment_id = 42` 연결 `SHIPPING` 1건(`F26-06-04`) → `[생산]` 1건.
+  * 구 동기화 레거시 미일정 `SHIPPING` 50건 → `[주문]` 39건(`A26-11-63~65` 등), `[생산]` 11건.
+* **최종 활성 타임라인 정합성 검증 완료 (총 344건)**: `[주문]` 65건 · `[생산]` 226건 · `[배송]` 43건 · `[항구도착]` 10건 전 항목 100% 규칙 일치 및 Goldfish 무상태 코드 감사 통과.
+
+---
+
 ## [2026-12-17] `[WIA 창고]`·`[내 구매 내역]` 액션 버튼 색상 전환, 상단 **`Timestamp`** 추가, **`항구도착` 자동 전환** 및 `[주문 / 배송현황]` **5단계 진행상황 자동 연동** 구축
 
 ### 1. `[WIA 창고]`·`[내 구매 내역]` 활성 액션 버튼 기본/호버 색상 개편 (`frontend/src/index.css`, `frontend/src/pages/admin/AdminDispatch.jsx`, `frontend/src/pages/dealer/DealerSalesArchive.jsx`)
