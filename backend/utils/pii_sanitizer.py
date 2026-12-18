@@ -42,7 +42,7 @@ PROTECTED_BUSINESS_COLUMNS = {
         "CBM", "VOLUME",
         "BOX NO", "box_no", "QTY", "ITEM", "구성품",
         "DUAL ITEM", "dual_item", "BUYING", "PRICE", "FINAL",
-        "DETAIL SPEC", "detail_spec", "INVOICE(E/C)", "invoice_ec", "INVOICE",
+        "SPEC", "DETAIL SPEC", "detail_spec", "INVOICE(E/C)", "invoice_ec", "INVOICE",
     ]
 }
 

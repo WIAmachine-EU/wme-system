@@ -347,7 +347,7 @@ export default function OrderSummaryModal({
             </div>
             {order.detail_spec && (
               <div style={{ ...infoItemStyle, gridColumn: '1 / -1', borderTop: '1px dashed var(--border-color)', paddingTop: '10px' }}>
-                <span style={labelStyle}>Detail Spec</span>
+                <span style={labelStyle}>SPEC</span>
                 <span style={{ ...valueStyle, fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
                   {order.detail_spec}
                 </span>

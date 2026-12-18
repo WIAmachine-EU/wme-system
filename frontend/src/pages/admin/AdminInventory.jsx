@@ -1917,7 +1917,7 @@ export default function AdminInventory({ isMobileView }) {
                   </div>
                 </div>
                 <div style={{ paddingTop: '8px', borderTop: '1px solid var(--border-color)' }}>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.74rem', display: 'block', marginBottom: '2px' }}>{t('menu2.modal_label_detail_spec', '옵션 상세 (DETAIL SPEC)')}</span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.74rem', display: 'block', marginBottom: '2px' }}>{t('menu2.modal_label_detail_spec', '옵션 상세 (SPEC)')}</span>
                   <div style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', lineHeight: 1.45 }}>
                     {reserveDetailOrder.detail_spec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}
                   </div>

@@ -1333,10 +1333,10 @@ export default function AdminSalesArchive({ isMobileView }) {
                       </div>
                     </div>
 
-                    {/* Row 4: DETAIL SPEC */}
+                    {/* Row 4: SPEC */}
                     <div>
                       <label style={{ display: 'block', marginBottom: '5px', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {t('menu4.edit_modal.detail_spec_label', 'DETAIL SPEC')}
+                        {t('menu4.edit_modal.detail_spec_label', 'SPEC')}
                       </label>
                       <CopyableField value={editForm.detail_spec}>
                         <input

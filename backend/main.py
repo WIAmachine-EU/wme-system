@@ -3031,15 +3031,20 @@ async def upload_excel_bulk(file: UploadFile = File(...), db: Session = Depends(
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"엑셀 파일 판독 오류: {str(e)}")
 
-    # 필수 컬럼 검증 (신규 표준 헤더 사용)
-    required_cols = {'MODEL', 'NC', 'P/O', 'DEALER', 'ORDER DATE', 'DETAIL SPEC', 'BUYING', 'INCOTERMS', 'PORT'}
-    missing_cols = required_cols - set(df.columns)
+    # 필수 컬럼 검증 (신규 표준 헤더 SPEC 및 기존 DETAIL SPEC 하위 호환 지원)
+    base_required_cols = {'MODEL', 'NC', 'P/O', 'DEALER', 'ORDER DATE', 'BUYING', 'INCOTERMS', 'PORT'}
+    df_cols = set(df.columns)
+    spec_col = 'SPEC' if 'SPEC' in df_cols else ('DETAIL SPEC' if 'DETAIL SPEC' in df_cols else None)
+    missing_cols = base_required_cols - df_cols
+    if spec_col is None:
+        missing_cols.add('SPEC')
     if missing_cols:
+        display_required = base_required_cols | {'SPEC'}
         return {
             "status": "error",
-            "message": f"필수 컬럼이 누락되었습니다: {', '.join(missing_cols)}",
+            "message": f"필수 컬럼이 누락되었습니다: {', '.join(sorted(missing_cols))}",
             "valid_rows": 0,
-            "errors": [f"엑셀 헤더에는 최소 {', '.join(required_cols)} 열이 포함되어야 합니다."]
+            "errors": [f"엑셀 헤더에는 최소 {', '.join(sorted(display_required))} 열이 포함되어야 합니다."]
         }
 
     valid_count = 0
@@ -3061,7 +3066,8 @@ async def upload_excel_bulk(file: UploadFile = File(...), db: Session = Depends(
         price_val = str(row.get('BUYING', '')).strip()
         d_name = str(row.get('DEALER', '')).strip()
         order_date_val = row.get('ORDER DATE')
-        detail_spec_val = str(row.get('DETAIL SPEC', '')).strip()
+        raw_spec = row.get(spec_col, '')
+        detail_spec_val = '' if pd.isna(raw_spec) else str(raw_spec).strip()
         incoterms_val = str(row.get('INCOTERMS', '')).strip()
         port_val = str(row.get('PORT', '')).strip()
         

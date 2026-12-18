@@ -152,7 +152,7 @@
       { header: "ETA", field: "eta" },
       { header: "BUYING", field: "price" },
       { header: "NC", field: "nc" },
-      { header: "DETAIL SPEC", field: "detail_spec" },
+      { header: "SPEC", field: "detail_spec" },
       { header: "INVOICE(E/C)", field: "invoice_ec" },
       { header: "VESSEL", field: "vessel" },
       { header: "B/L", field: "mbl_no" },
@@ -471,7 +471,7 @@
                 <div><label class="block text-[11px] font-semibold">ETA</label><input type="date" class="ed-date mt-1 w-full rounded border px-2 py-1 text-xs" data-uid="${esc(uid)}" data-field="eta" value="${esc(toDateInput(payload.eta))}" /></div>
                 <div><label class="block text-[11px] font-semibold">NC</label><input class="ed-inp mt-1 w-full rounded border px-2 py-1 font-mono text-xs" data-uid="${esc(uid)}" data-field="nc" value="${esc(payload.nc || "")}" /></div>
                 <div><label class="block text-[11px] font-semibold">BUYING (EUR)</label><input class="ed-inp mt-1 w-full rounded border px-2 py-1 font-mono text-xs" data-uid="${esc(uid)}" data-field="price" value="${esc(payload.price || "")}" /></div>
-                <div class="col-span-2 md:col-span-5"><label class="block text-[11px] font-semibold">DETAIL SPEC</label><input class="ed-inp mt-1 w-full rounded border px-2 py-1 text-xs" data-uid="${esc(uid)}" data-field="detail_spec" value="${esc(payload.detail_spec || "")}" /></div>
+                <div class="col-span-2 md:col-span-5"><label class="block text-[11px] font-semibold">SPEC</label><input class="ed-inp mt-1 w-full rounded border px-2 py-1 text-xs" data-uid="${esc(uid)}" data-field="detail_spec" value="${esc(payload.detail_spec || "")}" /></div>
               </div>
             </td>
           </tr>`;

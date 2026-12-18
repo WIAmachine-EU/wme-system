@@ -347,7 +347,7 @@ export default function UploadSettings({ onOpenErpSync }) {
           </button>
 
           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            * {t('management.standard_headers', 'Standard Headers')}: <code>MODEL, NC, P/O, PRICE, DEALER, DETAIL SPEC, INCOTERMS, PORT</code>
+            * {t('management.standard_headers', 'Standard Headers')}: <code>MODEL, NC, P/O, PRICE, DEALER, SPEC, INCOTERMS, PORT</code>
           </div>
         </form>
 
@@ -770,7 +770,7 @@ export default function UploadSettings({ onOpenErpSync }) {
                 </select>
               </div>
 
-              {/* 9. DETAIL SPEC */}
+              {/* 9. SPEC */}
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_spec', '장비옵션')}</label>
                 <CopyableField value={newOrderForm.detail_spec}>

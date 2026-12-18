@@ -96,7 +96,7 @@ STANDARD_17_COLUMNS: List[Dict[str, Optional[str]]] = [
     {"header": "ETA", "field": "eta"},
     {"header": "BUYING", "field": "price"},
     {"header": "NC", "field": "nc"},
-    {"header": "DETAIL SPEC", "field": "detail_spec"},
+    {"header": "SPEC", "field": "detail_spec"},
     {"header": "INVOICE(E/C)", "field": "invoice_ec"},
     {"header": "VESSEL", "field": "vessel"},
     {"header": "B/L", "field": "mbl_no"},
@@ -1892,7 +1892,7 @@ def _build_preview_excel(preview_data: Dict[str, Any]) -> bytes:
 
     headers = [
         "엑셀행", "액션", "섹션", "S/O", "MODEL", "DUAL ITEM", "DEALER", "S/N",
-        "P/O", "Port", "PACKING", "ETD", "ETA", "BUYING", "NC", "DETAIL SPEC",
+        "P/O", "Port", "PACKING", "ETD", "ETA", "BUYING", "NC", "SPEC",
         "INVOICE(E/C)", "VESSEL", "B/L",
         "변경항목 (DB → Excel)", "경고", "차단오류",
     ]

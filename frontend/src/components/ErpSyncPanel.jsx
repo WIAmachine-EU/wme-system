@@ -117,7 +117,7 @@ const STANDARD_17_COLUMNS = [
   { header: "ETA", field: "eta" },
   { header: "BUYING", field: "price" },
   { header: "NC", field: "nc" },
-  { header: "DETAIL SPEC", field: "detail_spec" },
+  { header: "SPEC", field: "detail_spec" },
   { header: "INVOICE(E/C)", field: "invoice_ec" },
   { header: "VESSEL", field: "vessel" },
   { header: "B/L", field: "mbl_no" },
@@ -137,7 +137,7 @@ const DIFF_FIELD_LABELS = {
   price: "BUYING",
   sales_price: "SALES PRICE",
   nc: "NC",
-  detail_spec: "DETAIL SPEC",
+  detail_spec: "SPEC",
   vessel: "VESSEL",
   mbl_no: "B/L",
   incoterms: "INCOTERMS",
@@ -2168,12 +2168,12 @@ export default function ErpSyncPanel({
                                     />
                                   </div>
 
-                                  {/* DETAIL SPEC */}
+                                  {/* SPEC */}
                                   <div className="erp-sync-drawer-span-5">
                                     <label className="erp-sync-field-label">
                                       {isKo
-                                        ? "상세 사양 (DETAIL SPEC)"
-                                        : "DETAIL SPEC"}
+                                        ? "상세 사양 (SPEC)"
+                                        : "SPEC"}
                                     </label>
                                     <input
                                       type="text"
