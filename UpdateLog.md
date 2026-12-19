@@ -70,6 +70,12 @@
 * **전 7개 통계/KPI 카테고리 제목 텍스트 정리 (`SalesAnalytics.jsx`)**:
   * `카드 1:` ~ `카드 7:` 접두사를 제거해 `총 발주 대수`, `생산 중 장비`, `운송 중 장비`, `현지 창고 가용 재고 (ATP)`, `기종별 베스트셀러 및 판매 점유율`, `딜러/지역별 판매 비중`, `법인 월별 수주실적 및 목표 달성률` 카테고리명만 깔끔하게 표시되도록 변경(`vite build` 프로덕션 빌드 검증 완료).
 
+### 13. `[영업통계 및 분석]` '딜러/지역별 판매 비중' 도넛 차트·2열 기업별 비중(%) UI 개편 및 연도별 통계 API 연동 (`backend/main.py`, `frontend/src/pages/SalesAnalytics.jsx`)
+* **연도별 딜러 집계 백엔드 API 확장 (`backend/main.py`)**:
+  * `_extract_order_year()`(`order_month` → `dealer_order_date` → `P/O 번호` → `created_at` 순)를 도입해 `GET /api/stats` 응답에 `available_years` 및 `dealer_distribution_by_year`를 하위 호환 방식으로 추가하고, `joinedload(product_model, dealer_company)`로 N+1 쿼리를 제거(인메모리 SQLite 집계 테스트 및 `py_compile` 검증 완료).
+* **도넛 차트 + 중앙 총 발주대수 + 우측 2열 기업별 비중(%) UI 재구성 (`SalesAnalytics.jsx`)**:
+  * 기존 트리맵(`Treemap`)을 좌측 도넛 차트(`PieChart`, 12시 기준 시계 방향 전개 + 중앙 `총 발주대수`/연도 표시)와 우측 2열 랭킹 리스트(세로 컬러 바 + 기업명 + 우측 정렬 `%`, 차트↔항목 호버 연동 및 상세 툴팁)로 재구성하고, 상단 연도 선택(`전체 연도` + `available_years`)에 따라 실시간 필터링되도록 적용(`vite build` 프로덕션 빌드 검증 완료).
+
 ---
 
 ## [2026-12-18] `[주문 / 배송현황]` **무효 B/L 차단·`YYYY-MM-00` 포장예정 인식·TrackCargo 연동 일정 정렬**, 운영 DB 타임라인 270건 정상화, `[WIA 창고]` **`ETD / ETA` 단일 라인 통합** 및 시스템 전체 **`SPEC`** 명칭 통일

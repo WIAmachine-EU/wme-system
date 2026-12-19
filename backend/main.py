@@ -11,7 +11,7 @@ from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File, Q
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import text, func, or_, and_
 import pandas as pd
 
@@ -2677,12 +2677,38 @@ def delete_order(
 # ==========================================
 # 3. 관리자 영업 통계 및 분석 API
 # ==========================================
+def _extract_order_year(order: models.Order) -> Optional[str]:
+    """주문의 발주 연도(YYYY)를 산출합니다. (order_month -> dealer_order_date -> P/O 번호 -> created_at 순)"""
+    if order.order_month:
+        m = re.search(r"(20\d{2})", str(order.order_month).strip())
+        if m:
+            return m.group(1)
+    if order.dealer_order_date:
+        yr = order.dealer_order_date.year
+        if 2015 <= yr <= 2099:
+            return str(yr)
+    if order.reference_no:
+        m_po = re.match(r"^[A-Za-z](\d{2})[-/]", str(order.reference_no).strip())
+        if m_po:
+            yy = int(m_po.group(1))
+            if 20 <= yy <= 39:
+                return str(2000 + yy)
+    if order.created_at:
+        yr = order.created_at.year
+        if 2015 <= yr <= 2099:
+            return str(yr)
+    return None
+
+
 @app.get("/api/stats")
 def get_sales_analytics(
     db: Session = Depends(get_db),
     current_user: models.CustomUser = Depends(_require_admin_user)
 ):
-    orders = db.query(models.Order).all()
+    orders = db.query(models.Order).options(
+        joinedload(models.Order.product_model),
+        joinedload(models.Order.dealer_company),
+    ).all()
     total_orders = len(orders)
     
     # 1. 상태별 분포
@@ -2696,11 +2722,18 @@ def get_sales_analytics(
         m_name = o.product_model.model_name if o.product_model else "Unknown"
         model_counts[m_name] = model_counts.get(m_name, 0) + 1
         
-    # 3. 딜러사별 기여도
+    # 3. 딜러사별 기여도 (전체 및 연도별)
     dealer_counts = {}
+    dealer_counts_by_year = {}
     for o in orders:
         d_name = o.dealer_company.name if o.dealer_company else "Unknown"
         dealer_counts[d_name] = dealer_counts.get(d_name, 0) + 1
+        order_year = _extract_order_year(o)
+        if order_year:
+            yr_map = dealer_counts_by_year.setdefault(order_year, {})
+            yr_map[d_name] = yr_map.get(d_name, 0) + 1
+
+    available_years = sorted(dealer_counts_by_year.keys(), reverse=True)
 
     # 4. 국가/지역별 판매 점유율
     country_counts = {}
@@ -2737,9 +2770,14 @@ def get_sales_analytics(
             "available_atp_stock": status_counts.get(models.OrderStatus.IN_STOCK.value, 0),
             "atp_by_port": atp_by_port
         },
+        "available_years": available_years,
         "status_distribution": status_counts,
         "model_distribution": [{"model": k, "count": v} for k, v in model_counts.items()],
         "dealer_distribution": [{"dealer": k, "count": v} for k, v in dealer_counts.items()],
+        "dealer_distribution_by_year": {
+            yr: [{"dealer": k, "count": v} for k, v in counts.items()]
+            for yr, counts in dealer_counts_by_year.items()
+        },
         "country_distribution": [{"country": k, "count": v} for k, v in country_counts.items()],
         "rsm_performance": rsm_stats
     }

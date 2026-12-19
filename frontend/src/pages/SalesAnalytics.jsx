@@ -1,53 +1,29 @@
 import React, { useState, useEffect } from 'react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, LabelList, ReferenceLine, Treemap } from 'recharts';
-import { Download, TrendingUp, Monitor, AlertTriangle, Settings, Anchor, Box, BarChart2 } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LabelList } from 'recharts';
+import { Download, AlertTriangle, Anchor, Box, BarChart2 } from 'lucide-react';
 
-const COLORS = ['#0A1C8F', '#1F40E6', '#3B5FFF', '#CDAA7D', '#E60012', '#9D62FF', '#16C47F', '#00ACC1', '#FF9800', '#4CAF50'];
-
-const TREEMAP_COLORS = [
-  '#3498DB', '#4AA3DF', '#5DADE2', '#76B9E5', '#85C1E9', 
-  '#98CBEB', '#AED6F1', '#C0DFF4', '#D6EAF8', '#E5F2F9'
+const DEALER_DONUT_COLORS = [
+  '#00B5AD', // Teal
+  '#0F4C75', // Deep Ocean Blue
+  '#142D7E', // Royal Navy
+  '#C81E4B', // Crimson Berry
+  '#EC8C22', // Warm Amber
+  '#2BB6A3', // Seafoam Cyan
+  '#4B6E8C', // Slate Blue
+  '#2B8CE6', // Bright Azure
+  '#EF4444', // Coral Red
+  '#F5B922', // Golden Yellow
+  '#5CD65C', // Fresh Green
+  '#56B2C8', // Sky Teal
+  '#EBC172', // Soft Sand
+  '#7E8CE0', // Periwinkle
+  '#93D97C', // Mint Green
+  '#9CA3AF', // Cool Gray
+  '#8B5CF6', // Violet
+  '#F472B6', // Rose
+  '#84CC16', // Lime
+  '#4F46E5', // Indigo
 ];
-
-const CustomTreemapContent = (props) => {
-  const { x, y, width, height, index, name, value, total } = props;
-  if (width < 30 || height < 30) return null;
-
-  const percent = total ? ((value / total) * 100).toFixed(1) : 0;
-  
-  // Stock heatmap colors (Updated to user requested slate blue)
-  const bgColor = 'rgb(42, 108, 141)'; // User requested blue background
-  const headerColor = 'rgb(52, 128, 161)'; // Slightly brighter/saturated blue for top header
-  const borderColor = '#121212'; // Dark border like typical stock heatmaps
-
-  const headerHeight = Math.min(22, height * 0.25); // Thin box at the top
-  
-  return (
-    <g>
-      {/* Main Background */}
-      <rect x={x} y={y} width={width} height={height} fill={bgColor} stroke={borderColor} strokeWidth={2} />
-      
-      {/* Top Header Layer (Thin Box) */}
-      {height > 30 && width > 30 && (
-        <rect x={x} y={y} width={width} height={headerHeight} fill={headerColor} stroke={borderColor} strokeWidth={1} />
-      )}
-      
-      {width > 60 && height > 65 && (
-        <text x={x + 8} y={y + headerHeight + 20} textAnchor="start" fill="#ffffff" fontFamily="sans-serif" stroke="none" style={{ WebkitFontSmoothing: 'antialiased' }}>
-          <tspan x={x + 8} dy="0" fontSize={16} fontWeight="bold">{name}</tspan>
-          <tspan x={x + 8} dy="1.4em" fontSize={15} fontWeight="bold" fill="#ffffff">+{percent}%</tspan>
-          <tspan x={x + 8} dy="1.4em" fontSize={13} fill="rgba(255,255,255,0.85)">{value}대</tspan>
-        </text>
-      )}
-      {/* For smaller boxes, only show name */}
-      {width > 40 && width <= 60 && height > 40 && (
-         <text x={x + width / 2} y={y + height / 2 + headerHeight/2} textAnchor="middle" fill="#ffffff" fontSize={11} fontWeight="bold">
-           <tspan x={x + width / 2} dy="0">{name.substring(0, 5)}</tspan>
-         </text>
-      )}
-    </g>
-  );
-};
 
 const INITIAL_PLAN_DATA = [
   { month: '1월', plan_eur: 2000000, plan_krw: 31.88, plan_qty: 30, act_eur: 2000000, act_krw: 31.88, act_qty: 31 },
@@ -66,28 +42,51 @@ const INITIAL_PLAN_DATA = [
 
 export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
   const [selectedYear1, setSelectedYear1] = useState('2026');
-  const [selectedYear2, setSelectedYear2] = useState('2026');
+  const [selectedYear2, setSelectedYear2] = useState(String(new Date().getFullYear()));
+  const [hoveredDealerIdx, setHoveredDealerIdx] = useState(null);
   const [planData, setPlanData] = useState(INITIAL_PLAN_DATA);
   const [isEditingKgi, setIsEditingKgi] = useState(false);
   const [statsData, setStatsData] = useState({
     kpi: { total_orders: 0, in_production: 0, in_shipping: 0, atp: {} },
+    available_years: [],
     model_distribution: [],
-    dealer_share: []
+    dealer_share: [],
+    dealer_share_by_year: {}
   });
 
   useEffect(() => {
     fetch('/api/stats')
       .then(res => res.json())
       .then(data => {
+        const rawByYear = data.dealer_distribution_by_year || {};
+        const byYear = {};
+        Object.entries(rawByYear).forEach(([yr, list]) => {
+          byYear[yr] = (list || [])
+            .map(d => ({ name: d.dealer, value: d.count }))
+            .sort((a, b) => b.value - a.value);
+        });
+        const availableYears = Array.isArray(data.available_years) && data.available_years.length > 0
+          ? data.available_years
+          : Object.keys(byYear).sort((a, b) => b.localeCompare(a));
+
         setStatsData({
           kpi: {
-            total_orders: data.kpi.total_orders || 0,
-            in_production: data.kpi.in_production || 0,
-            in_shipping: data.kpi.in_shipping || 0,
-            atp: data.kpi.atp_by_port || {}
+            total_orders: data.kpi?.total_orders || 0,
+            in_production: data.kpi?.in_production || 0,
+            in_shipping: data.kpi?.in_shipping || 0,
+            atp: data.kpi?.atp_by_port || {}
           },
+          available_years: availableYears,
           model_distribution: (data.model_distribution || []).sort((a, b) => b.count - a.count).slice(0, 20),
-          dealer_share: (data.dealer_distribution || []).map(d => ({ name: d.dealer, value: d.count })).sort((a, b) => b.value - a.value)
+          dealer_share: (data.dealer_distribution || []).map(d => ({ name: d.dealer, value: d.count })).sort((a, b) => b.value - a.value),
+          dealer_share_by_year: byYear
+        });
+
+        setSelectedYear2(prev => {
+          if (prev === 'ALL') return prev;
+          if (availableYears.length === 0) return 'ALL';
+          if (availableYears.includes(prev)) return prev;
+          return availableYears[0];
         });
       })
       .catch(err => console.error("Failed to fetch stats data:", err));
@@ -142,6 +141,14 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
   const currentActQty = currentMonthData.act_qty || 0;
   const eurRate = currentPlanEur ? ((currentActEur / currentPlanEur) * 100).toFixed(1) : 0;
   const qtyRate = currentPlanQty ? ((currentActQty / currentPlanQty) * 100).toFixed(1) : 0;
+
+  const activeDealerShare = selectedYear2 === 'ALL'
+    ? statsData.dealer_share
+    : (statsData.dealer_share_by_year[selectedYear2] || []);
+  const dealerTotal = activeDealerShare.reduce((sum, d) => sum + (d.value || 0), 0);
+  const dealerYearOptions = statsData.available_years.length > 0
+    ? statsData.available_years
+    : ['2026', '2025'];
 
   return (
     <div className="page-body">
@@ -263,40 +270,186 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         </div>
 
         {/* Card 6 */}
-        <div className="glass-card" style={{ padding: '24px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+        <div className="glass-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px', gap: '12px' }}>
             <div>
               <h3 style={{ fontSize: '1.2rem', marginBottom: '4px' }}>딜러/지역별 판매 비중</h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>전체 딜러별 판매 비중 분포 (트리맵)</p>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                {selectedYear2 === 'ALL'
+                  ? '전체 연도 총 발주대수 기준 기업별 비중 (%)'
+                  : `${selectedYear2}년 총 발주대수 기준 기업별 비중 (%)`}
+              </p>
             </div>
             <select
               value={selectedYear2}
-              onChange={e => setSelectedYear2(e.target.value)}
-              style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', padding: '6px 12px', borderRadius: '6px' }}
+              onChange={e => {
+                setSelectedYear2(e.target.value);
+                setHoveredDealerIdx(null);
+              }}
+              style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.85rem', flexShrink: 0 }}
             >
-              <option value="2026">2026년</option>
-              <option value="2025">2025년</option>
+              <option value="ALL">전체 연도</option>
+              {dealerYearOptions.map(yr => (
+                <option key={yr} value={yr}>{yr}년</option>
+              ))}
             </select>
           </div>
 
-          <div style={{ height: '280px' }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <Treemap
-                data={statsData.dealer_share}
-                dataKey="value"
-                nameKey="name"
-                aspectRatio={4 / 3}
-                stroke="#121212"
-                isAnimationActive={false}
-                content={(props) => <CustomTreemapContent {...props} total={statsData.dealer_share.reduce((sum, d) => sum + d.value, 0)} />}
+          {activeDealerShare.length === 0 || dealerTotal === 0 ? (
+            <div style={{ flex: 1, minHeight: '260px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+              해당 연도의 발주 데이터가 없습니다.
+            </div>
+          ) : (
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap', minHeight: '260px' }}>
+              {/* Donut Chart + Center Total */}
+              <div style={{ position: 'relative', width: '196px', height: '196px', flexShrink: 0, margin: isMobileView ? '0 auto' : '0' }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={activeDealerShare}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={58}
+                      outerRadius={92}
+                      startAngle={90}
+                      endAngle={-270}
+                      paddingAngle={0}
+                      stroke="none"
+                      isAnimationActive={false}
+                      onMouseEnter={(_, idx) => setHoveredDealerIdx(idx)}
+                      onMouseLeave={() => setHoveredDealerIdx(null)}
+                    >
+                      {activeDealerShare.map((entry, idx) => (
+                        <Cell
+                          key={`dealer-slice-${entry.name}`}
+                          fill={DEALER_DONUT_COLORS[idx % DEALER_DONUT_COLORS.length]}
+                          fillOpacity={hoveredDealerIdx === null || hoveredDealerIdx === idx ? 1 : 0.35}
+                          style={{ transition: 'fill-opacity 0.15s ease', cursor: 'pointer' }}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      wrapperStyle={{ zIndex: 20 }}
+                      formatter={(value, name) => {
+                        const pct = dealerTotal ? ((value / dealerTotal) * 100).toFixed(1) : '0.0';
+                        return [`${formatNumber(value)}대 (${pct}%)`, name];
+                      }}
+                      contentStyle={{
+                        borderRadius: '8px',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--bg-card)',
+                        color: 'var(--text-primary)',
+                        fontSize: '0.82rem',
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    pointerEvents: 'none',
+                    textAlign: 'center',
+                    padding: '0 14px'
+                  }}
+                >
+                  <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                    총 발주대수
+                  </span>
+                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2, marginTop: '2px' }}>
+                    {formatNumber(dealerTotal)}대
+                  </span>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    {selectedYear2 === 'ALL' ? '전체' : `${selectedYear2}년`}
+                  </span>
+                </div>
+              </div>
+
+              {/* 2-Column Ranked Dealer Legend */}
+              <div
+                style={{
+                  flex: '1 1 280px',
+                  minWidth: 0,
+                  display: 'grid',
+                  gridTemplateColumns: isMobileView ? '1fr' : 'repeat(2, minmax(0, 1fr))',
+                  columnGap: '20px',
+                  rowGap: '6px',
+                  maxHeight: '264px',
+                  overflowY: 'auto',
+                  paddingRight: '4px',
+                  alignContent: 'start'
+                }}
               >
-                <Tooltip 
-                  formatter={(value) => [`${value}대`, '판매량']}
-                  contentStyle={{ borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)' }} 
-                />
-              </Treemap>
-            </ResponsiveContainer>
-          </div>
+                {activeDealerShare.map((item, idx) => {
+                  const pct = dealerTotal ? ((item.value / dealerTotal) * 100).toFixed(1) : '0.0';
+                  const color = DEALER_DONUT_COLORS[idx % DEALER_DONUT_COLORS.length];
+                  const isHovered = hoveredDealerIdx === idx;
+                  return (
+                    <div
+                      key={item.name}
+                      onMouseEnter={() => setHoveredDealerIdx(idx)}
+                      onMouseLeave={() => setHoveredDealerIdx(null)}
+                      title={`${item.name}: ${formatNumber(item.value)}대 (${pct}%)`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '4px 6px',
+                        borderRadius: '6px',
+                        background: isHovered ? 'var(--bg-secondary)' : 'transparent',
+                        transition: 'background 0.15s ease',
+                        minWidth: 0,
+                        cursor: 'default'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                        <span
+                          style={{
+                            width: '4px',
+                            height: '13px',
+                            borderRadius: '2px',
+                            backgroundColor: color,
+                            flexShrink: 0
+                          }}
+                        />
+                        <span
+                          style={{
+                            fontSize: '0.82rem',
+                            color: isHovered ? 'var(--text-primary)' : 'var(--text-secondary)',
+                            fontWeight: isHovered ? 600 : 500,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis'
+                          }}
+                        >
+                          {item.name}
+                        </span>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
+                          color: 'var(--text-primary)',
+                          fontVariantNumeric: 'tabular-nums',
+                          flexShrink: 0
+                        }}
+                      >
+                        {pct}%
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
