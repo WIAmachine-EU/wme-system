@@ -95,7 +95,7 @@
 
 ### 17. `[영업통계 및 분석]` '딜러/지역별 판매 비중' 상단 여백 축소 및 내부 스크롤 제거 (`frontend/src/pages/SalesAnalytics.jsx`)
 * **부제목·차트 간격 축소 및 전체 딜러 목록 한눈에 표시 (`SalesAnalytics.jsx`)**:
-  * 헤더 하단 여백을 `16px` → `12px`로 줄이고 차트·리스트 컨테이너를 상단 정렬(`alignItems: 'flex-start'`, `flex: 1`/`minHeight: '260px'` 제거)해 부제목 바로 아래에 도넛 차트와 딜러 리스트가 배치되도록 조정.
+  * 헤더 하단 여백을 `16px` → `14px`로 줄이고 차트·리스트 컨테이너를 상단 정렬(`alignItems: 'flex-start'`, `flex: 1`/`minHeight: '260px'` 제거)해 부제목 바로 아래에 도넛 차트와 딜러 리스트가 배치되도록 조정.
   * 2열 딜러 리스트의 `maxHeight: '264px'`, `overflowY: 'auto'`, `paddingRight: '4px'`를 제거하고 행 간격(`rowGap: '4px'`)·패딩(`padding: '3px 6px'`)을 정돈해 스크롤 및 우측 `%` 겹침 없이 전체 딜러가 모두 보이도록 개선(`vite build` 프로덕션 빌드 검증 완료).
 
 ---

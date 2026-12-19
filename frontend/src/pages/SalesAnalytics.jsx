@@ -385,7 +385,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
 
         {/* Card 6 */}
         <div className="glass-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px', gap: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px', gap: '12px' }}>
             <div>
               <h3 style={{ fontSize: '1.2rem', marginBottom: '4px' }}>딜러/지역별 판매 비중</h3>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
