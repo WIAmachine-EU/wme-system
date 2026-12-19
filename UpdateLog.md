@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일, 전체 목록 **왼쪽 정렬**, `[WIA 재고리스트]`·`[판매 목록]`·발주 명칭(`Shipment Target`)·`포장예정` 아이콘 강조 개선
+## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일, 전체 목록 **왼쪽 정렬**, `[WIA 재고리스트]`·`[판매 목록]`·발주 명칭(`Shipment Target`)·`포장예정` 아이콘 강조 및 `[영업통계 및 분석]` UI/집계 고도화
 
 ### 1. 전역 CSS 강제 대문자 규칙 해제 (`frontend/src/index.css`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
 * **테이블 헤더·KPI·라벨 대문자 강제 변환 제거**:
@@ -86,6 +86,12 @@
 * **모델명 왼쪽 정렬 + 그래프 좌측 판매 대수 / 우측 점유율(%) 배치 (`SalesAnalytics.jsx`)**:
   * 기존 Recharts `BarChart`를 커스텀 막대 리스트로 재구성해 좌측 **모델명 왼쪽 정렬(`108px`)** → 막대 **왼쪽 끝 판매 대수(`48px`, `tabular-nums`)** → 기존 색상 티어(`MODEL_BAR_COLORS`) 막대 → 막대 **오른쪽 끝 점유율(`%`)** 순으로 배치하고 행 호버 강조 및 상세 툴팁을 제공.
   * 상위 20개 절단(`.slice(0, 20)`) 이전의 전체·연도별 총 합계(`model_total_all`, `model_totals_by_year`)를 분모로 사용해 정확한 점유율(`%`)을 표시하고 미사용 Recharts `BarChart` import를 정리(`vite build` 프로덕션 빌드 검증 완료).
+
+### 16. `[영업통계 및 분석]` '현지 창고 가용 재고 (ATP)' 카드에 `[WIA 재고리스트]` WIA 가용재고 목록 전체 수량 연동 (`backend/main.py`, `frontend/src/pages/SalesAnalytics.jsx`)
+* **WIA 가용재고 목록 전체 수량 백엔드 집계 추가 (`backend/main.py`)**:
+  * `GET /api/stats`에서 `[WIA 재고리스트]`(`GET /api/orders?is_corporate_stock=true`)와 동일한 판별 함수 `is_order_eligible_for_wia_stock_list(o)`로 전체 가용재고 수량을 집계해 `kpi.wia_available_stock` 필드로 반환(기존 `available_atp_stock`, `atp_by_port` 하위 호환 유지, 인메모리 SQLite 정합성 테스트 및 `py_compile` 검증 완료).
+* **KPI 단일 수치 카드 UI 통일 (`SalesAnalytics.jsx`)**:
+  * `현지 창고 가용 재고 (ATP)` 카드의 기존 항구별 대수 목록을 제거하고 상단 KPI 카드(총 발주 대수·생산 중 장비·운송 중 장비)와 동일한 단일 수량 표시(`{formatNumber(statsData.kpi.wia_available_stock)} 대`)로 통일(`vite build` 프로덕션 빌드 검증 완료).
 
 ---
 

@@ -2759,12 +2759,15 @@ def get_sales_analytics(
             "achievement_rate": round(min(100.0, (len(r_orders) / 10) * 100), 1)
         })
 
-    # 6. ATP by port
+    # 6. ATP by port 및 [WIA 재고리스트] WIA 가용재고 목록 전체 수량
     atp_by_port = {}
+    wia_available_stock_count = 0
     for o in orders:
         if o.current_status == models.OrderStatus.IN_STOCK:
             port_name = o.destination_port or "Unknown"
             atp_by_port[port_name] = atp_by_port.get(port_name, 0) + 1
+        if is_order_eligible_for_wia_stock_list(o):
+            wia_available_stock_count += 1
 
     return {
         "kpi": {
@@ -2773,6 +2776,7 @@ def get_sales_analytics(
             "in_shipping": status_counts.get(models.OrderStatus.SHIPPING.value, 0),
             "arrived_port": status_counts.get(models.OrderStatus.ARRIVED.value, 0),
             "available_atp_stock": status_counts.get(models.OrderStatus.IN_STOCK.value, 0),
+            "wia_available_stock": wia_available_stock_count,
             "atp_by_port": atp_by_port
         },
         "available_years": available_years,

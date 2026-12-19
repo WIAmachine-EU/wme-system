@@ -54,7 +54,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
   const [planData, setPlanData] = useState(INITIAL_PLAN_DATA);
   const [isEditingKgi, setIsEditingKgi] = useState(false);
   const [statsData, setStatsData] = useState({
-    kpi: { total_orders: 0, in_production: 0, in_shipping: 0, atp: {} },
+    kpi: { total_orders: 0, in_production: 0, in_shipping: 0, wia_available_stock: 0 },
     available_years: [],
     model_distribution: [],
     model_distribution_by_year: {},
@@ -100,7 +100,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
             total_orders: data.kpi?.total_orders || 0,
             in_production: data.kpi?.in_production || 0,
             in_shipping: data.kpi?.in_shipping || 0,
-            atp: data.kpi?.atp_by_port || {}
+            wia_available_stock: data.kpi?.wia_available_stock ?? 0
           },
           available_years: availableYears,
           model_distribution: allModelsSorted.slice(0, 20),
@@ -251,23 +251,12 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         </div>
 
         {/* Card 4 */}
-        <div className="glass-card kpi-card" style={{ paddingBottom: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+        <div className="glass-card kpi-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="kpi-title">현지 창고 가용 재고 (ATP)</span>
             <Box color="var(--status-stock)" size={24} />
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {Object.keys(statsData.kpi.atp).length > 0 ? (
-              Object.entries(statsData.kpi.atp).map(([port, count]) => (
-                <div key={port} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{port}:</span>
-                  <span style={{ fontWeight: 600 }}>{count}대</span>
-                </div>
-              ))
-            ) : (
-              <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>현재 가용 재고 없음</div>
-            )}
-          </div>
+          <div className="kpi-value" style={{ color: 'var(--status-stock)' }}>{formatNumber(statsData.kpi.wia_available_stock)} <span style={{ fontSize: '1rem', color: 'var(--text-muted)' }}>대</span></div>
         </div>
       </div>
 
