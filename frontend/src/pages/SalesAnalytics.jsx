@@ -181,7 +181,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         {/* Card 1 */}
         <div className="glass-card kpi-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="kpi-title">카드 1: 총 발주 대수</span>
+            <span className="kpi-title">총 발주 대수</span>
             <img src="/assets/card1.png" alt="Card 1" width="32" height="32" />
           </div>
           <div className="kpi-value">{formatNumber(statsData.kpi.total_orders)} <span style={{ fontSize: '1rem', color: 'var(--text-muted)' }}>대</span></div>
@@ -190,7 +190,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         {/* Card 2 */}
         <div className="glass-card kpi-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="kpi-title">카드 2: 생산 중 장비</span>
+            <span className="kpi-title">생산 중 장비</span>
             <img src="/assets/card2.png" alt="Card 2" width="32" height="32" />
           </div>
           <div className="kpi-value" style={{ color: 'var(--status-production)' }}>{formatNumber(statsData.kpi.in_production)} <span style={{ fontSize: '1rem', color: 'var(--text-muted)' }}>대</span></div>
@@ -199,7 +199,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         {/* Card 3 */}
         <div className="glass-card kpi-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="kpi-title">카드 3: 운송 중 장비</span>
+            <span className="kpi-title">운송 중 장비</span>
             <Anchor color="var(--status-ready)" size={24} />
           </div>
           <div className="kpi-value" style={{ color: 'var(--status-ready)' }}>{formatNumber(statsData.kpi.in_shipping)} <span style={{ fontSize: '1rem', color: 'var(--text-muted)' }}>대</span></div>
@@ -208,7 +208,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         {/* Card 4 */}
         <div className="glass-card kpi-card" style={{ paddingBottom: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span className="kpi-title">카드 4: 현지 창고 가용 재고 (ATP)</span>
+            <span className="kpi-title">현지 창고 가용 재고 (ATP)</span>
             <Box color="var(--status-stock)" size={24} />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -231,7 +231,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         <div className="glass-card" style={{ padding: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
             <div>
-              <h3 style={{ fontSize: '1.2rem', marginBottom: '4px' }}>카드 5: 기종별 베스트셀러 및 판매 점유율</h3>
+              <h3 style={{ fontSize: '1.2rem', marginBottom: '4px' }}>기종별 베스트셀러 및 판매 점유율</h3>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>가장 많이 팔린 장비 대수 (최상위 배치)</p>
             </div>
             <select
@@ -266,7 +266,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         <div className="glass-card" style={{ padding: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
             <div>
-              <h3 style={{ fontSize: '1.2rem', marginBottom: '4px' }}>카드 6: 딜러/지역별 판매 비중</h3>
+              <h3 style={{ fontSize: '1.2rem', marginBottom: '4px' }}>딜러/지역별 판매 비중</h3>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>전체 딜러별 판매 비중 분포 (트리맵)</p>
             </div>
             <select
@@ -304,7 +304,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
       <div className="glass-card" style={{ padding: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
           <BarChart2 color="var(--accent-purple)" size={24} />
-          <h3 style={{ fontSize: '1.3rem' }}>카드 7: 법인 월별 수주실적 및 목표 달성률</h3>
+          <h3 style={{ fontSize: '1.3rem' }}>법인 월별 수주실적 및 목표 달성률</h3>
         </div>
 
         {/* Current Month Progress (Moved to Top) */}
