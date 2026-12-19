@@ -8,6 +8,78 @@ import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
 import { matchMasterCode, matchStandardPort } from '../../utils/masterCodeMatcher';
 import { useTranslation } from 'react-i18next';
 
+// 'Shipment Target' 요청월 내 도래 시 표시 아이콘 (3914488.svg)
+const PackingDueClockIcon = ({ size = 15 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    style={{ flexShrink: 0, display: 'inline-block', verticalAlign: 'middle' }}
+    aria-hidden="true"
+  >
+    <path
+      d="M1 12 A11 11 0 1 1 12 23"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="butt"
+    />
+    <path
+      d="M12 6.8 V12 L15.4 15.4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="butt"
+      strokeLinejoin="miter"
+    />
+    <rect x="0" y="14" width="6" height="2" />
+    <rect x="0" y="18" width="8" height="2" />
+    <rect x="0" y="22" width="10" height="2" />
+  </svg>
+);
+
+// 'Shipment Target' 요청월 초과 시 표시 아이콘 (9291915.svg)
+const PackingOverdueAlertIcon = ({ size = 15 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    style={{ flexShrink: 0, display: 'inline-block', verticalAlign: 'middle' }}
+    aria-hidden="true"
+  >
+    <path
+      d="M10.4 3.4 L2.1 18.2 C1.4 19.5 2.3 21 3.8 21 L20.2 21 C21.7 21 22.6 19.5 21.9 18.2 L13.6 3.4 C12.9 2.1 11.1 2.1 10.4 3.4 Z"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    />
+    <rect x="11" y="8" width="2" height="6" />
+    <rect x="11" y="16" width="2" height="2" />
+  </svg>
+);
+
+const PackingValueBadge = ({ packingInfo, fontSize = '0.85rem' }) => (
+  <span
+    data-packing-status={packingInfo.status}
+    title={packingInfo.title || undefined}
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '5px',
+      fontSize,
+      color: packingInfo.color,
+      fontWeight: packingInfo.fontWeight
+    }}
+  >
+    <span>{packingInfo.display}</span>
+    {packingInfo.status === 'DUE_MONTH' && <PackingDueClockIcon size={15} />}
+    {packingInfo.status === 'OVERDUE' && <PackingOverdueAlertIcon size={15} />}
+  </span>
+);
+
 const parseYearMonth = (val) => {
   if (!val) return null;
   const s = String(val).trim();
@@ -744,12 +816,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <PackageCheck size={15} color={packingInfo.status === 'DUE_MONTH' || packingInfo.status === 'OVERDUE' ? packingInfo.color : 'var(--accent-blue)'} />
                           <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{t('menu1.header_packing', '포장예정')}:</span>
-                          <span
-                            title={packingInfo.title}
-                            style={{ color: packingInfo.color, fontWeight: packingInfo.fontWeight }}
-                          >
-                            {packingInfo.display}
-                          </span>
+                          <PackingValueBadge packingInfo={packingInfo} fontSize="inherit" />
                         </div>
                       );
                     })()}
@@ -856,7 +923,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>NC:</strong> <span>{order.nc || '-'}</span></div>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>{t('menu2.detail_so', 'S/O')}:</strong> <span>{order.so_no || '-'}</span></div>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>Spec:</strong> <span>{order.detail_spec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}</span></div>
-                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>Shipment target:</strong> <span style={{ display: 'inline-flex', alignItems: 'center' }}>{order.delivery_request_date || '-'}{renderTrafficLight(order.delivery_request_date)}</span></div>
+                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>Shipment Target:</strong> <span style={{ display: 'inline-flex', alignItems: 'center' }}>{order.delivery_request_date || '-'}{renderTrafficLight(order.delivery_request_date)}</span></div>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>{t('menu2.detail_etd_eta', 'ETD / ETA')}:</strong> <span>{order.etd ? new Date(order.etd).toLocaleDateString() : '-'} / {order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</span></div>
 
                     </div>
@@ -878,9 +945,9 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                     {t('menu1.header_no')}
                   </th>
                   {renderSortHeader('model', t('menu1.header_model'), '11%', 'left')}
-                  {renderSortHeader('po', t('menu1.header_po'), '14%', 'left')}
+                  {renderSortHeader('po', t('menu1.header_po'), '12.5%', 'left')}
                   {renderSortHeader('dealer', t('menu1.header_dealer'), '10%', 'left')}
-                  {renderSortHeader('packing', t('menu1.header_packing', '포장예정'), '9%', 'left')}
+                  {renderSortHeader('packing', t('menu1.header_packing', '포장예정'), '10.5%', 'left')}
                   {renderSortHeader('status', t('menu1.header_status'), '30%', 'center')}
                   {renderSortHeader('port', t('menu1.header_port'), '13%', 'left')}
                   {currentRole === 'RSM' ? (
@@ -940,18 +1007,9 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                               paddingTop: '5px',
                               whiteSpace: 'nowrap'
                             }}
-                            title={packingInfo.title}
+                            title={packingInfo.title || undefined}
                           >
-                            <span
-                              data-packing-status={packingInfo.status}
-                              style={{
-                                fontSize: '0.85rem',
-                                color: packingInfo.color,
-                                fontWeight: packingInfo.fontWeight
-                              }}
-                            >
-                              {packingInfo.display}
-                            </span>
+                            <PackingValueBadge packingInfo={packingInfo} />
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px' }}>
                             <StepBar currentStatus={order.current_status} />
@@ -1082,7 +1140,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                                   paddingLeft: '16px',
                                   borderLeft: '3px solid var(--wia-blue)',
                                 }}>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '115px' }}>Shipment target:</span> <span style={{ display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle' }}>{order.delivery_request_date || '-'}{renderTrafficLight(order.delivery_request_date)}</span></div>
+                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '115px' }}>Shipment Target:</span> <span style={{ display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle' }}>{order.delivery_request_date || '-'}{renderTrafficLight(order.delivery_request_date)}</span></div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '115px' }}>ETD / ETA:</span> {showSchedule ? `${order.etd ? new Date(order.etd).toLocaleDateString() : '-'} / ${order.eta ? new Date(order.eta).toLocaleDateString() : '-'}` : ' - '}</div>
 
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '115px' }}>Remark:</span> {order.remark || '-'}</div>

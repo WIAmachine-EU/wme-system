@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일, 전체 목록 **왼쪽 정렬**, `[WIA 재고리스트]`·`[판매 목록]`·발주 명칭(`Shipment target`) 개선
+## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일, 전체 목록 **왼쪽 정렬**, `[WIA 재고리스트]`·`[판매 목록]`·발주 명칭(`Shipment Target`)·`포장예정` 아이콘 강조 개선
 
 ### 1. 전역 CSS 강제 대문자 규칙 해제 (`frontend/src/index.css`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
 * **테이블 헤더·KPI·라벨 대문자 강제 변환 제거**:
@@ -58,6 +58,13 @@
   * `management.modal_label_req_date` 및 `menu1.edit_modal.delivery_request_date`를 한국어 **`목표 배송일 요청`**, 영어 **`Shipment target`**으로 일괄 변경하고 `UploadSettings.jsx`(`신규 단건 발주 생성`)·`AdminDashboard.jsx`(`장비 정보 수정`) 폴백 라벨을 통일.
 * **주문 배송 타임라인 상세 영역 명칭 및 라벨 폭 보완 (`AdminDashboard.jsx`)**:
   * 데스크톱·모바일 확장 상세 영역의 `Date of Request:`를 **`Shipment target:`**으로 변경하고 라벨 너비를 `100px` → `115px`로 조정해 줄바꿈 없이 정렬 유지(`vite build` 프로덕션 빌드 검증 완료).
+
+### 11. `Shipment Target` 대소문자 통일 및 `[주문 / 배송현황]` `포장예정` 상태별 SVG 아이콘 강조 적용 (`frontend/src/locales/en/translation.json`, `frontend/src/pages/admin/AdminDashboard.jsx`)
+* **`Shipment Target` 영문 대소문자 통일 (`en/translation.json`, `AdminDashboard.jsx`)**:
+  * 영문 다국어(`menu1.edit_modal.delivery_request_date`, `management.modal_label_req_date`) 및 타임라인 데스크톱·모바일 상세 영역의 `Shipment target` 표기를 **`Shipment Target`**으로 일괄 수정.
+* **`Shipment Target` 연동 `포장예정` 상태별 SVG 아이콘 날짜 직후 표시 (`AdminDashboard.jsx`)**:
+  * `PackingDueClockIcon`(`3914488.svg` 시계+가로줄, 주황색 `#ea580c`: 요청월 내 포장예정 도래 `DUE_MONTH`) 및 `PackingOverdueAlertIcon`(`9291915.svg` 느낌표 삼각형, 빨간색 `#dc2626`: 요청월 초과 `OVERDUE`) 인라인 SVG 컴포넌트를 추가.
+  * 공용 `PackingValueBadge` 컴포넌트를 통해 데스크톱 타임라인 및 모바일 카드의 `포장예정` 날짜 직후(`gap: '5px'`)에 상태 색상과 동일한 SVG 아이콘을 유동적으로 렌더링하고, 데스크톱 `포장예정` 열 폭을 `9%` → `10.5%`(`P/O` `14%` → `12.5%`)로 확대해 우측 단계바와의 여백을 확보(`vite build` 프로덕션 빌드 검증 완료).
 
 ---
 
