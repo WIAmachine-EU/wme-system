@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LabelList } from 'recharts';
+import { Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { Download, AlertTriangle, Anchor, Box, BarChart2 } from 'lucide-react';
+
+const MODEL_BAR_COLORS = [
+  '#74E5F2', '#74E5F2', '#A8E890', '#A8E890', '#FFD369',
+  '#FFD369', '#FF8E4F', '#FF597B', '#FF597B', '#FF597B',
+  '#FF8E4F', '#FF8E4F', '#FCE38A', '#FCE38A', '#FFD369'
+];
 
 const DEALER_DONUT_COLORS = [
   '#00B5AD', // Teal
@@ -43,6 +49,7 @@ const INITIAL_PLAN_DATA = [
 export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
   const [selectedYear1, setSelectedYear1] = useState(String(new Date().getFullYear()));
   const [selectedYear2, setSelectedYear2] = useState(String(new Date().getFullYear()));
+  const [hoveredModelIdx, setHoveredModelIdx] = useState(null);
   const [hoveredDealerIdx, setHoveredDealerIdx] = useState(null);
   const [planData, setPlanData] = useState(INITIAL_PLAN_DATA);
   const [isEditingKgi, setIsEditingKgi] = useState(false);
@@ -51,6 +58,8 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
     available_years: [],
     model_distribution: [],
     model_distribution_by_year: {},
+    model_total_all: 0,
+    model_totals_by_year: {},
     dealer_share: [],
     dealer_share_by_year: {}
   });
@@ -59,13 +68,20 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
     fetch('/api/stats')
       .then(res => res.json())
       .then(data => {
+        const allModelsSorted = (data.model_distribution || [])
+          .map(m => ({ model: m.model, count: m.count }))
+          .sort((a, b) => b.count - a.count);
+        const modelTotalAll = allModelsSorted.reduce((sum, m) => sum + (m.count || 0), 0);
+
         const rawModelsByYear = data.model_distribution_by_year || {};
         const modelsByYear = {};
+        const modelTotalsByYear = {};
         Object.entries(rawModelsByYear).forEach(([yr, list]) => {
-          modelsByYear[yr] = (list || [])
+          const sorted = (list || [])
             .map(m => ({ model: m.model, count: m.count }))
-            .sort((a, b) => b.count - a.count)
-            .slice(0, 20);
+            .sort((a, b) => b.count - a.count);
+          modelTotalsByYear[yr] = sorted.reduce((sum, m) => sum + (m.count || 0), 0);
+          modelsByYear[yr] = sorted.slice(0, 20);
         });
 
         const rawByYear = data.dealer_distribution_by_year || {};
@@ -87,8 +103,10 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
             atp: data.kpi?.atp_by_port || {}
           },
           available_years: availableYears,
-          model_distribution: (data.model_distribution || []).sort((a, b) => b.count - a.count).slice(0, 20),
+          model_distribution: allModelsSorted.slice(0, 20),
           model_distribution_by_year: modelsByYear,
+          model_total_all: modelTotalAll,
+          model_totals_by_year: modelTotalsByYear,
           dealer_share: (data.dealer_distribution || []).map(d => ({ name: d.dealer, value: d.count })).sort((a, b) => b.value - a.value),
           dealer_share_by_year: byYear
         });
@@ -158,6 +176,10 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
   const activeModelDistribution = selectedYear1 === 'ALL'
     ? statsData.model_distribution
     : (statsData.model_distribution_by_year[selectedYear1] || []);
+  const activeModelTotal = selectedYear1 === 'ALL'
+    ? statsData.model_total_all
+    : (statsData.model_totals_by_year[selectedYear1] || 0);
+  const maxModelCount = activeModelDistribution.reduce((max, m) => Math.max(max, m.count || 0), 0);
   const activeDealerShare = selectedYear2 === 'ALL'
     ? statsData.dealer_share
     : (statsData.dealer_share_by_year[selectedYear2] || []);
@@ -263,7 +285,10 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
             </div>
             <select
               value={selectedYear1}
-              onChange={e => setSelectedYear1(e.target.value)}
+              onChange={e => {
+                setSelectedYear1(e.target.value);
+                setHoveredModelIdx(null);
+              }}
               style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.85rem', flexShrink: 0 }}
             >
               <option value="ALL">전체 연도</option>
@@ -277,23 +302,95 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
               해당 연도의 발주 데이터가 없습니다.
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart layout="vertical" data={activeModelDistribution} margin={{ top: 5, right: 50, left: 20, bottom: 5 }}>
-                <XAxis type="number" hide />
-                <YAxis dataKey="model" type="category" width={120} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 12, fill: 'var(--text-primary)', fontWeight: 500, textAnchor: 'end' }} />
-                <Tooltip cursor={false} contentStyle={{ borderRadius: '8px', border: '1px solid var(--border-color)' }} />
-                <Bar dataKey="count" radius={[0, 8, 8, 0]} barSize={10} name="판매 대수">
-                  {activeModelDistribution.map((entry, index) => (
-                    <Cell key={`cell-${entry.model}-${index}`} fill={[
-                      '#74E5F2', '#74E5F2', '#A8E890', '#A8E890', '#FFD369',
-                      '#FFD369', '#FF8E4F', '#FF597B', '#FF597B', '#FF597B',
-                      '#FF8E4F', '#FF8E4F', '#FCE38A', '#FCE38A', '#FFD369'
-                    ][index] || '#FFD369'} />
-                  ))}
-                  <LabelList dataKey="count" position="right" fill="var(--text-secondary)" fontSize={12} formatter={(val) => `${val}대`} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingTop: '2px' }}>
+              {activeModelDistribution.map((entry, index) => {
+                const count = entry.count || 0;
+                const barRatio = maxModelCount > 0 ? count / maxModelCount : 0;
+                const pct = activeModelTotal > 0 ? ((count / activeModelTotal) * 100).toFixed(1) : '0.0';
+                const barColor = MODEL_BAR_COLORS[index] || '#FFD369';
+                const isHovered = hoveredModelIdx === index;
+
+                return (
+                  <div
+                    key={`${entry.model}-${index}`}
+                    onMouseEnter={() => setHoveredModelIdx(index)}
+                    onMouseLeave={() => setHoveredModelIdx(null)}
+                    title={`${entry.model}: ${formatNumber(count)}대 (${pct}%)`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      padding: '1.5px 4px',
+                      borderRadius: '6px',
+                      background: isHovered ? 'var(--bg-secondary)' : 'transparent',
+                      transition: 'background 0.15s ease',
+                      cursor: 'default',
+                      minWidth: 0
+                    }}
+                  >
+                    {/* 모델명 (왼쪽 정렬) */}
+                    <span
+                      style={{
+                        width: '108px',
+                        flexShrink: 0,
+                        textAlign: 'left',
+                        fontSize: '12px',
+                        fontWeight: isHovered ? 600 : 500,
+                        color: 'var(--text-primary)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}
+                    >
+                      {entry.model}
+                    </span>
+
+                    {/* 판매 대수 (그래프 왼쪽 끝) */}
+                    <span
+                      style={{
+                        width: '48px',
+                        flexShrink: 0,
+                        textAlign: 'right',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: 'var(--text-secondary)',
+                        fontVariantNumeric: 'tabular-nums',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      {formatNumber(count)}대
+                    </span>
+
+                    {/* 막대 그래프 + 점유율 % (그래프 오른쪽 끝) */}
+                    <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div
+                        style={{
+                          width: `calc((100% - 54px) * ${barRatio})`,
+                          minWidth: count > 0 ? '4px' : '0px',
+                          height: '10px',
+                          borderRadius: '0 8px 8px 0',
+                          backgroundColor: barColor,
+                          transition: 'width 0.25s ease',
+                          flexShrink: 0
+                        }}
+                      />
+                      <span
+                        style={{
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          color: isHovered ? 'var(--text-primary)' : 'var(--text-secondary)',
+                          fontVariantNumeric: 'tabular-nums',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0
+                        }}
+                      >
+                        {pct}%
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
 
