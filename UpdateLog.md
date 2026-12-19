@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일 및 `[판매 목록]`·`[WIA 프로모션]`·`[WIA 재고리스트]` 전체 컬럼 **왼쪽 정렬** 일괄 적용
+## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일, 전체 목록 **왼쪽 정렬** 및 `[WIA 재고리스트]` 가독성 개선
 
 ### 1. 전역 CSS 강제 대문자 규칙 해제 (`frontend/src/index.css`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
 * **테이블 헤더·KPI·라벨 대문자 강제 변환 제거**:
@@ -31,6 +31,13 @@
   * `renderSortHeader` 기본 정렬값을 `'left'`로 변경하고 `renderStatusBadge`에 `'left'` 정렬(`alignItems: 'flex-start'`) 분기를 추가해 `*`, `model`, `nc`, `sn`, `po`, `detail_spec`, `eta`, `port`, `stock_type`, `요청` 전 컬럼 `<th>`·`<td>`, 상태 배지, `Reserve`·`Order` 버튼 그룹(`justifyContent: 'flex-start'`)을 왼쪽 정렬로 통일(로딩/빈 행 `colSpan={10}`은 `center` 유지).
 * **테이블 헤더·셀 좌우 여백 일치 (`index.css`)**:
   * `.inventory-table td` 패딩을 `.inventory-table th`(`padding: 12px 4px`)와 동일한 좌우 `4px`(`padding: 6px 4px`)로 맞춰 수직 시작선을 일치시키고 `vite build` 프로덕션 빌드 검증 완료.
+
+### 6. `[WIA 재고리스트]` '옵션 상세'·'도착일정' 컬럼 간 간격 확대 및 도착일정 날짜 볼드(bold) 처리 (`frontend/src/pages/admin/AdminInventory.jsx`, `frontend/src/pages/dealer/DealerInventory.jsx`)
+* **컬럼 간 좌/우 여백 확대(`40px`) 및 헤더-셀 수직 정렬 유지 (`AdminInventory.jsx`, `DealerInventory.jsx`)**:
+  * `renderSortHeader`에 `extraStyle` 인자를 추가해 헤더(`<th>`)와 본문 셀(`<td>`)에 동일한 패딩을 적용할 수 있도록 개선.
+  * 관리자·RSM(`AdminInventory.jsx`: `sn` `9%`, `price` `8.5%`, `po` `8%`, `detail_spec` `17%`, `eta` `9.5%`) 및 딜러 포털(`DealerInventory.jsx`: `sn` `9.5%`, `po` `9%`, `detail_spec` `18%`, `eta` `10%`, `port` `7.5%`) 모두 `옵션 상세`(`detail_spec`) 헤더·셀 `paddingRight: '24px'`, `도착일정`(`eta`) 헤더·셀 `paddingLeft: '16px'`를 적용해 긴 옵션 문자열과 날짜 사이 시각적 여백을 확보.
+* **도착일정 날짜 텍스트 굵게(bold) 표시**:
+  * `AdminInventory.jsx`(`showSchedule && order.eta`) 및 `DealerInventory.jsx`(`order.eta`)에서 실제 날짜가 표기되는 경우 `fontWeight: 700`을 적용(`-` 미표시 건은 `400` 유지) 및 `vite build` 프로덕션 빌드 검증 완료.
 
 ---
 

@@ -725,7 +725,7 @@ export default function AdminInventory({ isMobileView }) {
     ));
   };
 
-  const renderSortHeader = (key, label, width = '10%', align = 'left') => {
+  const renderSortHeader = (key, label, width = '10%', align = 'left', extraStyle = {}) => {
     const isSorted = sortConfig.key === key;
     return (
       <th
@@ -736,7 +736,8 @@ export default function AdminInventory({ isMobileView }) {
           cursor: 'pointer',
           userSelect: 'none',
           transition: 'all 0.2s',
-          whiteSpace: 'nowrap'
+          whiteSpace: 'nowrap',
+          ...extraStyle
         }}
         onClick={() => handleSort(key)}
         className="sortable-th"
@@ -1116,11 +1117,11 @@ export default function AdminInventory({ isMobileView }) {
                   </th>
                   {renderSortHeader('model', t('menu2.header_model'), '10%', 'left')}
                   {renderSortHeader('nc', t('menu2.header_nc'), '5%', 'left')}
-                  {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '9.5%', 'left')}
-                  {renderSortHeader('price', t('menu2.header_buying'), '9%', 'left')}
-                  {renderSortHeader('po', t('menu2.header_po'), '8.5%', 'left')}
-                  {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '16.5%', 'left')}
-                  {renderSortHeader('eta', t('menu2.header_eta'), '8.5%', 'left')}
+                  {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '9%', 'left')}
+                  {renderSortHeader('price', t('menu2.header_buying'), '8.5%', 'left')}
+                  {renderSortHeader('po', t('menu2.header_po'), '8%', 'left')}
+                  {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '17%', 'left', { paddingRight: '24px' })}
+                  {renderSortHeader('eta', t('menu2.header_eta'), '9.5%', 'left', { paddingLeft: '16px' })}
                   {renderSortHeader('port', t('menu2.header_port'), '7%', 'left')}
                   {renderSortHeader('stock_type', t('menu2.header_status_change'), '9.5%', 'left')}
                   {renderSortHeader('dealer', t('menu2.header_dealer_order'), '13%', 'left')}
@@ -1164,11 +1165,11 @@ export default function AdminInventory({ isMobileView }) {
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left' }}>
                             <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '11px' }}>{order.reference_no}</div>
                           </td>
-                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left' }}>
+                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left', paddingRight: '24px' }}>
                             <div className="detail-spec-cell" style={{ fontSize: '11px' }}>{renderWrappableSpec(order.detail_spec)}</div>
                           </td>
-                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left' }}>
-                            <div style={{ fontSize: '11px' }}>{showSchedule && order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</div>
+                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left', paddingLeft: '16px' }}>
+                            <div style={{ fontSize: '11px', fontWeight: showSchedule && order.eta ? 700 : 400 }}>{showSchedule && order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</div>
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left' }}>
                             <div style={{ fontSize: '11px' }}>{getStandardPort(order.destination_port)}</div>
