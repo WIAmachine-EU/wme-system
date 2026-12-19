@@ -385,7 +385,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
 
         {/* Card 6 */}
         <div className="glass-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px', gap: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px', gap: '12px' }}>
             <div>
               <h3 style={{ fontSize: '1.2rem', marginBottom: '4px' }}>딜러/지역별 판매 비중</h3>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
@@ -414,7 +414,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
               해당 연도의 발주 데이터가 없습니다.
             </div>
           ) : (
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap', minHeight: '260px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '24px', flexWrap: 'wrap' }}>
               {/* Donut Chart + Center Total */}
               <div style={{ position: 'relative', width: '196px', height: '196px', flexShrink: 0, margin: isMobileView ? '0 auto' : '0' }}>
                 <ResponsiveContainer width="100%" height="100%">
@@ -494,10 +494,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
                   display: 'grid',
                   gridTemplateColumns: isMobileView ? '1fr' : 'repeat(2, minmax(0, 1fr))',
                   columnGap: '20px',
-                  rowGap: '6px',
-                  maxHeight: '264px',
-                  overflowY: 'auto',
-                  paddingRight: '4px',
+                  rowGap: '4px',
                   alignContent: 'start'
                 }}
               >
@@ -516,7 +513,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '8px',
-                        padding: '4px 6px',
+                        padding: '3px 6px',
                         borderRadius: '6px',
                         background: isHovered ? 'var(--bg-secondary)' : 'transparent',
                         transition: 'background 0.15s ease',

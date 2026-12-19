@@ -93,6 +93,11 @@
 * **KPI 단일 수치 카드 UI 통일 (`SalesAnalytics.jsx`)**:
   * `현지 창고 가용 재고 (ATP)` 카드의 기존 항구별 대수 목록을 제거하고 상단 KPI 카드(총 발주 대수·생산 중 장비·운송 중 장비)와 동일한 단일 수량 표시(`{formatNumber(statsData.kpi.wia_available_stock)} 대`)로 통일(`vite build` 프로덕션 빌드 검증 완료).
 
+### 17. `[영업통계 및 분석]` '딜러/지역별 판매 비중' 상단 여백 축소 및 내부 스크롤 제거 (`frontend/src/pages/SalesAnalytics.jsx`)
+* **부제목·차트 간격 축소 및 전체 딜러 목록 한눈에 표시 (`SalesAnalytics.jsx`)**:
+  * 헤더 하단 여백을 `16px` → `12px`로 줄이고 차트·리스트 컨테이너를 상단 정렬(`alignItems: 'flex-start'`, `flex: 1`/`minHeight: '260px'` 제거)해 부제목 바로 아래에 도넛 차트와 딜러 리스트가 배치되도록 조정.
+  * 2열 딜러 리스트의 `maxHeight: '264px'`, `overflowY: 'auto'`, `paddingRight: '4px'`를 제거하고 행 간격(`rowGap: '4px'`)·패딩(`padding: '3px 6px'`)을 정돈해 스크롤 및 우측 `%` 겹침 없이 전체 딜러가 모두 보이도록 개선(`vite build` 프로덕션 빌드 검증 완료).
+
 ---
 
 ## [2026-12-18] `[주문 / 배송현황]` **무효 B/L 차단·`YYYY-MM-00` 포장예정 인식·TrackCargo 연동 일정 정렬**, 운영 DB 타임라인 270건 정상화, `[WIA 창고]` **`ETD / ETA` 단일 라인 통합** 및 시스템 전체 **`SPEC`** 명칭 통일
