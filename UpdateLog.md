@@ -76,6 +76,12 @@
 * **도넛 차트 + 중앙 총 발주대수 + 우측 2열 기업별 비중(%) UI 재구성 (`SalesAnalytics.jsx`)**:
   * 기존 트리맵(`Treemap`)을 좌측 도넛 차트(`PieChart`, 12시 기준 시계 방향 전개 + 중앙 `총 발주대수`/연도 표시)와 우측 2열 랭킹 리스트(세로 컬러 바 + 기업명 + 우측 정렬 `%`, 차트↔항목 호버 연동 및 상세 툴팁)로 재구성하고, 상단 연도 선택(`전체 연도` + `available_years`)에 따라 실시간 필터링되도록 적용(`vite build` 프로덕션 빌드 검증 완료).
 
+### 14. `[영업통계 및 분석]` '기종별 베스트셀러 및 판매 점유율' 연도별 필터링 연동 (`backend/main.py`, `frontend/src/pages/SalesAnalytics.jsx`)
+* **연도별 모델 집계 백엔드 API 확장 (`backend/main.py`)**:
+  * `GET /api/stats`에서 `_extract_order_year()` 기준으로 연도별 기종 발주 대수(`model_distribution_by_year`)를 함께 집계·반환하고 `available_years` 합집합에 반영(인메모리 SQLite 집계 테스트 및 `py_compile` 검증 완료).
+* **프론트엔드 연도별 그래프 전환 연동 (`SalesAnalytics.jsx`)**:
+  * `기종별 베스트셀러 및 판매 점유율` 드롭다운을 `전체 연도` + 실제 DB 연도(`yearOptions`)와 연동해 선택 연도별 상위 20개 기종 막대그래프·부제목·빈 상태 안내가 실시간 갱신되도록 적용(`vite build` 프로덕션 빌드 검증 완료).
+
 ---
 
 ## [2026-12-18] `[주문 / 배송현황]` **무효 B/L 차단·`YYYY-MM-00` 포장예정 인식·TrackCargo 연동 일정 정렬**, 운영 DB 타임라인 270건 정상화, `[WIA 창고]` **`ETD / ETA` 단일 라인 통합** 및 시스템 전체 **`SPEC`** 명칭 통일

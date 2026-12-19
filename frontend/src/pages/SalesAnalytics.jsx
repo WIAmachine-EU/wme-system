@@ -41,7 +41,7 @@ const INITIAL_PLAN_DATA = [
 ];
 
 export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
-  const [selectedYear1, setSelectedYear1] = useState('2026');
+  const [selectedYear1, setSelectedYear1] = useState(String(new Date().getFullYear()));
   const [selectedYear2, setSelectedYear2] = useState(String(new Date().getFullYear()));
   const [hoveredDealerIdx, setHoveredDealerIdx] = useState(null);
   const [planData, setPlanData] = useState(INITIAL_PLAN_DATA);
@@ -50,6 +50,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
     kpi: { total_orders: 0, in_production: 0, in_shipping: 0, atp: {} },
     available_years: [],
     model_distribution: [],
+    model_distribution_by_year: {},
     dealer_share: [],
     dealer_share_by_year: {}
   });
@@ -58,6 +59,15 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
     fetch('/api/stats')
       .then(res => res.json())
       .then(data => {
+        const rawModelsByYear = data.model_distribution_by_year || {};
+        const modelsByYear = {};
+        Object.entries(rawModelsByYear).forEach(([yr, list]) => {
+          modelsByYear[yr] = (list || [])
+            .map(m => ({ model: m.model, count: m.count }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 20);
+        });
+
         const rawByYear = data.dealer_distribution_by_year || {};
         const byYear = {};
         Object.entries(rawByYear).forEach(([yr, list]) => {
@@ -67,7 +77,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         });
         const availableYears = Array.isArray(data.available_years) && data.available_years.length > 0
           ? data.available_years
-          : Object.keys(byYear).sort((a, b) => b.localeCompare(a));
+          : Array.from(new Set([...Object.keys(byYear), ...Object.keys(modelsByYear)])).sort((a, b) => b.localeCompare(a));
 
         setStatsData({
           kpi: {
@@ -78,16 +88,19 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
           },
           available_years: availableYears,
           model_distribution: (data.model_distribution || []).sort((a, b) => b.count - a.count).slice(0, 20),
+          model_distribution_by_year: modelsByYear,
           dealer_share: (data.dealer_distribution || []).map(d => ({ name: d.dealer, value: d.count })).sort((a, b) => b.value - a.value),
           dealer_share_by_year: byYear
         });
 
-        setSelectedYear2(prev => {
+        const resolveYear = (prev) => {
           if (prev === 'ALL') return prev;
           if (availableYears.length === 0) return 'ALL';
           if (availableYears.includes(prev)) return prev;
           return availableYears[0];
-        });
+        };
+        setSelectedYear1(resolveYear);
+        setSelectedYear2(resolveYear);
       })
       .catch(err => console.error("Failed to fetch stats data:", err));
 
@@ -142,11 +155,14 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
   const eurRate = currentPlanEur ? ((currentActEur / currentPlanEur) * 100).toFixed(1) : 0;
   const qtyRate = currentPlanQty ? ((currentActQty / currentPlanQty) * 100).toFixed(1) : 0;
 
+  const activeModelDistribution = selectedYear1 === 'ALL'
+    ? statsData.model_distribution
+    : (statsData.model_distribution_by_year[selectedYear1] || []);
   const activeDealerShare = selectedYear2 === 'ALL'
     ? statsData.dealer_share
     : (statsData.dealer_share_by_year[selectedYear2] || []);
   const dealerTotal = activeDealerShare.reduce((sum, d) => sum + (d.value || 0), 0);
-  const dealerYearOptions = statsData.available_years.length > 0
+  const yearOptions = statsData.available_years.length > 0
     ? statsData.available_years
     : ['2026', '2025'];
 
@@ -235,38 +251,50 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(480px, 1fr))', gap: '24px', marginBottom: '24px' }}>
         {/* Card 5 */}
-        <div className="glass-card" style={{ padding: '24px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+        <div className="glass-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px', gap: '12px' }}>
             <div>
               <h3 style={{ fontSize: '1.2rem', marginBottom: '4px' }}>기종별 베스트셀러 및 판매 점유율</h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>가장 많이 팔린 장비 대수 (최상위 배치)</p>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                {selectedYear1 === 'ALL'
+                  ? '전체 연도 가장 많이 팔린 장비 대수 (최상위 배치)'
+                  : `${selectedYear1}년 가장 많이 팔린 장비 대수 (최상위 배치)`}
+              </p>
             </div>
             <select
               value={selectedYear1}
               onChange={e => setSelectedYear1(e.target.value)}
-              style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', padding: '6px 12px', borderRadius: '6px' }}
+              style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.85rem', flexShrink: 0 }}
             >
-              <option value="2026">2026년</option>
-              <option value="2025">2025년</option>
+              <option value="ALL">전체 연도</option>
+              {yearOptions.map(yr => (
+                <option key={yr} value={yr}>{yr}년</option>
+              ))}
             </select>
           </div>
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart layout="vertical" data={statsData.model_distribution} margin={{ top: 5, right: 50, left: 20, bottom: 5 }}>
-              <XAxis type="number" hide />
-              <YAxis dataKey="model" type="category" width={120} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 12, fill: 'var(--text-primary)', fontWeight: 500, textAnchor: 'end' }} />
-              <Tooltip cursor={false} contentStyle={{ borderRadius: '8px', border: '1px solid var(--border-color)' }} />
-              <Bar dataKey="count" radius={[0, 8, 8, 0]} barSize={10} name="판매 대수">
-                {statsData.model_distribution.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={[
-                    '#74E5F2', '#74E5F2', '#A8E890', '#A8E890', '#FFD369',
-                    '#FFD369', '#FF8E4F', '#FF597B', '#FF597B', '#FF597B',
-                    '#FF8E4F', '#FF8E4F', '#FCE38A', '#FCE38A', '#FFD369'
-                  ][index] || '#FFD369'} />
-                ))}
-                <LabelList dataKey="count" position="right" fill="var(--text-secondary)" fontSize={12} formatter={(val) => `${val}대`} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          {activeModelDistribution.length === 0 ? (
+            <div style={{ flex: 1, minHeight: '280px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+              해당 연도의 발주 데이터가 없습니다.
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart layout="vertical" data={activeModelDistribution} margin={{ top: 5, right: 50, left: 20, bottom: 5 }}>
+                <XAxis type="number" hide />
+                <YAxis dataKey="model" type="category" width={120} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 12, fill: 'var(--text-primary)', fontWeight: 500, textAnchor: 'end' }} />
+                <Tooltip cursor={false} contentStyle={{ borderRadius: '8px', border: '1px solid var(--border-color)' }} />
+                <Bar dataKey="count" radius={[0, 8, 8, 0]} barSize={10} name="판매 대수">
+                  {activeModelDistribution.map((entry, index) => (
+                    <Cell key={`cell-${entry.model}-${index}`} fill={[
+                      '#74E5F2', '#74E5F2', '#A8E890', '#A8E890', '#FFD369',
+                      '#FFD369', '#FF8E4F', '#FF597B', '#FF597B', '#FF597B',
+                      '#FF8E4F', '#FF8E4F', '#FCE38A', '#FCE38A', '#FFD369'
+                    ][index] || '#FFD369'} />
+                  ))}
+                  <LabelList dataKey="count" position="right" fill="var(--text-secondary)" fontSize={12} formatter={(val) => `${val}대`} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </div>
 
         {/* Card 6 */}
@@ -289,7 +317,7 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
               style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.85rem', flexShrink: 0 }}
             >
               <option value="ALL">전체 연도</option>
-              {dealerYearOptions.map(yr => (
+              {yearOptions.map(yr => (
                 <option key={yr} value={yr}>{yr}년</option>
               ))}
             </select>

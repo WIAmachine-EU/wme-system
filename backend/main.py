@@ -2716,11 +2716,16 @@ def get_sales_analytics(
     for s in models.OrderStatus:
         status_counts[s.value] = len([o for o in orders if o.current_status == s])
         
-    # 2. 모델별 판매/발주 분포
+    # 2. 모델별 판매/발주 분포 (전체 및 연도별)
     model_counts = {}
+    model_counts_by_year = {}
     for o in orders:
         m_name = o.product_model.model_name if o.product_model else "Unknown"
         model_counts[m_name] = model_counts.get(m_name, 0) + 1
+        order_year = _extract_order_year(o)
+        if order_year:
+            yr_map = model_counts_by_year.setdefault(order_year, {})
+            yr_map[m_name] = yr_map.get(m_name, 0) + 1
         
     # 3. 딜러사별 기여도 (전체 및 연도별)
     dealer_counts = {}
@@ -2733,7 +2738,7 @@ def get_sales_analytics(
             yr_map = dealer_counts_by_year.setdefault(order_year, {})
             yr_map[d_name] = yr_map.get(d_name, 0) + 1
 
-    available_years = sorted(dealer_counts_by_year.keys(), reverse=True)
+    available_years = sorted(set(dealer_counts_by_year.keys()) | set(model_counts_by_year.keys()), reverse=True)
 
     # 4. 국가/지역별 판매 점유율
     country_counts = {}
@@ -2773,6 +2778,10 @@ def get_sales_analytics(
         "available_years": available_years,
         "status_distribution": status_counts,
         "model_distribution": [{"model": k, "count": v} for k, v in model_counts.items()],
+        "model_distribution_by_year": {
+            yr: [{"model": k, "count": v} for k, v in counts.items()]
+            for yr, counts in model_counts_by_year.items()
+        },
         "dealer_distribution": [{"dealer": k, "count": v} for k, v in dealer_counts.items()],
         "dealer_distribution_by_year": {
             yr: [{"dealer": k, "count": v} for k, v in counts.items()]
