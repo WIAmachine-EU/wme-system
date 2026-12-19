@@ -394,7 +394,7 @@ export default function AdminSalesArchive({ isMobileView }) {
     return sortConfig.direction === 'asc' ? cmp : -cmp;
   });
 
-  const renderSortHeader = (key, label, width = '10%', align = 'center') => {
+  const renderSortHeader = (key, label, width = '10%', align = 'left') => {
     const isSorted = sortConfig.key === key;
     return (
       <th
@@ -787,23 +787,23 @@ export default function AdminSalesArchive({ isMobileView }) {
                   {/* Exact Column Order as Requested:
                       * - ORDER MONTH - DEALER - ORDER DATE - MODEL - S/N - P/O - NC - SELLING - BUYING - INVOICE - PICKUP */}
                   <th 
-                    style={{ width: '3%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
+                    style={{ width: '3%', textAlign: 'left', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
                     onClick={() => setSortConfig({ key: null, direction: 'asc' })}
                     title={t('menu4.reset_sort', '기본 순서로 리셋')}
                   >
                     {t('menu4.header_no', '*')}
                   </th>
-                  {renderSortHeader('order_month', t('menu4.header_order_month', 'Order Month'), '9%', 'center')}
-                  {renderSortHeader('dealer', t('menu4.header_dealer', 'Dealer'), '10%', 'center')}
-                  {renderSortHeader('order_date', t('menu4.header_order_date', 'Order Date'), '9%', 'center')}
-                  {renderSortHeader('model', t('menu4.header_model', 'Model'), '10%', 'center')}
-                  {renderSortHeader('sn', t('menu4.header_sn', 'S/N'), '10%', 'center')}
-                  {renderSortHeader('po', t('menu4.header_po', 'P/O'), '9%', 'center')}
-                  {renderSortHeader('nc', t('menu4.header_nc', 'NC'), '5%', 'center')}
-                  {renderSortHeader('sales_price', t('menu4.header_sales_price', 'Selling'), '8%', 'right')}
-                  {renderSortHeader('buying_price', t('menu4.header_buying_price', 'Buying'), '8%', 'right')}
-                  {renderSortHeader('sales_month', t('menu4.header_sales_month', 'Invoice'), '8%', 'center')}
-                  {renderSortHeader('pickup', t('menu4.header_pickup', 'Pickup'), '11%', 'center')}
+                  {renderSortHeader('order_month', t('menu4.header_order_month', 'Order Month'), '9%', 'left')}
+                  {renderSortHeader('dealer', t('menu4.header_dealer', 'Dealer'), '10%', 'left')}
+                  {renderSortHeader('order_date', t('menu4.header_order_date', 'Order Date'), '9%', 'left')}
+                  {renderSortHeader('model', t('menu4.header_model', 'Model'), '10%', 'left')}
+                  {renderSortHeader('sn', t('menu4.header_sn', 'S/N'), '10%', 'left')}
+                  {renderSortHeader('po', t('menu4.header_po', 'P/O'), '9%', 'left')}
+                  {renderSortHeader('nc', t('menu4.header_nc', 'NC'), '5%', 'left')}
+                  {renderSortHeader('sales_price', t('menu4.header_sales_price', 'Selling'), '8%', 'left')}
+                  {renderSortHeader('buying_price', t('menu4.header_buying_price', 'Buying'), '8%', 'left')}
+                  {renderSortHeader('sales_month', t('menu4.header_sales_month', 'Invoice'), '8%', 'left')}
+                  {renderSortHeader('pickup', t('menu4.header_pickup', 'Pickup'), '11%', 'left')}
                 </tr>
               </thead>
               <tbody>
@@ -824,14 +824,15 @@ export default function AdminSalesArchive({ isMobileView }) {
                         title={t('menu4.tooltip_edit', '클릭하여 장비 및 판매/출고 정보 수정')}
                       >
                         {/* 1. * (번호) */}
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '8px 4px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 500 }}>{index + 1}</span>
                         </td>
 
                         {/* 2. ORDER MONTH */}
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '8px 6px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           {formattedOrderMonth !== '-' ? (
                             <span style={{
+                              display: 'inline-block',
                               fontWeight: 700,
                               fontSize: '11.5px',
                               color: 'var(--text-primary)',
@@ -847,55 +848,55 @@ export default function AdminSalesArchive({ isMobileView }) {
                         </td>
 
                         {/* 3. DEALER */}
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '8px 6px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           <div style={{ fontWeight: 600, fontSize: '12px' }}>{order.dealer_company ? order.dealer_company.name : '-'}</div>
                         </td>
 
                         {/* 4. ORDER DATE */}
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '8px 6px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
                             {order.dealer_order_date ? formatDate(order.dealer_order_date) : (order.created_at ? formatDate(order.created_at) : '-')}
                           </div>
                         </td>
 
                         {/* 5. MODEL */}
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '8px 6px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           <div style={{ fontWeight: 700, fontSize: '12px', color: 'var(--text-primary)' }}>
                             {order.product_model ? order.product_model.model_name : '-'}
                           </div>
                         </td>
 
                         {/* 6. S/N */}
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '8px 6px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           <div style={{ fontSize: '12px', color: 'var(--text-primary)' }}>{order.serial_number || '-'}</div>
                         </td>
 
                         {/* 7. P/O */}
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '8px 6px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '11.5px' }}>{order.reference_no || '-'}</div>
                         </td>
 
                         {/* 8. NC */}
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '8px 4px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{order.nc || '-'}</div>
                         </td>
 
                         {/* 9. SELLING */}
-                        <td style={{ textAlign: 'right', verticalAlign: 'middle', padding: '8px 10px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           <div style={{ fontWeight: 700, fontSize: '12px', color: 'var(--text-primary)' }}>
                             {formatPrice(order.sales_price)}
                           </div>
                         </td>
 
                         {/* 10. BUYING */}
-                        <td style={{ textAlign: 'right', verticalAlign: 'middle', padding: '8px 10px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                             {formatPrice(order.price)}
                           </div>
                         </td>
 
                         {/* 11. INVOICE */}
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '8px 6px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           {order.sales_month ? (
                             <span style={{
                               display: 'inline-flex',
@@ -936,7 +937,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                         </td>
 
                         {/* 12. PICKUP */}
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '8px 8px' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle', padding: '8px 13px' }}>
                           {isPickedUp ? (
                             <span style={{
                               display: 'inline-flex',
@@ -959,7 +960,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                                 fontWeight: 700,
                                 fontSize: '13px',
                                 display: 'inline-block',
-                                padding: '2px 10px'
+                                padding: '2px 0'
                               }}
                               title={t('menu4.tooltip_pre_sale', '선매출 (미출고) - 클릭하여 픽업일자 등록')}
                             >

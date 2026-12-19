@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일 (약자 전면 대문자 유지)
+## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일 및 `[판매 목록]` 전체 컬럼 **왼쪽 정렬** 일괄 적용
 
 ### 1. 전역 CSS 강제 대문자 규칙 해제 (`frontend/src/index.css`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
 * **테이블 헤더·KPI·라벨 대문자 강제 변환 제거**:
@@ -13,6 +13,10 @@
   * **`[WIA 재고리스트]`·`[WIA 프로모션]`** (`AdminInventory.jsx`, `DealerInventory.jsx`, `AdminPromotion.jsx`, `DealerPromotion.jsx`): `Model`, `NC`, `S/N`, `Buying(€)`, `Price(€)`, `P/O`, `Spec`, `ETA`, `Port`, `Type`, `Order`, `Dealer`, `Reservation`, `Request`, `Exclude` 및 상세 영역 `Status`, `Remark`, `Incoterms`, `Vessel`, `Spec (Option)` 통일.
   * **`[판매 목록]`·`[WIA 창고]`·`[내 구매 내역]`** (`AdminSalesArchive.jsx`, `AdminDispatch.jsx`, `OrderSummaryModal.jsx`): `Order Month`, `Dealer`, `Order Date`, `Model`, `S/N`, `P/O`, `NC`, `Selling`, `Buying`, `Invoice`, `Pickup`, `Order No`, `Spec`, `Vessel`, `Remark` 등 통일.
   * **`[AI 엑셀 동기화]`·`[업로드 / 설정관리]`·`[사이드바]`·`[유저 및 보안관리]`** (`ErpSyncPanel.jsx`, `OrderEnrichPanel.jsx`, `UploadSettings.jsx`, `translation.json`): `No`, `Dual Item`, `Packing`, `Sales Price`, `MBL No`, `Excel`, `SCM Navigation`, `User / Email` 등 통일 및 `vite build` 프로덕션 빌드 검증 완료.
+
+### 3. `[판매 목록]` 매출 확정 장비 목록 전체 항목 왼쪽 정렬 일괄 변경 (`frontend/src/pages/admin/AdminSalesArchive.jsx`)
+* **12개 전체 컬럼 헤더·본문 셀 왼쪽 정렬(`left`) 통일**:
+  * `*`, `Order Month`, `Dealer`, `Order Date`, `Model`, `S/N`, `P/O`, `NC`, `Selling`, `Buying`, `Invoice`, `Pickup` 전 컬럼의 `<th>`·`<td>` 및 `renderSortHeader` 기본 정렬을 왼쪽(`left`)으로 일괄 통일하고 셀 좌우 여백(`padding: 8px 13px`)과 미출고 `-` 여백(`padding: 2px 0`)을 헤더와 수직 정렬되도록 보완(`vite build` 검증 완료).
 
 ---
 
