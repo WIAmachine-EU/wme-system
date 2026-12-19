@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일 및 `[판매 목록]` 전체 컬럼 **왼쪽 정렬** 일괄 적용
+## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일 및 `[판매 목록]`·`[WIA 프로모션]`(관리자·딜러) 전체 컬럼 **왼쪽 정렬** 일괄 적용
 
 ### 1. 전역 CSS 강제 대문자 규칙 해제 (`frontend/src/index.css`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
 * **테이블 헤더·KPI·라벨 대문자 강제 변환 제거**:
@@ -17,6 +17,12 @@
 ### 3. `[판매 목록]` 매출 확정 장비 목록 전체 항목 왼쪽 정렬 일괄 변경 (`frontend/src/pages/admin/AdminSalesArchive.jsx`)
 * **12개 전체 컬럼 헤더·본문 셀 왼쪽 정렬(`left`) 통일**:
   * `*`, `Order Month`, `Dealer`, `Order Date`, `Model`, `S/N`, `P/O`, `NC`, `Selling`, `Buying`, `Invoice`, `Pickup` 전 컬럼의 `<th>`·`<td>` 및 `renderSortHeader` 기본 정렬을 왼쪽(`left`)으로 일괄 통일하고 셀 좌우 여백(`padding: 8px 13px`)과 미출고 `-` 여백(`padding: 2px 0`)을 헤더와 수직 정렬되도록 보완(`vite build` 검증 완료).
+
+### 4. `[WIA 프로모션]` 관리자·딜러 프로모션 목록 전체 항목 왼쪽 정렬 일괄 변경 (`frontend/src/pages/admin/AdminPromotion.jsx`, `frontend/src/pages/dealer/DealerPromotion.jsx`)
+* **관리자 `[WIA 프로모션]` 진행 중인 프로모션 12개 전체 컬럼 왼쪽 정렬 통일 (`AdminPromotion.jsx`)**:
+  * `renderSortHeader` 기본 정렬값을 `'left'`로 변경하고 `*`, `model`, `nc`, `price`, `po`, `detail_spec`, `port`, `eta`, `progress`, `dealer`, `stock_type`, `exclude` 전 컬럼의 `<th>`·`<td>`, 내부 `<div>` 블록, flex 컨테이너(`*` 헤더, `Price(€)` 인라인 수정 `<input>` 포함, 예약 딜러 스택 영역, 상태 배지 래퍼) 및 제외 버튼 셀을 `left` / `flex-start` 정렬로 일괄 통일(데이터 없음 안내 행 `colSpan={12}`은 `center` 유지).
+* **딜러 포털 `[WIA 프로모션]` 프로모션 목록 12개 전체 컬럼 왼쪽 정렬 통일 (`DealerPromotion.jsx`)**:
+  * `renderSortHeader` 기본 정렬값을 `'left'`로 변경하고 `*`, `model`, `nc`, `price`, `po`, `detail_spec`, `port`, `eta`, `progress`, `reservation`, `stock_type`, `Request` 전 컬럼의 `<th>`·`<td>`, 내부 `<div>` 블록, flex 컨테이너(상태 배지 래퍼, `Reserve`·`Order` 버튼 그룹 포함)를 `left` / `flex-start` 정렬로 일괄 통일(데이터 없음 안내 행 `colSpan={12}`은 `center` 유지 및 `vite build` 검증 완료).
 
 ---
 

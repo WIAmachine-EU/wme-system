@@ -257,7 +257,7 @@ export default function DealerPromotion({ isMobileView }) {
     return sortConfig.direction === 'asc' ? cmp : -cmp;
   });
 
-  const renderSortHeader = (key, label, width = '10%', align = 'center') => {
+  const renderSortHeader = (key, label, width = '10%', align = 'left') => {
     const isSorted = sortConfig.key === key;
     return (
       <th
@@ -556,25 +556,25 @@ export default function DealerPromotion({ isMobileView }) {
               <thead>
                 <tr>
                   <th
-                    style={{ width: '3%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
+                    style={{ width: '3%', textAlign: 'left', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
                     onClick={() => setSortConfig({ key: null, direction: 'asc' })}
                     title="기본 순서로 리셋"
                   >
-                    <div style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'flex-start' }}>
                       {t('menu3.header_no')}
                     </div>
                   </th>
-                  {renderSortHeader('model', t('menu3.header_model'), '9%', 'center')}
-                  {renderSortHeader('nc', t('menu3.header_nc'), '5%', 'center')}
-                  {renderSortHeader('price', t('menu3.header_price', 'Price(€)'), '7%', 'right')}
-                  {renderSortHeader('po', t('menu3.header_po', 'P/O'), '9%', 'center')}
+                  {renderSortHeader('model', t('menu3.header_model'), '9%', 'left')}
+                  {renderSortHeader('nc', t('menu3.header_nc'), '5%', 'left')}
+                  {renderSortHeader('price', t('menu3.header_price', 'Price(€)'), '7%', 'left')}
+                  {renderSortHeader('po', t('menu3.header_po', 'P/O'), '9%', 'left')}
                   {renderSortHeader('detail_spec', t('menu3.header_detailspec'), '17%', 'left')}
-                  {renderSortHeader('port', t('menu2.header_port', 'Port'), '7%', 'center')}
-                  {renderSortHeader('eta', t('menu3.header_eta'), '8%', 'center')}
-                  {renderSortHeader('progress', t('menu3.header_progress', '진행상황'), '8%', 'center')}
-                  {renderSortHeader('reservation', t('dealer_promotion.header_reservation', '예약정보'), '9%', 'center')}
-                  {renderSortHeader('stock_type', t('menu3.header_stock_status', '상태'), '7%', 'center')}
-                  <th style={{ width: '11%', textAlign: 'center', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                  {renderSortHeader('port', t('menu2.header_port', 'Port'), '7%', 'left')}
+                  {renderSortHeader('eta', t('menu3.header_eta'), '8%', 'left')}
+                  {renderSortHeader('progress', t('menu3.header_progress', '진행상황'), '8%', 'left')}
+                  {renderSortHeader('reservation', t('dealer_promotion.header_reservation', '예약정보'), '9%', 'left')}
+                  {renderSortHeader('stock_type', t('menu3.header_stock_status', '상태'), '7%', 'left')}
+                  <th style={{ width: '11%', textAlign: 'left', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                     {t('dealer_promotion.header_request', 'Request')}
                   </th>
                 </tr>
@@ -591,26 +591,26 @@ export default function DealerPromotion({ isMobileView }) {
 
                     return (
                       <tr key={promo.id}>
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle' }}>
                           <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 500 }}>{index + 1}</span>
                         </td>
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
-                          <div style={{ fontWeight: 600, fontSize: '12px', textAlign: 'center' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle' }}>
+                          <div style={{ fontWeight: 600, fontSize: '12px', textAlign: 'left' }}>
                             {modelName}
                           </div>
                         </td>
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
-                          <div style={{ fontSize: '12px', textAlign: 'center' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle' }}>
+                          <div style={{ fontSize: '12px', textAlign: 'left' }}>
                             {promo.order && promo.order.nc ? promo.order.nc : 'F0iP'}
                           </div>
                         </td>
-                        <td style={{ textAlign: 'right', verticalAlign: 'middle' }}>
-                          <div style={{ fontSize: '12px', fontWeight: 600, textAlign: 'right' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle' }}>
+                          <div style={{ fontSize: '12px', fontWeight: 600, textAlign: 'left' }}>
                             {formatPromotionPrice(promo.promotion_price)}
                           </div>
                         </td>
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
-                          <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '11px', textAlign: 'center' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '11px', textAlign: 'left' }}>
                             {(promo.order && promo.order.reference_no) || '-'}
                           </div>
                         </td>
@@ -619,38 +619,38 @@ export default function DealerPromotion({ isMobileView }) {
                             {(promo.order && promo.order.detail_spec) || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}
                           </div>
                         </td>
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
-                          <div style={{ fontSize: '11px', textAlign: 'center' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle' }}>
+                          <div style={{ fontSize: '11px', textAlign: 'left' }}>
                             {getStandardPort(promo.order?.destination_port)}
                           </div>
                         </td>
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
-                          <div style={{ fontSize: '11px', textAlign: 'center' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle' }}>
+                          <div style={{ fontSize: '11px', textAlign: 'left' }}>
                             {promo.order && promo.order.eta ? new Date(promo.order.eta).toLocaleDateString() : '-'}
                           </div>
                         </td>
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
-                          <div style={{ fontSize: '11px', fontWeight: 'bold', color: 'rgb(255, 87, 51)', textAlign: 'center' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle' }}>
+                          <div style={{ fontSize: '11px', fontWeight: 'bold', color: 'rgb(255, 87, 51)', textAlign: 'left' }}>
                             {getOrderProgressLabel(promo.order?.current_status)}
                           </div>
                         </td>
-                        <td style={{ fontSize: '11px', textAlign: 'center', verticalAlign: 'middle' }}>
+                        <td style={{ fontSize: '11px', textAlign: 'left', verticalAlign: 'middle' }}>
                           {sType === 'RESERVED' && expiryVal ? (
-                            <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', whiteSpace: 'nowrap', textAlign: 'center' }}>
+                            <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', whiteSpace: 'nowrap', textAlign: 'left' }}>
                               {t('menu2.label_expire', '만료')}: {formatExpiryDateMMM(expiryVal)}
                             </div>
                           ) : (
-                            <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>-</div>
+                            <div style={{ textAlign: 'left', color: 'var(--text-muted)' }}>-</div>
                           )}
                         </td>
-                        <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                        <td style={{ textAlign: 'left', verticalAlign: 'middle' }}>
+                          <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center' }}>
                             {renderStockTypeBadge(sType, '84px')}
                           </div>
                         </td>
-                        <td style={{ fontSize: '11px', textAlign: 'center', verticalAlign: 'middle' }}>
+                        <td style={{ fontSize: '11px', textAlign: 'left', verticalAlign: 'middle' }}>
                           {canRequest ? (
-                            <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-start', alignItems: 'center' }}>
                               <button
                                 onClick={() => handleEmailRequest(promo, 'Reserve')}
                                 className="btn btn-outline"
