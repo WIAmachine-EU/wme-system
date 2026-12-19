@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일 및 `[판매 목록]`·`[WIA 프로모션]`(관리자·딜러) 전체 컬럼 **왼쪽 정렬** 일괄 적용
+## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일 및 `[판매 목록]`·`[WIA 프로모션]`·`[WIA 재고리스트]` 전체 컬럼 **왼쪽 정렬** 일괄 적용
 
 ### 1. 전역 CSS 강제 대문자 규칙 해제 (`frontend/src/index.css`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
 * **테이블 헤더·KPI·라벨 대문자 강제 변환 제거**:
@@ -23,6 +23,14 @@
   * `renderSortHeader` 기본 정렬값을 `'left'`로 변경하고 `*`, `model`, `nc`, `price`, `po`, `detail_spec`, `port`, `eta`, `progress`, `dealer`, `stock_type`, `exclude` 전 컬럼의 `<th>`·`<td>`, 내부 `<div>` 블록, flex 컨테이너(`*` 헤더, `Price(€)` 인라인 수정 `<input>` 포함, 예약 딜러 스택 영역, 상태 배지 래퍼) 및 제외 버튼 셀을 `left` / `flex-start` 정렬로 일괄 통일(데이터 없음 안내 행 `colSpan={12}`은 `center` 유지).
 * **딜러 포털 `[WIA 프로모션]` 프로모션 목록 12개 전체 컬럼 왼쪽 정렬 통일 (`DealerPromotion.jsx`)**:
   * `renderSortHeader` 기본 정렬값을 `'left'`로 변경하고 `*`, `model`, `nc`, `price`, `po`, `detail_spec`, `port`, `eta`, `progress`, `reservation`, `stock_type`, `Request` 전 컬럼의 `<th>`·`<td>`, 내부 `<div>` 블록, flex 컨테이너(상태 배지 래퍼, `Reserve`·`Order` 버튼 그룹 포함)를 `left` / `flex-start` 정렬로 일괄 통일(데이터 없음 안내 행 `colSpan={12}`은 `center` 유지 및 `vite build` 검증 완료).
+
+### 5. `[WIA 재고리스트]` 관리자·RSM·딜러 포털 가용재고 목록 전체 항목 왼쪽 정렬 일괄 변경 (`frontend/src/pages/admin/AdminInventory.jsx`, `frontend/src/pages/dealer/DealerInventory.jsx`, `frontend/src/index.css`)
+* **관리자·RSM 공용 WIA 가용재고 목록 11개 전체 컬럼 왼쪽 정렬 통일 (`AdminInventory.jsx`)**:
+  * `App.jsx` 기준 `SCM_ADMIN`·`RSM` 공용 화면의 `renderSortHeader` 기본 정렬값을 `'left'`로 변경하고 `*`, `model`, `nc`, `sn`, `price`(기존 우측 정렬·비대칭 `paddingRight` 제거), `po`, `detail_spec`, `eta`, `port`, `stock_type`, `dealer` 전 컬럼 `<th>`·`<td>` 및 `딜러주문` 영역(예약 정보 스택, `예약내역`/`판매완료` 버튼 그룹, 딜러 선택 `<select>`)을 `left` / `flex-start` 정렬로 일괄 통일(로딩/빈 행 `colSpan={11}`은 `center` 유지).
+* **딜러 포털 WIA 가용재고 목록 10개 전체 컬럼 왼쪽 정렬 통일 (`DealerInventory.jsx`)**:
+  * `renderSortHeader` 기본 정렬값을 `'left'`로 변경하고 `renderStatusBadge`에 `'left'` 정렬(`alignItems: 'flex-start'`) 분기를 추가해 `*`, `model`, `nc`, `sn`, `po`, `detail_spec`, `eta`, `port`, `stock_type`, `요청` 전 컬럼 `<th>`·`<td>`, 상태 배지, `Reserve`·`Order` 버튼 그룹(`justifyContent: 'flex-start'`)을 왼쪽 정렬로 통일(로딩/빈 행 `colSpan={10}`은 `center` 유지).
+* **테이블 헤더·셀 좌우 여백 일치 (`index.css`)**:
+  * `.inventory-table td` 패딩을 `.inventory-table th`(`padding: 12px 4px`)와 동일한 좌우 `4px`(`padding: 6px 4px`)로 맞춰 수직 시작선을 일치시키고 `vite build` 프로덕션 빌드 검증 완료.
 
 ---
 

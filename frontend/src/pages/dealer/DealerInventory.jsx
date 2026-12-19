@@ -187,7 +187,7 @@ export default function DealerInventory({ isMobileView }) {
     return sortConfig.direction === 'asc' ? cmp : -cmp;
   });
 
-  const renderSortHeader = (key, label, width = '10%', align = 'center') => {
+  const renderSortHeader = (key, label, width = '10%', align = 'left') => {
     const isSorted = sortConfig.key === key;
     return (
       <th
@@ -251,7 +251,7 @@ export default function DealerInventory({ isMobileView }) {
 
     if (sType === 'RESERVED') {
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: align === 'end' ? 'flex-end' : 'center', gap: '2px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: align === 'end' ? 'flex-end' : (align === 'left' ? 'flex-start' : 'center'), gap: '2px' }}>
           <span className="status-badge" style={{ background: 'hsla(262, 83%, 58%, 0.16)', color: '#7c3aed', width: badgeWidth, margin: align === 'center' ? '0 auto' : undefined, justifyContent: 'center', fontSize: '11px' }}>
             {t('menu2.type_reserved', '예약')}
           </span>
@@ -487,21 +487,21 @@ export default function DealerInventory({ isMobileView }) {
               <thead>
                 <tr>
                   <th
-                    style={{ width: '3.5%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
+                    style={{ width: '3.5%', textAlign: 'left', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
                     onClick={() => setSortConfig({ key: null, direction: 'asc' })}
                     title="기본 순서로 리셋"
                   >
                     {t('menu2.header_no')}
                   </th>
-                  {renderSortHeader('model', t('menu2.header_model'), '11%', 'center')}
-                  {renderSortHeader('nc', t('menu2.header_nc'), '5.5%', 'center')}
-                  {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '10%', 'center')}
-                  {renderSortHeader('po', t('menu2.header_po'), '9.5%', 'center')}
+                  {renderSortHeader('model', t('menu2.header_model'), '11%', 'left')}
+                  {renderSortHeader('nc', t('menu2.header_nc'), '5.5%', 'left')}
+                  {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '10%', 'left')}
+                  {renderSortHeader('po', t('menu2.header_po'), '9.5%', 'left')}
                   {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '17.5%', 'left')}
-                  {renderSortHeader('eta', t('menu2.header_eta'), '9%', 'center')}
-                  {renderSortHeader('port', t('menu2.header_port'), '8%', 'center')}
-                  {renderSortHeader('stock_type', t('menu2.header_status', '상태'), '10%', 'center')}
-                  <th style={{ width: '16%', textAlign: 'center', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                  {renderSortHeader('eta', t('menu2.header_eta'), '9%', 'left')}
+                  {renderSortHeader('port', t('menu2.header_port'), '8%', 'left')}
+                  {renderSortHeader('stock_type', t('menu2.header_status', '상태'), '10%', 'left')}
+                  <th style={{ width: '16%', textAlign: 'left', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                     {t('menu2.header_request', '요청')}
                   </th>
                 </tr>
@@ -523,36 +523,36 @@ export default function DealerInventory({ isMobileView }) {
                           onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
                           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                         >
-                          <td style={{ textAlign: 'center', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
+                          <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
                             <div style={{ fontWeight: 500, fontSize: '12px' }}>{index + 1}</div>
                           </td>
-                          <td style={{ textAlign: 'center', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
+                          <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
                             <div style={{ fontWeight: 600, fontSize: '12px' }}>{order.product_model ? order.product_model.model_name : 'Unknown Model'}</div>
                           </td>
-                          <td style={{ textAlign: 'center', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
+                          <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
                             <div style={{ fontSize: '10px' }}>{order.nc || 'F0iP'}</div>
                           </td>
-                          <td style={{ textAlign: 'center', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
+                          <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
                             <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif" }}>{order.serial_number || '-'}</div>
                           </td>
-                          <td style={{ textAlign: 'center', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
+                          <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
                             <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '12px' }}>{order.reference_no}</div>
                           </td>
                           <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
                             <div className="detail-spec-cell" style={{ fontSize: '10px' }}>{renderWrappableSpec(order.detail_spec)}</div>
                           </td>
-                          <td style={{ textAlign: 'center', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
+                          <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
                             <div style={{ fontSize: '10px' }}>{order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</div>
                           </td>
-                          <td style={{ textAlign: 'center', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
+                          <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
                             <div style={{ fontSize: '10px' }}>{getStandardPort(order.destination_port)}</div>
                           </td>
-                          <td style={{ textAlign: 'center', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
-                            {renderStatusBadge(order, '72px', 'center')}
+                          <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
+                            {renderStatusBadge(order, '72px', 'left')}
                           </td>
-                          <td style={{ fontSize: '11px', textAlign: 'center', verticalAlign: 'middle', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
+                          <td style={{ fontSize: '11px', textAlign: 'left', verticalAlign: 'middle', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
                             {canRequest ? (
-                              <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' }}>
+                              <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-start', alignItems: 'center', flexWrap: 'wrap' }}>
                                 <button
                                   onClick={(e) => handleEmailRequest(e, order, 'Reserve')}
                                   className="btn btn-outline"
