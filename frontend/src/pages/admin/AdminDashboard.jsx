@@ -851,13 +851,13 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
 
                   {expandedRows.has(order.id) && (
                     <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed var(--border-color)', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)' }} onClick={e => e.stopPropagation()}>
-                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('menu1.order_date', '딜러발주 일자')}:</strong> <span>{order.dealer_order_date ? new Date(order.dealer_order_date).toLocaleDateString() : '-'}</span></div>
-                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('menu1.dealer_order_no', 'Dealer Order No')}:</strong> <span>{order.dealer_order_no || '-'}</span></div>
-                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>NC:</strong> <span>{order.nc || '-'}</span></div>
-                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('menu2.detail_so', 'S/O')}:</strong> <span>{order.so_no || '-'}</span></div>
-                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>Spec:</strong> <span>{order.detail_spec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}</span></div>
-                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>Date of Request:</strong> <span style={{ display: 'inline-flex', alignItems: 'center' }}>{order.delivery_request_date || '-'}{renderTrafficLight(order.delivery_request_date)}</span></div>
-                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '100px' }}>{t('menu2.detail_etd_eta', 'ETD / ETA')}:</strong> <span>{order.etd ? new Date(order.etd).toLocaleDateString() : '-'} / {order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</span></div>
+                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>{t('menu1.order_date', '딜러발주 일자')}:</strong> <span>{order.dealer_order_date ? new Date(order.dealer_order_date).toLocaleDateString() : '-'}</span></div>
+                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>{t('menu1.dealer_order_no', 'Dealer Order No')}:</strong> <span>{order.dealer_order_no || '-'}</span></div>
+                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>NC:</strong> <span>{order.nc || '-'}</span></div>
+                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>{t('menu2.detail_so', 'S/O')}:</strong> <span>{order.so_no || '-'}</span></div>
+                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>Spec:</strong> <span>{order.detail_spec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}</span></div>
+                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>Shipment target:</strong> <span style={{ display: 'inline-flex', alignItems: 'center' }}>{order.delivery_request_date || '-'}{renderTrafficLight(order.delivery_request_date)}</span></div>
+                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>{t('menu2.detail_etd_eta', 'ETD / ETA')}:</strong> <span>{order.etd ? new Date(order.etd).toLocaleDateString() : '-'} / {order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</span></div>
 
                     </div>
                   )}
@@ -1082,10 +1082,10 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                                   paddingLeft: '16px',
                                   borderLeft: '3px solid var(--wia-blue)',
                                 }}>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>Date of Request:</span> <span style={{ display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle' }}>{order.delivery_request_date || '-'}{renderTrafficLight(order.delivery_request_date)}</span></div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>ETD / ETA:</span> {showSchedule ? `${order.etd ? new Date(order.etd).toLocaleDateString() : '-'} / ${order.eta ? new Date(order.eta).toLocaleDateString() : '-'}` : ' - '}</div>
+                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '115px' }}>Shipment target:</span> <span style={{ display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle' }}>{order.delivery_request_date || '-'}{renderTrafficLight(order.delivery_request_date)}</span></div>
+                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '115px' }}>ETD / ETA:</span> {showSchedule ? `${order.etd ? new Date(order.etd).toLocaleDateString() : '-'} / ${order.eta ? new Date(order.eta).toLocaleDateString() : '-'}` : ' - '}</div>
 
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>Remark:</span> {order.remark || '-'}</div>
+                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '115px' }}>Remark:</span> {order.remark || '-'}</div>
                                 </div>
                               </div>
                             </td>
@@ -1191,7 +1191,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                   <input type="date" value={editForm.dealer_order_date || ''} onChange={e => setEditForm({ ...editForm, dealer_order_date: e.target.value })} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
                 </div>
                 <div>
-                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_req_date', '배송요청일')}</label>
+                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_req_date', '목표 배송일 요청')}</label>
                   <input type="month" value={editForm.delivery_request_date || ''} onChange={e => setEditForm({ ...editForm, delivery_request_date: e.target.value })} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }} />
                 </div>
 

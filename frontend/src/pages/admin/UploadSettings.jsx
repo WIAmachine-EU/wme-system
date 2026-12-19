@@ -702,7 +702,7 @@ export default function UploadSettings({ onOpenErpSync }) {
 
               {/* 6. Delivery Request Date & Buying / SALES PRICE */}
               <div>
-                <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_req_date', '배송요청일')}</label>
+                <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{t('management.modal_label_req_date', '목표 배송일 요청')}</label>
                 <input
                   type="month"
                   value={newOrderForm.delivery_request_date}

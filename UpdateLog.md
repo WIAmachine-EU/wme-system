@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일, 전체 목록 **왼쪽 정렬**, `[WIA 재고리스트]` 가독성 개선 및 `[판매 목록]` 스크롤 버튼 추가
+## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일, 전체 목록 **왼쪽 정렬**, `[WIA 재고리스트]`·`[판매 목록]`·발주 명칭(`Shipment target`) 개선
 
 ### 1. 전역 CSS 강제 대문자 규칙 해제 (`frontend/src/index.css`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
 * **테이블 헤더·KPI·라벨 대문자 강제 변환 제거**:
@@ -52,6 +52,12 @@
 ### 9. `[판매 목록]` 상/하 이동 스크롤 버튼(`<ScrollButtons />`) 추가 (`frontend/src/App.jsx`)
 * **`[판매 목록]` 페이지 빠른 스크롤 UI 활성화 (`App.jsx`)**:
   * `<ScrollButtons />`(`ScrollButtons.jsx`) 렌더링 조건 배열(`includes(activeTab)`)에 `'admin-sales-archive'`를 추가해 `[WIA 창고]`와 동일한 우측 하단 위/아래 즉시 이동 스크롤 버튼이 `[판매 목록]`에서도 표시되도록 적용(`vite build` 프로덕션 빌드 검증 완료).
+
+### 10. `[업로드 / 설정관리]`·`[주문 / 배송현황]` 목표 배송일 명칭 변경(`목표 배송일 요청` / `Shipment target`) (`frontend/src/locales/ko|en/translation.json`, `frontend/src/pages/admin/UploadSettings.jsx`, `frontend/src/pages/admin/AdminDashboard.jsx`)
+* **신규 단건 발주 및 수정 팝업 한·영 항목명 변경 (`ko`/`en/translation.json`, `UploadSettings.jsx`, `AdminDashboard.jsx`)**:
+  * `management.modal_label_req_date` 및 `menu1.edit_modal.delivery_request_date`를 한국어 **`목표 배송일 요청`**, 영어 **`Shipment target`**으로 일괄 변경하고 `UploadSettings.jsx`(`신규 단건 발주 생성`)·`AdminDashboard.jsx`(`장비 정보 수정`) 폴백 라벨을 통일.
+* **주문 배송 타임라인 상세 영역 명칭 및 라벨 폭 보완 (`AdminDashboard.jsx`)**:
+  * 데스크톱·모바일 확장 상세 영역의 `Date of Request:`를 **`Shipment target:`**으로 변경하고 라벨 너비를 `100px` → `115px`로 조정해 줄바꿈 없이 정렬 유지(`vite build` 프로덕션 빌드 검증 완료).
 
 ---
 
