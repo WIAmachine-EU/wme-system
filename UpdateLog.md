@@ -1,5 +1,13 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-20] `[영업통계 및 분석]` '딜러/지역별 판매 비중' 헤더-차트 여백 조정
+
+### 1. `[영업통계 및 분석]` '딜러/지역별 판매 비중' 헤더 하단 여백(`marginBottom`) `18px` 적용 (`frontend/src/pages/SalesAnalytics.jsx`)
+* **부제목과 차트/리스트 사이 시각적 간격 확대 (`SalesAnalytics.jsx`)**:
+  * `딜러/지역별 판매 비중` 카드 헤더 영역의 `marginBottom`을 `14px` → **`18px`**로 조정해 좌측 `기종별 베스트셀러 및 판매 점유율` 카드와 상단 여백 균형을 맞추고 `vite build` 프로덕션 빌드 검증 완료.
+
+---
+
 ## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일, 전체 목록 **왼쪽 정렬**, `[WIA 재고리스트]`·`[판매 목록]`·발주 명칭(`Shipment Target`)·`포장예정` 아이콘 강조 및 `[영업통계 및 분석]` UI/집계 고도화
 
 ### 1. 전역 CSS 강제 대문자 규칙 해제 (`frontend/src/index.css`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
