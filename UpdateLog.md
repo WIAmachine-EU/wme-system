@@ -39,6 +39,12 @@
 * **도착일정 날짜 텍스트 굵게(bold) 표시**:
   * `AdminInventory.jsx`(`showSchedule && order.eta`) 및 `DealerInventory.jsx`(`order.eta`)에서 실제 날짜가 표기되는 경우 `fontWeight: 700`을 적용(`-` 미표시 건은 `400` 유지) 및 `vite build` 프로덕션 빌드 검증 완료.
 
+### 7. `[WIA 재고리스트]` `*` 첫 번째 컬럼 좌측 여백 확보 (`[WIA 창고]` 기준) (`frontend/src/index.css`, `frontend/src/pages/admin/AdminInventory.jsx`, `frontend/src/pages/dealer/DealerInventory.jsx`)
+* **첫 번째 `*` 컬럼 좌측 공간 간격 확대(`padding-left: 18px`) (`index.css`)**:
+  * `.inventory-table th:first-child, .inventory-table td:first-child:not([colspan])`에 `padding-left: 18px;`를 적용해 `[WIA 창고]`(`AdminDispatch.jsx`) 리스트 `*` 컬럼 좌측 여백 수준으로 간격을 넓혀 카드 경계 밀착 현상을 해소(상세/빈 행 `colSpan` 제외).
+* **컬럼 폭 조정 및 순번 줄바꿈 방지 (`AdminInventory.jsx`, `DealerInventory.jsx`)**:
+  * 관리자·RSM(`AdminInventory.jsx`: `*` `4.5%`, `model` `9.5%`, `stock_type` `9%`) 및 딜러 포털(`DealerInventory.jsx`: `*` `4.5%`, `model` `10.5%`, `stock_type` `9.5%`) `*` 열 폭을 `3.5%` → `4.5%`로 확대하고 `*` 데이터 셀에 `whiteSpace: 'nowrap'`을 적용(`vite build` 프로덕션 빌드 검증 완료).
+
 ---
 
 ## [2026-12-18] `[주문 / 배송현황]` **무효 B/L 차단·`YYYY-MM-00` 포장예정 인식·TrackCargo 연동 일정 정렬**, 운영 DB 타임라인 270건 정상화, `[WIA 창고]` **`ETD / ETA` 단일 라인 통합** 및 시스템 전체 **`SPEC`** 명칭 통일

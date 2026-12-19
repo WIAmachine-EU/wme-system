@@ -654,6 +654,11 @@ input[type="date"]::-webkit-datetime-edit-year-field {
   overflow-wrap: break-word;
 }
 
+.inventory-table th:first-child,
+.inventory-table td:first-child:not([colspan]) {
+  padding-left: 18px;
+}
+
 @media (min-width: 769px) and (max-width: 1200px) {
   .inventory-table {
     min-width: 0;

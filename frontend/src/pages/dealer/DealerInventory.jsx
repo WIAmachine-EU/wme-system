@@ -488,20 +488,20 @@ export default function DealerInventory({ isMobileView }) {
               <thead>
                 <tr>
                   <th
-                    style={{ width: '3.5%', textAlign: 'left', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
+                    style={{ width: '4.5%', textAlign: 'left', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
                     onClick={() => setSortConfig({ key: null, direction: 'asc' })}
                     title="기본 순서로 리셋"
                   >
                     {t('menu2.header_no')}
                   </th>
-                  {renderSortHeader('model', t('menu2.header_model'), '11%', 'left')}
+                  {renderSortHeader('model', t('menu2.header_model'), '10.5%', 'left')}
                   {renderSortHeader('nc', t('menu2.header_nc'), '5.5%', 'left')}
                   {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '9.5%', 'left')}
                   {renderSortHeader('po', t('menu2.header_po'), '9%', 'left')}
                   {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '18%', 'left', { paddingRight: '24px' })}
                   {renderSortHeader('eta', t('menu2.header_eta'), '10%', 'left', { paddingLeft: '16px' })}
                   {renderSortHeader('port', t('menu2.header_port'), '7.5%', 'left')}
-                  {renderSortHeader('stock_type', t('menu2.header_status', '상태'), '10%', 'left')}
+                  {renderSortHeader('stock_type', t('menu2.header_status', '상태'), '9.5%', 'left')}
                   <th style={{ width: '16%', textAlign: 'left', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                     {t('menu2.header_request', '요청')}
                   </th>
@@ -524,7 +524,7 @@ export default function DealerInventory({ isMobileView }) {
                           onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
                           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                         >
-                          <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>
+                          <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px', whiteSpace: 'nowrap' }}>
                             <div style={{ fontWeight: 500, fontSize: '12px' }}>{index + 1}</div>
                           </td>
                           <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '4px', paddingTop: '4px' }}>

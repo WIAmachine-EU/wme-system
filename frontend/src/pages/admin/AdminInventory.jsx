@@ -1109,13 +1109,13 @@ export default function AdminInventory({ isMobileView }) {
               <thead>
                 <tr>
                   <th
-                    style={{ width: '3.5%', textAlign: 'left', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
+                    style={{ width: '4.5%', textAlign: 'left', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
                     onClick={() => setSortConfig({ key: null, direction: 'asc' })}
                     title="기본 순서로 리셋"
                   >
                     {t('menu2.header_no')}
                   </th>
-                  {renderSortHeader('model', t('menu2.header_model'), '10%', 'left')}
+                  {renderSortHeader('model', t('menu2.header_model'), '9.5%', 'left')}
                   {renderSortHeader('nc', t('menu2.header_nc'), '5%', 'left')}
                   {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '9%', 'left')}
                   {renderSortHeader('price', t('menu2.header_buying'), '8.5%', 'left')}
@@ -1123,7 +1123,7 @@ export default function AdminInventory({ isMobileView }) {
                   {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '17%', 'left', { paddingRight: '24px' })}
                   {renderSortHeader('eta', t('menu2.header_eta'), '9.5%', 'left', { paddingLeft: '16px' })}
                   {renderSortHeader('port', t('menu2.header_port'), '7%', 'left')}
-                  {renderSortHeader('stock_type', t('menu2.header_status_change'), '9.5%', 'left')}
+                  {renderSortHeader('stock_type', t('menu2.header_status_change'), '9%', 'left')}
                   {renderSortHeader('dealer', t('menu2.header_dealer_order'), '13%', 'left')}
                 </tr>
               </thead>
@@ -1147,7 +1147,7 @@ export default function AdminInventory({ isMobileView }) {
                           onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
                           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                         >
-                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left' }}>
+                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left', whiteSpace: 'nowrap' }}>
                             <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 500 }}>{index + 1}</span>
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left' }}>
