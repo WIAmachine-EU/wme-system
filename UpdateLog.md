@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일, 전체 목록 **왼쪽 정렬** 및 `[WIA 재고리스트]` 가독성 개선
+## [2026-12-19] 시스템 전체 UI 항목명 **Title Case(첫 글자만 대문자)** 통일, 전체 목록 **왼쪽 정렬**, `[WIA 재고리스트]` 가독성 개선 및 `[판매 목록]` 스크롤 버튼 추가
 
 ### 1. 전역 CSS 강제 대문자 규칙 해제 (`frontend/src/index.css`, `frontend/src/pages/admin/ShipmentTracking.jsx`)
 * **테이블 헤더·KPI·라벨 대문자 강제 변환 제거**:
@@ -44,6 +44,14 @@
   * `.inventory-table th:first-child, .inventory-table td:first-child:not([colspan])`에 `padding-left: 18px;`를 적용해 `[WIA 창고]`(`AdminDispatch.jsx`) 리스트 `*` 컬럼 좌측 여백 수준으로 간격을 넓혀 카드 경계 밀착 현상을 해소(상세/빈 행 `colSpan` 제외).
 * **컬럼 폭 조정 및 순번 줄바꿈 방지 (`AdminInventory.jsx`, `DealerInventory.jsx`)**:
   * 관리자·RSM(`AdminInventory.jsx`: `*` `4.5%`, `model` `9.5%`, `stock_type` `9%`) 및 딜러 포털(`DealerInventory.jsx`: `*` `4.5%`, `model` `10.5%`, `stock_type` `9.5%`) `*` 열 폭을 `3.5%` → `4.5%`로 확대하고 `*` 데이터 셀에 `whiteSpace: 'nowrap'`을 적용(`vite build` 프로덕션 빌드 검증 완료).
+
+### 8. `[주문 / 배송현황]` 관리자·RSM 포털 '포장예정' 항목 왼쪽 정렬 변경 (`frontend/src/pages/admin/AdminDashboard.jsx`)
+* **관리자·RSM 공용 타임라인 `포장예정`(`Packing`) 컬럼 왼쪽 정렬 (`AdminDashboard.jsx`)**:
+  * `App.jsx` 기준 `SCM_ADMIN`·`RSM` 공용 화면의 테이블 헤더(`renderSortHeader('packing', ..., '9%', 'left')`) 및 본문 셀(`<td>` `textAlign: 'left'`)을 모두 왼쪽 정렬로 통일(딜러 포털 `DealerOrders.jsx` 제외 및 `vite build` 프로덕션 빌드 검증 완료).
+
+### 9. `[판매 목록]` 상/하 이동 스크롤 버튼(`<ScrollButtons />`) 추가 (`frontend/src/App.jsx`)
+* **`[판매 목록]` 페이지 빠른 스크롤 UI 활성화 (`App.jsx`)**:
+  * `<ScrollButtons />`(`ScrollButtons.jsx`) 렌더링 조건 배열(`includes(activeTab)`)에 `'admin-sales-archive'`를 추가해 `[WIA 창고]`와 동일한 우측 하단 위/아래 즉시 이동 스크롤 버튼이 `[판매 목록]`에서도 표시되도록 적용(`vite build` 프로덕션 빌드 검증 완료).
 
 ---
 

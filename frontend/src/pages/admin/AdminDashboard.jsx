@@ -880,7 +880,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                   {renderSortHeader('model', t('menu1.header_model'), '11%', 'left')}
                   {renderSortHeader('po', t('menu1.header_po'), '14%', 'left')}
                   {renderSortHeader('dealer', t('menu1.header_dealer'), '10%', 'left')}
-                  {renderSortHeader('packing', t('menu1.header_packing', '포장예정'), '9%', 'center')}
+                  {renderSortHeader('packing', t('menu1.header_packing', '포장예정'), '9%', 'left')}
                   {renderSortHeader('status', t('menu1.header_status'), '30%', 'center')}
                   {renderSortHeader('port', t('menu1.header_port'), '13%', 'left')}
                   {currentRole === 'RSM' ? (
@@ -934,7 +934,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                           </td>
                           <td
                             style={{
-                              textAlign: 'center',
+                              textAlign: 'left',
                               borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)',
                               paddingBottom: '5px',
                               paddingTop: '5px',

@@ -436,7 +436,7 @@ export default function App() {
           {activeTab === 'dealer-promotion' && <DealerPromotion isMobileView={isMobileView} />}
           {activeTab === 'dealer-library' && <ProductLibrary currentRole={currentRole} isMobileView={isMobileView} />}
           
-          {['admin-dashboard', 'admin-inventory', 'admin-dispatch', 'admin-promotion', 'admin-users', 'admin-erp-sync', 'dealer-inventory', 'admin-library', 'dealer-library'].includes(activeTab) && (
+          {['admin-dashboard', 'admin-inventory', 'admin-dispatch', 'admin-sales-archive', 'admin-promotion', 'admin-users', 'admin-erp-sync', 'dealer-inventory', 'admin-library', 'dealer-library'].includes(activeTab) && (
             <ScrollButtons />
           )}
         </main>
