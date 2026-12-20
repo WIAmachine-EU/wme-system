@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
 import { LayoutDashboard, BarChart3, FileSpreadsheet, Tag, Package, Truck, ShieldAlert, X, FolderOpen, RefreshCw, User, LogOut, UploadCloud, Ship, Sparkles } from 'lucide-react';
 import WiaLogo from './WiaLogo';
-import { SidebarColorIcon } from './SidebarColorIcons';
+import { SidebarColorIcon, OrderStatusOutlineIcon } from './SidebarColorIcons';
 
 export default function Sidebar({ activeTab, setActiveTab, currentRole, currentUserId, isMobileOpen, onClose, onProfileClick, onLogout, onOpenLegal }) {
   const { t } = useTranslation();
@@ -41,8 +41,8 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
     {
       id: 'admin-dashboard',
       label: t('sidebar.admin_menu.dashboard'),
-      icon: <LayoutDashboard size={20} />,
-      activeIcon: <SidebarColorIcon type="dashboard" size={20} />
+      icon: <OrderStatusOutlineIcon size={20} />,
+      activeIcon: <SidebarColorIcon type="order-status" size={20} />
     },
     {
       id: 'admin-tracking',
@@ -123,8 +123,8 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
     {
       id: 'dealer-orders',
       label: t('sidebar.dealer_menu.orders'),
-      icon: <Truck size={20} />,
-      activeIcon: <SidebarColorIcon type="dispatch" size={20} />
+      icon: <OrderStatusOutlineIcon size={20} />,
+      activeIcon: <SidebarColorIcon type="order-status" size={20} />
     },
     {
       id: 'dealer-sales-archive',
@@ -157,8 +157,8 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
     {
       id: 'admin-dashboard',
       label: t('sidebar.rsm_menu.admin_dashboard'),
-      icon: <LayoutDashboard size={20} />,
-      activeIcon: <SidebarColorIcon type="dashboard" size={20} />
+      icon: <OrderStatusOutlineIcon size={20} />,
+      activeIcon: <SidebarColorIcon type="order-status" size={20} />
     },
     {
       id: 'admin-inventory',

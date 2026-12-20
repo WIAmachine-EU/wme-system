@@ -1,6 +1,28 @@
 import React from 'react';
 
 /**
+ * [주문 / 배송현황] 비활성화 상태 전용 아웃라인 SVG 아이콘 (3917631.svg)
+ */
+export function OrderStatusOutlineIcon({ size = 20 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="-2 -2 28 28"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ flexShrink: 0, display: 'block' }}
+      aria-hidden="true"
+    >
+      <rect x="1" y="1" width="9" height="9" rx="3" stroke="currentColor" strokeWidth="2" />
+      <rect x="1" y="14" width="9" height="9" rx="3" stroke="currentColor" strokeWidth="2" />
+      <rect x="14" y="14" width="9" height="9" rx="3" stroke="currentColor" strokeWidth="2" />
+      <path d="M18 2V10M14 6H22" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/**
  * 사이드바 활성 메뉴 전용 멀티컬러 SVG 아이콘 (20x20, Lucide 아웃라인 아이콘과 동일한 비율/실루엣)
  */
 export function SidebarColorIcon({ type, size = 20 }) {
@@ -15,6 +37,26 @@ export function SidebarColorIcon({ type, size = 20 }) {
   };
 
   switch (type) {
+    case 'order-status':
+      // [주문 / 배송현황] 활성화 상태 전용 솔리드 SVG 아이콘 (3917667.svg)
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="-2 -2 28 28"
+          fill="currentColor"
+          xmlns="http://www.w3.org/2000/svg"
+          style={{ flexShrink: 0, display: 'block' }}
+          aria-hidden="true"
+        >
+          <rect x="0" y="0" width="11" height="11" rx="4" />
+          <rect x="0" y="13" width="11" height="11" rx="4" />
+          <rect x="13" y="13" width="11" height="11" rx="4" />
+          <rect x="17" y="1" width="2" height="10" rx="1" />
+          <rect x="13" y="5" width="10" height="2" rx="1" />
+        </svg>
+      );
+
     case 'dashboard':
       return (
         <svg {...baseProps}>
