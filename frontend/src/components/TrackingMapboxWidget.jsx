@@ -14,7 +14,6 @@ import {
   getStandardMaritimeRoute
 } from '../utils/geoUtils';
 import { 
-  Navigation, 
   Anchor, 
   AlertTriangle, 
   CheckCircle2, 
@@ -28,6 +27,26 @@ import {
   Route,
   Ship
 } from 'lucide-react';
+
+// [선적 트래킹] 지도 선박 위치 원형 마커 내부 아이콘 (10785759.svg)
+const VesselMarkerIcon = ({ size = 16 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    style={{ flexShrink: 0, display: 'block' }}
+    aria-hidden="true"
+  >
+    <polygon points="10,3 10,13 1,13" />
+    <polygon points="12,0 23,13 12,13" />
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M0 15H24A9 9 0 0 1 15 24H9A9 9 0 0 1 0 15ZM3.804 18H20.196A6 6 0 0 1 15 21H9A6 6 0 0 1 3.804 18Z"
+    />
+  </svg>
+);
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN || import.meta.env.VITE_MAPBOX_ACCESS_TOKEN || '';
 const STORAGE_PROJECTION_KEY = 'wme_scm_map_projection';
@@ -689,17 +708,11 @@ const COMPLETE_KRPUS_TO_DEHAM_ROUTE = [
                   transition: 'transform 0.3s ease'
                 }}
               >
-                {/* 진행 방향(Heading)에 따른 선박 침로 회전 또는 출항 대기/생산 중 마커 */}
+                {/* 출항 대기/생산 중 마커 또는 선박 마커 아이콘 (10785759.svg) */}
                 {currentShipment.isWaitingDeparture ? (
                   <MapPin size={18} />
                 ) : (
-                  <Navigation 
-                    size={18} 
-                    style={{ 
-                      transform: `rotate(${currentShipment.heading}deg)`,
-                      transition: 'transform 0.4s ease'
-                    }} 
-                  />
+                  <VesselMarkerIcon size={18} />
                 )}
               </div>
 
@@ -767,10 +780,7 @@ const COMPLETE_KRPUS_TO_DEHAM_ROUTE = [
                   color: 'white'
                 }}
               >
-                <Navigation 
-                  size={14} 
-                  style={{ transform: `rotate(${s.heading}deg)` }} 
-                />
+                <VesselMarkerIcon size={15} />
               </div>
             </div>
           </Marker>

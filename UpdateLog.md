@@ -1,5 +1,14 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-21] `[선적 트래킹]` 지도 선박 위치 마커 `10785759.svg` 아이콘 적용
+
+### 1. `[선적 트래킹]` 지도 선박 위치 원형 마커 내부 아이콘 `10785759.svg` 적용 (`frontend/src/components/TrackingMapboxWidget.jsx`)
+* **`VesselMarkerIcon` (`10785759.svg`) 컴포넌트 구현 및 원형 마커 교체 (`TrackingMapboxWidget.jsx`)**:
+  * 기존 회전형 `Navigation` 화살표 대신 좌·우 돛 + 둥근 선체 컷아웃 구조의 `VesselMarkerIcon`(`fill="currentColor"`)을 구현하고, 전체 선적 글로벌 뷰 원형 마커(`28px`, `size={15}`)와 단일 선적 상세 뷰 원형 마커(`34px`, `size={18}`, 출항 전 `MapPin` 유지)에 정방향 배치로 적용.
+  * 미사용 `Navigation` import 정리 및 `vite build`·번들 스모크 테스트 검증 완료.
+
+---
+
 ## [2026-12-20] `[영업통계 및 분석]` 여백 조정 및 사이드바 `[주문 / 배송현황]`·`[선적 트래킹]`·`[WIA 프로모션]`·`[WIA 창고]` SVG 아이콘 적용
 
 ### 1. `[영업통계 및 분석]` '딜러/지역별 판매 비중' 헤더 하단 여백(`marginBottom`) `18px` 적용 (`frontend/src/pages/SalesAnalytics.jsx`)
