@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-20] `[영업통계 및 분석]` 여백 조정 및 사이드바 `[주문 / 배송현황]`·`[WIA 프로모션]`·`[WIA 창고]` SVG 아이콘 적용
+## [2026-12-20] `[영업통계 및 분석]` 여백 조정 및 사이드바 `[주문 / 배송현황]`·`[선적 트래킹]`·`[WIA 프로모션]`·`[WIA 창고]` SVG 아이콘 적용
 
 ### 1. `[영업통계 및 분석]` '딜러/지역별 판매 비중' 헤더 하단 여백(`marginBottom`) `18px` 적용 (`frontend/src/pages/SalesAnalytics.jsx`)
 * **부제목과 차트/리스트 사이 시각적 간격 확대 (`SalesAnalytics.jsx`)**:
@@ -23,6 +23,12 @@
   * 비활성화 전용 `WarehouseOutlineIcon`(`5074907.svg` 기준 창고 외곽선+위치핀, `viewBox="-2 -2 28 28"`, `stroke="none"` hover 보정) 및 활성화 전용 `SidebarColorIcon` `'dispatch'` 케이스(`5074395.svg` 기준 창고 솔리드+위치핀 컷아웃, 색상 `rgb(10, 28, 143)`)를 구현.
 * **관리자·RSM `[WIA 창고]` 메뉴 연동 (`Sidebar.jsx`)**:
   * 관리자(`admin-dispatch`) 및 RSM(`admin-dispatch`) 포털 사이드바 `[WIA 창고]` 항목에 일괄 적용하고 미사용 `Truck` import 정리(`vite build` 및 스모크 테스트 검증 완료).
+
+### 5. 사이드바 `[선적 트래킹]` 메뉴 비활성화(`5074364.svg`)·활성화(`5074434.svg`) SVG 아이콘 적용 (`frontend/src/components/SidebarColorIcons.jsx`, `frontend/src/components/Sidebar.jsx`)
+* **커스텀 SVG 아이콘 구현 (`SidebarColorIcons.jsx`)**:
+  * 비활성화 전용 `TrackingOutlineIcon`(`5074364.svg` 기준 선박 아웃라인+파도, `viewBox="-2 -2 28 28"`, `stroke="currentColor"`) 및 활성화 전용 `SidebarColorIcon` `'tracking'` 케이스(`5074434.svg` 기준 솔리드 선체·V-갭·용골 분리·파도, 색상 `rgb(66, 180, 255)`)를 구현.
+* **관리자·RSM `[선적 트래킹]` 메뉴 연동 (`Sidebar.jsx`)**:
+  * 관리자(`admin-tracking`) 및 RSM(`admin-tracking`) 포털 사이드바 `[선적 트래킹]` 항목에 일괄 적용하고 미사용 `Ship` import 정리(`vite build` 및 스모크 테스트 검증 완료).
 
 ---
 

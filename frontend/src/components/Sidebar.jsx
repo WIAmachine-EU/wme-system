@@ -1,8 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
-import { LayoutDashboard, BarChart3, FileSpreadsheet, Package, ShieldAlert, X, FolderOpen, RefreshCw, User, LogOut, UploadCloud, Ship, Sparkles } from 'lucide-react';
+import { LayoutDashboard, BarChart3, FileSpreadsheet, Package, ShieldAlert, X, FolderOpen, RefreshCw, User, LogOut, UploadCloud, Sparkles } from 'lucide-react';
 import WiaLogo from './WiaLogo';
-import { SidebarColorIcon, OrderStatusOutlineIcon, PromotionOutlineIcon, WarehouseOutlineIcon } from './SidebarColorIcons';
+import { SidebarColorIcon, OrderStatusOutlineIcon, PromotionOutlineIcon, WarehouseOutlineIcon, TrackingOutlineIcon } from './SidebarColorIcons';
 
 export default function Sidebar({ activeTab, setActiveTab, currentRole, currentUserId, isMobileOpen, onClose, onProfileClick, onLogout, onOpenLegal }) {
   const { t } = useTranslation();
@@ -47,7 +47,7 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
     {
       id: 'admin-tracking',
       label: t('sidebar.admin_menu.tracking', '선적 트래킹'),
-      icon: <Ship size={20} />,
+      icon: <TrackingOutlineIcon size={20} />,
       activeIcon: <SidebarColorIcon type="tracking" size={20} />
     },
     {
@@ -187,7 +187,7 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
     {
       id: 'admin-tracking',
       label: t('sidebar.rsm_menu.tracking', '선적 트래킹'),
-      icon: <Ship size={20} />,
+      icon: <TrackingOutlineIcon size={20} />,
       activeIcon: <SidebarColorIcon type="tracking" size={20} />
     },
     {

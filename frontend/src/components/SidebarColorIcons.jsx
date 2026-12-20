@@ -81,6 +81,31 @@ export function WarehouseOutlineIcon({ size = 20 }) {
 }
 
 /**
+ * [선적 트래킹] 비활성화 상태 전용 아웃라인 SVG 아이콘 (5074364.svg)
+ */
+export function TrackingOutlineIcon({ size = 20 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="-2 -2 28 28"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ flexShrink: 0, display: 'block' }}
+      aria-hidden="true"
+    >
+      <path d="M9 6V3.5A2.5 2.5 0 0 1 11.5 1H12.5A2.5 2.5 0 0 1 15 3.5V6" stroke="currentColor" strokeWidth="2" />
+      <path d="M5 11.3V8A2 2 0 0 1 7 6H17A2 2 0 0 1 19 8V11.3" stroke="currentColor" strokeWidth="2" />
+      <path d="M3 12.3L12 9.3L21 12.3" stroke="currentColor" strokeWidth="2" strokeLinejoin="miter" />
+      <path d="M12 9.3V21.3" stroke="currentColor" strokeWidth="2" />
+      <path d="M3 12.3Q2.6 17.8 6.5 21.5" stroke="currentColor" strokeWidth="2" />
+      <path d="M21 12.3Q21.4 17.8 17.5 21.5" stroke="currentColor" strokeWidth="2" />
+      <path d="M1 21A3 3 0 0 0 6.5 21A3 3 0 0 0 12 21A3 3 0 0 0 17.5 21A3 3 0 0 0 23 21" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}
+
+/**
  * 사이드바 활성 메뉴 전용 멀티컬러 SVG 아이콘 (20x20, Lucide 아웃라인 아이콘과 동일한 비율/실루엣)
  */
 export function SidebarColorIcon({ type, size = 20 }) {
@@ -126,15 +151,22 @@ export function SidebarColorIcon({ type, size = 20 }) {
       );
 
     case 'tracking':
+      // [선적 트래킹] 활성화 상태 전용 솔리드 SVG 아이콘 (5074434.svg, rgb(66, 180, 255))
       return (
-        <svg {...baseProps}>
-          <rect x="9.5" y="3" width="5" height="3.2" rx="1" fill="#F59E0B" />
-          <path d="M6.5 6.5H17.5L19 11.5H5L6.5 6.5Z" fill="#38BDF8" stroke="#0284C7" strokeWidth="1.2" strokeLinejoin="round" />
-          <rect x="8.5" y="8" width="2.4" height="2" rx="0.4" fill="#FFFFFF" />
-          <rect x="13.1" y="8" width="2.4" height="2" rx="0.4" fill="#FFFFFF" />
-          <path d="M3.5 11.5H20.5L18.7 17.2C18.3 18 17.5 18.5 16.6 18.5H7.4C6.5 18.5 5.7 18 5.3 17.2L3.5 11.5Z" fill="#0A1C8F" />
-          <path d="M4.3 14H19.7" stroke="#EF4444" strokeWidth="1.8" />
-          <path d="M2.5 20.5C4.2 19.3 5.8 19.3 7.5 20.5C9.2 21.7 10.8 21.7 12.5 20.5C14.2 19.3 15.8 19.3 17.5 20.5C19 21.5 20.3 21.5 21.5 20.5" stroke="#0EA5E9" strokeWidth="2" strokeLinecap="round" />
+        <svg
+          width={size}
+          height={size}
+          viewBox="-2 -2 28 28"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          style={{ flexShrink: 0, display: 'block' }}
+          aria-hidden="true"
+        >
+          <path d="M8 3V2.2A2.2 2.2 0 0 1 10.2 0H13.8A2.2 2.2 0 0 1 16 2.2V3Z" fill="rgb(66, 180, 255)" />
+          <path d="M4 10.5V8A3 3 0 0 1 7 5H17A3 3 0 0 1 20 8V10.5L12 7.8Z" fill="rgb(66, 180, 255)" />
+          <path d="M11 10.3L2 13.3Q2.1 17.8 6.2 21.4A3 3 0 0 0 11 21.8Z" fill="rgb(66, 180, 255)" />
+          <path d="M13 10.3L22 13.3Q21.9 17.8 17.8 21.4A3 3 0 0 1 13 21.8Z" fill="rgb(66, 180, 255)" />
+          <path d="M1 21A3 3 0 0 0 6.5 21A3 3 0 0 0 12 21A3 3 0 0 0 17.5 21A3 3 0 0 0 23 21" stroke="rgb(66, 180, 255)" strokeWidth="2" />
         </svg>
       );
 
