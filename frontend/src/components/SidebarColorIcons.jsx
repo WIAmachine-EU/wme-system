@@ -38,13 +38,13 @@ export function SidebarColorIcon({ type, size = 20 }) {
 
   switch (type) {
     case 'order-status':
-      // [주문 / 배송현황] 활성화 상태 전용 솔리드 SVG 아이콘 (3917667.svg)
+      // [주문 / 배송현황] 활성화 상태 전용 솔리드 SVG 아이콘 (3917667.svg, StepBar 활성화 색상 #F26B66)
       return (
         <svg
           width={size}
           height={size}
           viewBox="-2 -2 28 28"
-          fill="currentColor"
+          fill="#F26B66"
           xmlns="http://www.w3.org/2000/svg"
           style={{ flexShrink: 0, display: 'block' }}
           aria-hidden="true"
