@@ -1,8 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
-import { LayoutDashboard, BarChart3, FileSpreadsheet, Tag, Package, Truck, ShieldAlert, X, FolderOpen, RefreshCw, User, LogOut, UploadCloud, Ship, Sparkles } from 'lucide-react';
+import { LayoutDashboard, BarChart3, FileSpreadsheet, Package, ShieldAlert, X, FolderOpen, RefreshCw, User, LogOut, UploadCloud, Ship, Sparkles } from 'lucide-react';
 import WiaLogo from './WiaLogo';
-import { SidebarColorIcon, OrderStatusOutlineIcon } from './SidebarColorIcons';
+import { SidebarColorIcon, OrderStatusOutlineIcon, PromotionOutlineIcon, WarehouseOutlineIcon } from './SidebarColorIcons';
 
 export default function Sidebar({ activeTab, setActiveTab, currentRole, currentUserId, isMobileOpen, onClose, onProfileClick, onLogout, onOpenLegal }) {
   const { t } = useTranslation();
@@ -59,13 +59,13 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
     {
       id: 'admin-promotion',
       label: t('sidebar.admin_menu.promotion'),
-      icon: <Tag size={20} />,
+      icon: <PromotionOutlineIcon size={20} />,
       activeIcon: <SidebarColorIcon type="promotion" size={20} />
     },
     {
       id: 'admin-dispatch',
       label: t('sidebar.admin_menu.dispatch'),
-      icon: <Truck size={20} />,
+      icon: <WarehouseOutlineIcon size={20} />,
       activeIcon: <SidebarColorIcon type="dispatch" size={20} />
     },
     {
@@ -141,7 +141,7 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
     {
       id: 'dealer-promotion',
       label: t('sidebar.dealer_menu.promotion'),
-      icon: <Tag size={20} />,
+      icon: <PromotionOutlineIcon size={20} />,
       activeIcon: <SidebarColorIcon type="promotion" size={20} />
     },
     {
@@ -169,13 +169,13 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
     {
       id: 'admin-promotion',
       label: t('sidebar.rsm_menu.promotion'),
-      icon: <Tag size={20} />,
+      icon: <PromotionOutlineIcon size={20} />,
       activeIcon: <SidebarColorIcon type="promotion" size={20} />
     },
     {
       id: 'admin-dispatch',
       label: t('sidebar.rsm_menu.dispatch', 'WIA 창고'),
-      icon: <Truck size={20} />,
+      icon: <WarehouseOutlineIcon size={20} />,
       activeIcon: <SidebarColorIcon type="dispatch" size={20} />
     },
     {

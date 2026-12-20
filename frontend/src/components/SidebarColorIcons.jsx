@@ -23,6 +23,64 @@ export function OrderStatusOutlineIcon({ size = 20 }) {
 }
 
 /**
+ * [WIA 프로모션] 비활성화 상태 전용 아웃라인 SVG 아이콘 (3916640.svg)
+ */
+export function PromotionOutlineIcon({ size = 20 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="-2 -2 28 28"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ flexShrink: 0, display: 'block' }}
+      aria-hidden="true"
+    >
+      <path
+        d="M0 1H1.4Q2.9 1 3.15 3.0L4.75 16.0Q5.0 18 7.0 18H20"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      <path d="M3.25 4H14" stroke="currentColor" strokeWidth="2" />
+      <path
+        d="M4.55 14H21L21.75 10"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="miter"
+      />
+      <path d="M16 4H24M20 0V8" stroke="currentColor" strokeWidth="2" />
+      <circle cx="7" cy="22" r="2" fill="currentColor" stroke="none" />
+      <circle cx="17" cy="22" r="2" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+/**
+ * [WIA 창고] 비활성화 상태 전용 아웃라인 SVG 아이콘 (5074907.svg)
+ */
+export function WarehouseOutlineIcon({ size = 20 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="-2 -2 28 28"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ flexShrink: 0, display: 'block' }}
+      aria-hidden="true"
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        fill="currentColor"
+        stroke="none"
+        d="M10.1 0.65Q12 -0.65 13.9 0.65L22.8 7.6Q24 8.5 24 10V24H14.8L17.8 21H21V10L12 3L3 10V21H6.2L9.2 24H0V10Q0 8.5 1.2 7.6ZM7.76 18.24A6 6 0 1 1 16.24 18.24L12 22.49ZM14 14A2 2 0 1 1 10 14A2 2 0 1 1 14 14Z"
+      />
+    </svg>
+  );
+}
+
+/**
  * 사이드바 활성 메뉴 전용 멀티컬러 SVG 아이콘 (20x20, Lucide 아웃라인 아이콘과 동일한 비율/실루엣)
  */
 export function SidebarColorIcon({ type, size = 20 }) {
@@ -92,28 +150,52 @@ export function SidebarColorIcon({ type, size = 20 }) {
       );
 
     case 'promotion':
+      // [WIA 프로모션] 활성화 상태 전용 솔리드 SVG 아이콘 (3916635.svg, rgb(255, 105, 180))
       return (
-        <svg {...baseProps}>
+        <svg
+          width={size}
+          height={size}
+          viewBox="-2 -2 28 28"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          style={{ flexShrink: 0, display: 'block' }}
+          aria-hidden="true"
+        >
           <path
-            d="M12.6 2.8H5.4C4 2.8 2.8 4 2.8 5.4V12.6C2.8 13.3 3.1 14 3.6 14.5L10.8 21.7C11.8 22.7 13.4 22.7 14.4 21.7L21.7 14.4C22.7 13.4 22.7 11.8 21.7 10.8L14.5 3.6C14 3.1 13.3 2.8 12.6 2.8Z"
-            fill="#EF4444"
+            d="M0 1H1.4Q2.9 1 3.15 3.0L4.75 16.0Q5.0 18 7.0 18H20"
+            stroke="rgb(255, 105, 180)"
+            strokeWidth="2"
           />
-          <path d="M13.5 4.2L20.2 10.9C20.8 11.5 20.8 12.5 20.2 13.1L14.6 18.7" stroke="#FCA5A5" strokeWidth="1.2" strokeLinecap="round" />
-          <circle cx="7.5" cy="7.5" r="2.1" fill="#FEF08A" stroke="#FFFFFF" strokeWidth="1.1" />
+          <path
+            d="M3.15 3H12.804A6 6 0 0 0 22.825 9.56L21.85 15H4.65Z"
+            fill="rgb(255, 105, 180)"
+          />
+          <rect x="17" y="3" width="2" height="6" fill="rgb(255, 105, 180)" />
+          <rect x="15" y="5" width="6" height="2" fill="rgb(255, 105, 180)" />
+          <circle cx="7" cy="22" r="2" fill="rgb(255, 105, 180)" />
+          <circle cx="17" cy="22" r="2" fill="rgb(255, 105, 180)" />
         </svg>
       );
 
     case 'dispatch':
+      // [WIA 창고] 활성화 상태 전용 솔리드 SVG 아이콘 (5074395.svg, rgb(10, 28, 143))
       return (
-        <svg {...baseProps}>
-          <rect x="2.2" y="5" width="12.3" height="10.5" rx="1.8" fill="#2563EB" />
-          <path d="M14.5 8.5H18.4C19.2 8.5 19.9 8.9 20.3 9.6L21.8 12.2V15.5H14.5V8.5Z" fill="#F59E0B" />
-          <path d="M16 10H18.6L19.8 12H16V10Z" fill="#E0F2FE" />
-          <rect x="2.2" y="14.2" width="19.6" height="2.2" rx="0.8" fill="#1E3A8A" />
-          <circle cx="7" cy="17.8" r="2.6" fill="#334155" />
-          <circle cx="7" cy="17.8" r="1.1" fill="#E2E8F0" />
-          <circle cx="17.5" cy="17.8" r="2.6" fill="#334155" />
-          <circle cx="17.5" cy="17.8" r="1.1" fill="#E2E8F0" />
+        <svg
+          width={size}
+          height={size}
+          viewBox="-2 -2 28 28"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          style={{ flexShrink: 0, display: 'block' }}
+          aria-hidden="true"
+        >
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            fill="rgb(10, 28, 143)"
+            stroke="none"
+            d="M10.1 0.65Q12 -0.65 13.9 0.65L22.8 7.6Q24 8.5 24 10V24H12.05L16.95 18.95A7 7 0 1 0 7.05 18.95L11.95 24H0V10Q0 8.5 1.2 7.6ZM8.46 17.54A5 5 0 1 1 15.54 17.54L12 21.07ZM14 14A2 2 0 1 1 10 14A2 2 0 1 1 14 14Z"
+          />
         </svg>
       );
 
