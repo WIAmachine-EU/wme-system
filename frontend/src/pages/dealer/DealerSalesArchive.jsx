@@ -467,7 +467,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
     return sortConfig.direction === 'asc' ? cmp : -cmp;
   });
 
-  const renderSortHeader = (key, label, width = '12%', align = 'center') => {
+  const renderSortHeader = (key, label, width = '12%', align = 'left') => {
     const isSorted = sortConfig.key === key;
     return (
       <th
@@ -773,24 +773,24 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
               <thead>
                 <tr>
                   <th 
-                    style={{ width: '3%', textAlign: 'center', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
+                    style={{ width: '3%', textAlign: 'left', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
                     onClick={() => setSortConfig({ key: null, direction: 'asc' })}
                     title="기본 순서로 리셋"
                   >
                     *
                   </th>
-                  {renderSortHeader('order_date', 'Date', '7.5%', 'center')}
-                  {renderSortHeader('order_no', 'Order No', '8.5%', 'center')}
-                  {renderSortHeader('model', 'Model', '10.5%', 'center')}
-                  {renderSortHeader('nc', 'NC', '5.5%', 'center')}
-                  {renderSortHeader('sn', 'S/N', '8.5%', 'center')}
-                  {renderSortHeader('po', 'P/O', '8.5%', 'center')}
-                  {renderSortHeader('port', 'Port', '8%', 'center')}
-                  {renderSortHeader('cargo', 'Cargo', '7.5%', 'center')}
-                  {renderSortHeader('customs', t('dealer_sales_archive.header_customs', 'Customs'), '7.5%', 'center')}
-                  {renderSortHeader('pickup', 'Pickup', '7.5%', 'center')}
-                  {renderSortHeader('summary', 'Summary', '7.5%', 'center')}
-                  {renderSortHeader('status', 'Status', '10%', 'center')}
+                  {renderSortHeader('order_date', 'Date', '7.5%', 'left')}
+                  {renderSortHeader('order_no', 'Order No', '8.5%', 'left')}
+                  {renderSortHeader('model', 'Model', '10.5%', 'left')}
+                  {renderSortHeader('nc', 'NC', '5.5%', 'left')}
+                  {renderSortHeader('sn', 'S/N', '8.5%', 'left')}
+                  {renderSortHeader('po', 'P/O', '8.5%', 'left')}
+                  {renderSortHeader('port', 'Port', '8%', 'left')}
+                  {renderSortHeader('cargo', 'Cargo', '7.5%', 'left')}
+                  {renderSortHeader('customs', t('dealer_sales_archive.header_customs', 'Customs'), '7.5%', 'left')}
+                  {renderSortHeader('pickup', 'Pickup', '7.5%', 'left')}
+                  {renderSortHeader('summary', 'Summary', '7.5%', 'left')}
+                  {renderSortHeader('status', 'Status', '10%', 'left')}
                 </tr>
               </thead>
               <tbody>
@@ -805,33 +805,33 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
 
                     return (
                       <tr key={order.id}>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontSize: '11px', whiteSpace: 'nowrap' }}>
                           <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{index + 1}</span>
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontSize: '11px' }}>
                           {order.dealer_order_date || order.created_at ? new Date(order.dealer_order_date || order.created_at).toLocaleDateString() : '-'}
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontWeight: 500, fontSize: '11px', color: 'var(--text-primary)' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontWeight: 500, fontSize: '11px', color: 'var(--text-primary)' }}>
                           {order.dealer_order_no || '-'}
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontWeight: 600, fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontWeight: 600, fontSize: '11px' }}>
                           {order.product_model ? order.product_model.model_name : '-'}
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontSize: '11px' }}>
                           {order.nc || '-'}
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontSize: '11px' }}>
                           {order.serial_number || '-'}
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontWeight: 500, fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontWeight: 500, fontSize: '11px' }}>
                           {order.reference_no || '-'}
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontSize: '11px' }}>
                           <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
                             {getOrderPort(order)}
                           </span>
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontSize: '11px' }}>
                           <button
                             onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
                             disabled={!hasCargo}
@@ -841,7 +841,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                             {t('dispatch.btn_dimension', 'cm / kg')}
                           </button>
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontSize: '11px' }}>
                           <button
                             type="button"
                             onClick={() => isCustomsCleared && openCustomsModal(order, customsClearanceDate)}
@@ -858,7 +858,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                             <CustomsIcon size={15} />
                           </button>
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontSize: '11px' }}>
                           <button
                             type="button"
                             onClick={() => hasPickup && openPickupModal(order)}
@@ -875,7 +875,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                             <Truck size={15} />
                           </button>
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontSize: '11px' }}>
                           <button
                             type="button"
                             onClick={() => isSummaryReady && openSummaryModal(order)}
@@ -892,7 +892,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                             <SummaryIcon size={15} />
                           </button>
                         </td>
-                        <td style={{ padding: '13px 12px', textAlign: 'center', fontSize: '11px' }}>
+                        <td style={{ padding: '13px 13px', textAlign: 'left', verticalAlign: 'middle', fontSize: '11px' }}>
                           <span style={{
                             display: 'inline-block', width: '95px', textAlign: 'center', padding: '4px 8px', borderRadius: '4px',
                             fontWeight: 600, whiteSpace: 'nowrap', fontSize: '11px',

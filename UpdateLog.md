@@ -1,11 +1,16 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-21] `[선적 트래킹]` 지도 선박 위치 마커 `10785759.svg` 아이콘 적용
+## [2026-12-21] `[선적 트래킹]` 지도 선박 위치 마커 `10785759.svg` 아이콘 적용 및 딜러포털 `[내 구매 내역]` 목록 왼쪽 정렬 적용
 
 ### 1. `[선적 트래킹]` 지도 선박 위치 원형 마커 내부 아이콘 `10785759.svg` 적용 (`frontend/src/components/TrackingMapboxWidget.jsx`)
 * **`VesselMarkerIcon` (`10785759.svg`) 컴포넌트 구현 및 원형 마커 교체 (`TrackingMapboxWidget.jsx`)**:
   * 기존 회전형 `Navigation` 화살표 대신 좌·우 돛 + 둥근 선체 컷아웃 구조의 `VesselMarkerIcon`(`fill="currentColor"`)을 구현하고, 전체 선적 글로벌 뷰 원형 마커(`28px`, `size={15}`)와 단일 선적 상세 뷰 원형 마커(`34px`, `size={18}`, 출항 전 `MapPin` 유지)에 정방향 배치로 적용.
   * 미사용 `Navigation` import 정리 및 `vite build`·번들 스모크 테스트 검증 완료.
+
+### 2. 딜러포털 `[내 구매 내역]` 전체 컬럼 왼쪽 정렬 일괄 적용 (`frontend/src/pages/dealer/DealerSalesArchive.jsx`)
+* **관리자 포털 `[판매 목록]`과 동일한 13개 전체 컬럼 헤더·본문 셀 왼쪽 정렬(`left`) 통일**:
+  * `renderSortHeader` 기본 정렬을 `'left'`로 변경하고, `*`, `Date`, `Order No`, `Model`, `NC`, `S/N`, `P/O`, `Port`, `Cargo`, `Customs`, `Pickup`, `Summary`, `Status` 전 컬럼의 `<th>`·`<td>`에 `textAlign: 'left'`를 적용.
+  * 모든 데이터 셀 좌우 여백을 테이블 헤더(`.data-table th`)와 동일한 `padding: '13px 13px'`(`verticalAlign: 'middle'`)로 통일해 헤더·데이터·버튼·상태 배지 수직 정렬을 일치시키고 `vite build` 프로덕션 빌드 검증 완료.
 
 ---
 
