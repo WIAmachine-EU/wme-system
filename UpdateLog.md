@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-22] `[선적 관리 & 업로드]` 선적내역 리스트 연도별 컬럼 폭 통일 및 `[주문 / 배송현황]` 타임라인 'NC' 상위 이동·'모델' 순수 모델명 표기
+## [2026-12-22] `[선적 관리 & 업로드]` 선적내역 리스트 연도별 컬럼 폭 통일 및 `[주문 / 배송현황]` 타임라인 'NC' 상위 이동·'모델' 순수 모델명 표기·모바일 UI 개선
 
 ### 1. `[선적 관리 & 업로드]` 좌측 '선적내역 리스트' 테이블 레이아웃 및 컬럼 폭 2026년 기준 고정 (`frontend/src/pages/admin/AdminShipmentUpload.jsx`)
 * **스크롤바 유무에 따른 가용 폭 차이 제거 (`scrollbarGutter: 'stable'`)**:
@@ -19,6 +19,12 @@
 ### 3. `[주문 / 배송현황]` 타임라인 '모델' 항목 모델 타입 제외 및 순수 모델명만 표기 (`frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/pages/dealer/DealerOrders.jsx`)
 * **관리자·RSM 및 딜러 포털 타임라인 `모델` 표기 간소화**:
   * `AdminDashboard.jsx` 및 `DealerOrders.jsx`의 데스크톱 테이블 `모델` 셀과 모바일 카드 상단에 표시되던 모델 타입(`product_model.category.name`, 예: `Horizontal Machining Center`, `Machining Center`) 하위 텍스트를 제거하고 순수 `product_model.model_name`(예: `HS5000 II`)만 노출되도록 정리(`vite build` 프로덕션 빌드 검증 완료).
+
+### 4. `[주문 / 배송현황]` 모바일 타임라인 상단 정보 3줄 재배치 및 진행상황 단계 간 연결 점 숨김 (`frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/index.css`)
+* **모바일 카드 상단 정보 배치 개편 (`AdminDashboard.jsx`)**:
+  * `.mobile-order-header`를 좌측 정렬 세로 3줄(`flexDirection: 'column'`) 구조로 변경해 **1행: 모델 / NC**, **2행: P/O / S/N**, **3행: 딜러** 순서로 재배치.
+* **모바일 `StepBar` 단계 간 연결 점 숨김 (`index.css`)**:
+  * `@media (max-width: 768px)`에서 `.step-connector`, `.step-connector .dot`, `.step-connector::after`를 `display: none !important;`로 숨겨 5단계 원형 아이콘 사이 작은 점이 노출되지 않도록 수정(`vite build` 프로덕션 빌드 검증 완료).
 
 ---
 
