@@ -1,5 +1,16 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-22] `[선적 관리 & 업로드]` 선적내역 리스트 연도별 컬럼 간격·좌/우 폭 통일
+
+### 1. `[선적 관리 & 업로드]` 좌측 '선적내역 리스트' 테이블 레이아웃 및 컬럼 폭 2026년 기준 고정 (`frontend/src/pages/admin/AdminShipmentUpload.jsx`)
+* **스크롤바 유무에 따른 가용 폭 차이 제거 (`scrollbarGutter: 'stable'`)**:
+  * 데이터 건수가 많은 연도(예: 2026년)에만 세로 스크롤바가 생기고 소수 건수 연도(예: 2025년)에는 스크롤바가 없어 좌/우 폭이 달라지던 문제를 방지하기 위해 테이블 스크롤 컨테이너(`maxHeight: '680px', overflowY: 'auto'`)에 `scrollbarGutter: 'stable'` 적용.
+* **테이블 고정 레이아웃 및 컬럼 비율 통일 (`tableLayout: 'fixed'`)**:
+  * `<table className="wia-table">`에 `tableLayout: 'fixed'`와 `minWidth: '470px'`를 적용해 연도별 B/L·선박명·항구명 텍스트 길이에 따라 컬럼 폭이 자동 재분배되지 않도록 고정.
+  * 2026년 화면 비율에 맞춰 `<colgroup>` 및 `<th>` 폭을 5개 컬럼 전체(`번호`/`No.` `9%`, `B/L 번호`/`B/L No.` `36%`, `ETD / ETA` `23%`, `도착지 항구`/`POD` `19%`, `장비개수`/`Units` `13%`)에 일괄 적용하고 헤더 `whiteSpace: 'nowrap'` 보강(`vite build` 프로덕션 빌드 검증 완료).
+
+---
+
 ## [2026-12-21] `[선적 트래킹]` 지도 선박 위치 마커 `10785759.svg` 아이콘 적용 및 딜러포털 `[내 구매 내역]` 목록 왼쪽 정렬 적용
 
 ### 1. `[선적 트래킹]` 지도 선박 위치 원형 마커 내부 아이콘 `10785759.svg` 적용 (`frontend/src/components/TrackingMapboxWidget.jsx`)

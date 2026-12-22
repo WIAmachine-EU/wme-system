@@ -748,15 +748,22 @@ export default function AdminShipmentUpload({ isMobileView }) {
           )}
 
           {/* 좌측 선적내역 테이블 본체 (5개 컬럼 구성) */}
-          <div style={{ overflowX: 'auto', maxHeight: '680px', overflowY: 'auto' }}>
-            <table className="wia-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', fontFamily: "'SUITE', sans-serif" }}>
+          <div style={{ overflowX: 'auto', maxHeight: '680px', overflowY: 'auto', scrollbarGutter: 'stable' }}>
+            <table className="wia-table" style={{ width: '100%', minWidth: '470px', tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '0.85rem', fontFamily: "'SUITE', sans-serif" }}>
+              <colgroup>
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '36%' }} />
+                <col style={{ width: '23%' }} />
+                <col style={{ width: '19%' }} />
+                <col style={{ width: '13%' }} />
+              </colgroup>
               <thead style={{ position: 'sticky', top: 0, zIndex: 2, backgroundColor: 'var(--bg-secondary, #f8fafc)', fontFamily: "'SUITE', sans-serif" }}>
                 <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
-                  <th style={{ width: '45px', textAlign: 'center', padding: '10px 8px', color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif" }}>{isKo ? '번호' : 'No.'}</th>
-                  <th style={{ textAlign: 'left', padding: '10px 10px', color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif" }}>{isKo ? 'B/L 번호' : 'B/L No.'}</th>
-                  <th style={{ textAlign: 'center', padding: '10px 8px', color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif" }}>ETD / ETA</th>
-                  <th style={{ textAlign: 'center', padding: '10px 10px', color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif", whiteSpace: 'nowrap' }}>{isKo ? '도착지 항구' : 'POD'}</th>
-                  <th style={{ textAlign: 'center', padding: '10px 10px', color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif", whiteSpace: 'nowrap' }}>{isKo ? '장비개수' : 'Units'}</th>
+                  <th style={{ width: '9%', textAlign: 'center', padding: '10px 8px', color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif", whiteSpace: 'nowrap' }}>{isKo ? '번호' : 'No.'}</th>
+                  <th style={{ width: '36%', textAlign: 'left', padding: '10px 10px', color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif", whiteSpace: 'nowrap' }}>{isKo ? 'B/L 번호' : 'B/L No.'}</th>
+                  <th style={{ width: '23%', textAlign: 'center', padding: '10px 8px', color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif", whiteSpace: 'nowrap' }}>ETD / ETA</th>
+                  <th style={{ width: '19%', textAlign: 'center', padding: '10px 10px', color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif", whiteSpace: 'nowrap' }}>{isKo ? '도착지 항구' : 'POD'}</th>
+                  <th style={{ width: '13%', textAlign: 'center', padding: '10px 10px', color: 'var(--text-secondary)', fontFamily: "'SUITE', sans-serif", whiteSpace: 'nowrap' }}>{isKo ? '장비개수' : 'Units'}</th>
                 </tr>
               </thead>
               <tbody style={{ fontFamily: "'SUITE', sans-serif" }}>
