@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-22] `[선적 관리 & 업로드]` 선적내역 리스트 연도별 컬럼 폭 통일 및 `[주문 / 배송현황]` 타임라인 'NC' 상위 이동·'모델' 순수 모델명 표기·모바일 UI 개선
+## [2026-12-22] `[선적 관리 & 업로드]` 선적내역 리스트 연도별 컬럼 폭 통일 및 `[주문 / 배송현황]` 타임라인 'NC' 상위 이동·'모델' 순수 모델명 표기·모바일 UI 개선(관리자·RSM·딜러)
 
 ### 1. `[선적 관리 & 업로드]` 좌측 '선적내역 리스트' 테이블 레이아웃 및 컬럼 폭 2026년 기준 고정 (`frontend/src/pages/admin/AdminShipmentUpload.jsx`)
 * **스크롤바 유무에 따른 가용 폭 차이 제거 (`scrollbarGutter: 'stable'`)**:
@@ -25,6 +25,12 @@
   * `.mobile-order-header`를 좌측 정렬 세로 3줄(`flexDirection: 'column'`) 구조로 변경해 **1행: 모델 / NC**, **2행: P/O / S/N**, **3행: 딜러** 순서로 재배치.
 * **모바일 `StepBar` 단계 간 연결 점 숨김 (`index.css`)**:
   * `@media (max-width: 768px)`에서 `.step-connector`, `.step-connector .dot`, `.step-connector::after`를 `display: none !important;`로 숨겨 5단계 원형 아이콘 사이 작은 점이 노출되지 않도록 수정(`vite build` 프로덕션 빌드 검증 완료).
+
+### 5. 딜러 포털 `[주문 / 배송현황]` 모바일 상단 헤더 3줄 레이아웃 적용 및 모바일 `StepBar` 연결 점 숨김 보강 (`frontend/src/pages/dealer/DealerOrders.jsx`, `frontend/src/components/StepBar.jsx`, `frontend/src/index.css`, `frontend/src/pages/admin/AdminDashboard.jsx`)
+* **딜러 포털 모바일 카드 상단 정보 3줄 재배치 (`DealerOrders.jsx`)**:
+  * `.mobile-order-header`를 관리자·RSM 포털과 동일한 좌측 정렬 세로 3줄 구조(**1행: 모델 / NC**, **2행: P/O / S/N**, **3행: 딜러**)로 통일하고, 모바일 확장 상세 영역 중복 `NC` 줄 정리 및 `filteredOrders`에 `o.nc` 검색 연동 추가.
+* **모바일 `StepBar` 연결 점 DOM·CSS 이중 숨김 (`StepBar.jsx`, `index.css`, `DealerOrders.jsx`, `AdminDashboard.jsx`)**:
+  * `StepBar`에 `isMobile = false` prop을 추가해 `isMobileView` 환경에서는 `.step-connector` 자체를 렌더링하지 않도록 개선하고(데스크톱 유지), `index.css`에 `.mobile-cards-grid .step-connector` 숨김 규칙을 추가해 딜러 포털 및 관리자·RSM 모바일 카드 모두에서 단계 간 연결 점이 확실히 미노출되도록 보강(`vite build` 프로덕션 빌드 검증 완료).
 
 ---
 

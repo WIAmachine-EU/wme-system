@@ -19,7 +19,7 @@ const ProductionIcon = ({ size = 18 }) => (
   </svg>
 );
 
-export default function StepBar({ currentStatus }) {
+export default function StepBar({ currentStatus, isMobile = false }) {
   const { t } = useTranslation();
 
   const STEPS = [
@@ -52,7 +52,7 @@ export default function StepBar({ currentStatus }) {
               <IconComponent size={18} strokeWidth={1.5} />
             </div>
             <span className={labelClass} style={isActive ? { color: 'var(--step-color)', fontWeight: 800 } : {}}>{step.label}</span>
-            {index < STEPS.length - 1 && (
+            {!isMobile && index < STEPS.length - 1 && (
               <div className="step-connector">
                 <span className="dot"></span>
                 <span className="dot"></span>

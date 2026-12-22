@@ -539,6 +539,12 @@ input[type="date"]::-webkit-datetime-edit-year-field {
   border-color: var(--step-color);
 }
 
+.mobile-cards-grid .step-connector,
+.mobile-cards-grid .step-connector .dot,
+.mobile-cards-grid .step-connector::after {
+  display: none !important;
+}
+
 @media (max-width: 768px) {
   .step-dot {
     width: 45px;

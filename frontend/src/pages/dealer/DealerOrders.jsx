@@ -140,6 +140,7 @@ export default function DealerOrders({ isMobileView, dealerCompanyId, dealerComp
 
   const filteredOrders = orders.filter(o => {
     const matchesQuery = o.reference_no.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (o.nc && o.nc.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (o.product_model && o.product_model.model_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (o.serial_number && o.serial_number.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesStatus = selectedStatusFilter === 'ALL' || o.current_status === selectedStatusFilter;
@@ -333,23 +334,41 @@ export default function DealerOrders({ isMobileView, dealerCompanyId, dealerComp
             ) : (
               sortedOrders.map(order => (
                 <div key={order.id} className="mobile-order-card" onClick={() => toggleRow(order.id)} style={{ cursor: 'pointer' }}>
-                  <div className="mobile-order-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                    <div style={{ flex: 1, textAlign: 'left' }}>
-                      <div style={{ fontSize: '1.0rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  <div
+                    className="mobile-order-header"
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      gap: '6px',
+                      marginBottom: '12px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                         {order.product_model ? order.product_model.model_name : 'Unknown Model'}
-                      </div>
+                      </span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>/</span>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', background: 'var(--bg-input)', padding: '1px 7px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
+                        {order.nc || '-'}
+                      </span>
                     </div>
-                    <div style={{ flex: 1, textAlign: 'center' }}>
-                      <div style={{ fontWeight: 700, fontSize: '1.0rem', color: 'var(--accent-cyan)' }}>{order.reference_no}</div>
-                      <div style={{ fontSize: '1.0rem', color: 'var(--text-secondary)' }}>{order.serial_number || '미발급'}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '0.95rem' }}>
+                      <span style={{ fontWeight: 700, color: 'var(--accent-cyan)' }}>
+                        {order.reference_no || '-'}
+                      </span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>/</span>
+                      <span style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>
+                        {order.serial_number || '-'}
+                      </span>
                     </div>
-                    <div style={{ flex: 1, textAlign: 'right' }}>
-                      <span style={{ fontSize: '1.0rem', color: '#000000', fontWeight: 600 }}>REFERENCE NO.</span>
+                    <div style={{ fontSize: '0.95rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+                      {order.dealer_company ? order.dealer_company.name : (dealerCompanyName || '-')}
                     </div>
                   </div>
 
                   <div style={{ marginBottom: '12px' }} onClick={e => e.stopPropagation()}>
-                    <StepBar currentStatus={order.current_status} />
+                    <StepBar currentStatus={order.current_status} isMobile={isMobileView} />
                   </div>
 
                   <div className="mobile-order-meta" style={{ flexDirection: 'column', gap: '8px' }}>
@@ -392,7 +411,6 @@ export default function DealerOrders({ isMobileView, dealerCompanyId, dealerComp
                     <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed var(--border-color)', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)' }} onClick={e => e.stopPropagation()}>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>{t('menu1.order_date', 'Order Date')}:</strong> <span>{order.dealer_order_date ? new Date(order.dealer_order_date).toLocaleDateString() : '-'}</span></div>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>{t('menu1.dealer_order_no', 'Dealer Order No')}:</strong> <span>{order.dealer_order_no || '-'}</span></div>
-                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>NC:</strong> <span>{order.nc || 'F0iP'}</span></div>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>S/O:</strong> <span>{order.so_no || '-'}</span></div>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>Spec:</strong> <span>{order.detail_spec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}</span></div>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>Incoterms:</strong> <span>{order.incoterms || '-'}</span></div>

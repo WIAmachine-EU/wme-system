@@ -828,7 +828,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                   </div>
 
                   <div style={{ marginBottom: '12px' }} onClick={e => e.stopPropagation()}>
-                    <StepBar currentStatus={order.current_status} />
+                    <StepBar currentStatus={order.current_status} isMobile={isMobileView} />
                   </div>
 
                   <div className="mobile-order-meta" style={{ flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
