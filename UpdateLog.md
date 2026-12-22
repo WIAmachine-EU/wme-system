@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-22] `[선적 관리 & 업로드]` 선적내역 리스트 연도별 컬럼 폭 통일 및 `[주문 / 배송현황]` 타임라인 'NC' 항목 상위 이동
+## [2026-12-22] `[선적 관리 & 업로드]` 선적내역 리스트 연도별 컬럼 폭 통일 및 `[주문 / 배송현황]` 타임라인 'NC' 상위 이동·'모델' 순수 모델명 표기
 
 ### 1. `[선적 관리 & 업로드]` 좌측 '선적내역 리스트' 테이블 레이아웃 및 컬럼 폭 2026년 기준 고정 (`frontend/src/pages/admin/AdminShipmentUpload.jsx`)
 * **스크롤바 유무에 따른 가용 폭 차이 제거 (`scrollbarGutter: 'stable'`)**:
@@ -15,6 +15,10 @@
   * 본문 셀은 `{order.nc || '-'}`(`whiteSpace: 'nowrap'`)로 표시하고, 하단 확장 상세 영역(데스크톱·모바일)에서 중복 `NC` 줄을 제거했으며 모바일 카드 상단 `모델` 옆에도 `NC` 배지를 배치.
 * **정렬·검색 및 다국어(`i18n`) 연동**:
   * `filteredOrders` 검색 대상에 `o.nc` 추가, `sortedOrders` 및 정렬 드롭다운(`nc_asc` / `nc_desc`)에 `NC` 정렬 지원 추가, 한·영 번역 JSON `menu1.header_nc` 추가(`vite build`·JSON 문법 검증 완료).
+
+### 3. `[주문 / 배송현황]` 타임라인 '모델' 항목 모델 타입 제외 및 순수 모델명만 표기 (`frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/pages/dealer/DealerOrders.jsx`)
+* **관리자·RSM 및 딜러 포털 타임라인 `모델` 표기 간소화**:
+  * `AdminDashboard.jsx` 및 `DealerOrders.jsx`의 데스크톱 테이블 `모델` 셀과 모바일 카드 상단에 표시되던 모델 타입(`product_model.category.name`, 예: `Horizontal Machining Center`, `Machining Center`) 하위 텍스트를 제거하고 순수 `product_model.model_name`(예: `HS5000 II`)만 노출되도록 정리(`vite build` 프로덕션 빌드 검증 완료).
 
 ---
 

@@ -804,9 +804,6 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                           {order.nc || '-'}
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--accent-blue)' }}>
-                        {order.product_model && order.product_model.category ? order.product_model.category.name : ''}
-                      </div>
                     </div>
                     <div style={{ flex: 1, textAlign: 'center' }}>
                       <div style={{ fontWeight: 700, fontSize: '1.0rem', color: 'var(--accent-cyan)' }}>{order.reference_no}</div>
@@ -996,7 +993,6 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px' }}>
                             <div style={{ fontWeight: 600 }}>{order.product_model ? order.product_model.model_name : 'Unknown Model'}</div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{order.product_model && order.product_model.category ? order.product_model.category.name : 'Machining Center'}</div>
                           </td>
                           <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', whiteSpace: 'nowrap' }}>
                             <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{order.nc || '-'}</div>
