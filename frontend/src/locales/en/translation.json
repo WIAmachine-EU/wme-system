@@ -82,6 +82,7 @@
   "menu1": {
     "header_no": "*",
     "header_model": "Model",
+    "header_nc": "NC",
     "header_po": "P/O",
     "header_dealer": "Dealer",
     "header_packing": "Packing",

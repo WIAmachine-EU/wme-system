@@ -510,6 +510,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
 
   const filteredOrders = orders.filter(o => {
     const matchesQuery = o.reference_no.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (o.nc && o.nc.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (o.product_model && o.product_model.model_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (o.serial_number && o.serial_number.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (o.dealer_company && o.dealer_company.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
@@ -539,6 +540,10 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
       case 'model':
         valA = a.product_model?.model_name || '';
         valB = b.product_model?.model_name || '';
+        break;
+      case 'nc':
+        valA = a.nc || '';
+        valB = b.nc || '';
         break;
       case 'po':
         valA = a.reference_no || '';
@@ -761,6 +766,8 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
               <option value="">{t('common.sort_default', '기본 정렬')}</option>
               <option value="model_asc">{t('menu1.header_model')} ▲ {t('common.sort_asc', '(오름차순)')}</option>
               <option value="model_desc">{t('menu1.header_model')} ▼ {t('common.sort_desc', '(내림차순)')}</option>
+              <option value="nc_asc">{t('menu1.header_nc', 'NC')} ▲</option>
+              <option value="nc_desc">{t('menu1.header_nc', 'NC')} ▼</option>
               <option value="po_asc">{t('menu1.header_po')} ▲</option>
               <option value="po_desc">{t('menu1.header_po')} ▼</option>
               <option value="dealer_asc">{t('menu1.header_dealer')} ▲</option>
@@ -789,8 +796,13 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                 <div key={order.id} className="mobile-order-card" onClick={() => toggleRow(order.id)} style={{ cursor: 'pointer' }}>
                   <div className="mobile-order-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
                     <div style={{ flex: 1, textAlign: 'left' }}>
-                      <div style={{ fontSize: '1.0rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {order.product_model ? order.product_model.model_name : 'Unknown Model'}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <div style={{ fontSize: '1.0rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          {order.product_model ? order.product_model.model_name : 'Unknown Model'}
+                        </div>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', background: 'var(--bg-input)', padding: '1px 6px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
+                          {order.nc || '-'}
+                        </span>
                       </div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--accent-blue)' }}>
                         {order.product_model && order.product_model.category ? order.product_model.category.name : ''}
@@ -920,7 +932,6 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                     <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed var(--border-color)', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)' }} onClick={e => e.stopPropagation()}>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>{t('menu1.order_date', '딜러발주 일자')}:</strong> <span>{order.dealer_order_date ? new Date(order.dealer_order_date).toLocaleDateString() : '-'}</span></div>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>{t('menu1.dealer_order_no', 'Dealer Order No')}:</strong> <span>{order.dealer_order_no || '-'}</span></div>
-                      <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>NC:</strong> <span>{order.nc || '-'}</span></div>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>{t('menu2.detail_so', 'S/O')}:</strong> <span>{order.so_no || '-'}</span></div>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>Spec:</strong> <span>{order.detail_spec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}</span></div>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '115px', flexShrink: 0 }}>Shipment Target:</strong> <span style={{ display: 'inline-flex', alignItems: 'center' }}>{order.delivery_request_date || '-'}{renderTrafficLight(order.delivery_request_date)}</span></div>
@@ -944,12 +955,13 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                   >
                     {t('menu1.header_no')}
                   </th>
-                  {renderSortHeader('model', t('menu1.header_model'), '11%', 'left')}
-                  {renderSortHeader('po', t('menu1.header_po'), '12.5%', 'left')}
-                  {renderSortHeader('dealer', t('menu1.header_dealer'), '10%', 'left')}
-                  {renderSortHeader('packing', t('menu1.header_packing', '포장예정'), '10.5%', 'left')}
-                  {renderSortHeader('status', t('menu1.header_status'), '30%', 'center')}
-                  {renderSortHeader('port', t('menu1.header_port'), '13%', 'left')}
+                  {renderSortHeader('model', t('menu1.header_model'), '10%', 'left')}
+                  {renderSortHeader('nc', t('menu1.header_nc', 'NC'), '6%', 'left')}
+                  {renderSortHeader('po', t('menu1.header_po'), '11%', 'left')}
+                  {renderSortHeader('dealer', t('menu1.header_dealer'), '9%', 'left')}
+                  {renderSortHeader('packing', t('menu1.header_packing', '포장예정'), '10%', 'left')}
+                  {renderSortHeader('status', t('menu1.header_status'), '29%', 'center')}
+                  {renderSortHeader('port', t('menu1.header_port'), '12%', 'left')}
                   {currentRole === 'RSM' ? (
                     <th style={{ width: '10%', textAlign: 'center', fontWeight: 'bold' }}>
                       {t('dealer_orders.header_tracking', '화물추적')}
@@ -963,9 +975,9 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</td></tr>
+                  <tr><td colSpan={9} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</td></tr>
                 ) : sortedOrders.length === 0 ? (
-                  <tr><td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.no_orders', 'No orders found.')}</td></tr>
+                  <tr><td colSpan={9} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.no_orders', 'No orders found.')}</td></tr>
                 ) : (
                   sortedOrders.map((order, index) => {
                     const showSchedule = !['CONFIRMED', 'IN_PRODUCTION'].includes(order.current_status);
@@ -985,6 +997,9 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px' }}>
                             <div style={{ fontWeight: 600 }}>{order.product_model ? order.product_model.model_name : 'Unknown Model'}</div>
                             <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{order.product_model && order.product_model.category ? order.product_model.category.name : 'Machining Center'}</div>
+                          </td>
+                          <td style={{ textAlign: 'left', borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{order.nc || '-'}</div>
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '5px', paddingTop: '5px' }}>
                             <div style={{ fontWeight: 600 }}>
@@ -1113,7 +1128,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                         </tr>
                         {expandedRows.has(order.id) && (
                           <tr>
-                            <td colSpan={8} style={{ backgroundColor: 'var(--bg-card)', paddingTop: '8px', borderTop: '1px dashed var(--border-color)', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
+                            <td colSpan={9} style={{ backgroundColor: 'var(--bg-card)', paddingTop: '8px', borderTop: '1px dashed var(--border-color)', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', paddingLeft: '8px' }}>
                                 <div style={{
                                   fontSize: '0.8rem',
@@ -1127,7 +1142,6 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                                     <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu1.order_date', '딜러발주 일자')}:</span> {order.dealer_order_date ? new Date(order.dealer_order_date).toLocaleDateString() : '-'}</div>
                                     <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu1.dealer_order_no', '딜러 주문번호')}:</span> {order.dealer_order_no || '-'}</div>
                                   </div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>NC:</span> {order.nc || 'F0iP'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>S/O:</span> {order.so_no || '-'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>Spec:</span> {order.detail_spec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}</div>
                                 </div>

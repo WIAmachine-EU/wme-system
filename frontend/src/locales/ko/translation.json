@@ -82,6 +82,7 @@
   "menu1": {
     "header_no": "*",
     "header_model": "모델",
+    "header_nc": "NC",
     "header_po": "발주번호",
     "header_dealer": "딜러",
     "header_packing": "포장예정",

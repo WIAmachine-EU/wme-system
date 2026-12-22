@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-22] `[선적 관리 & 업로드]` 선적내역 리스트 연도별 컬럼 간격·좌/우 폭 통일
+## [2026-12-22] `[선적 관리 & 업로드]` 선적내역 리스트 연도별 컬럼 폭 통일 및 `[주문 / 배송현황]` 타임라인 'NC' 항목 상위 이동
 
 ### 1. `[선적 관리 & 업로드]` 좌측 '선적내역 리스트' 테이블 레이아웃 및 컬럼 폭 2026년 기준 고정 (`frontend/src/pages/admin/AdminShipmentUpload.jsx`)
 * **스크롤바 유무에 따른 가용 폭 차이 제거 (`scrollbarGutter: 'stable'`)**:
@@ -8,6 +8,13 @@
 * **테이블 고정 레이아웃 및 컬럼 비율 통일 (`tableLayout: 'fixed'`)**:
   * `<table className="wia-table">`에 `tableLayout: 'fixed'`와 `minWidth: '470px'`를 적용해 연도별 B/L·선박명·항구명 텍스트 길이에 따라 컬럼 폭이 자동 재분배되지 않도록 고정.
   * 2026년 화면 비율에 맞춰 `<colgroup>` 및 `<th>` 폭을 5개 컬럼 전체(`번호`/`No.` `9%`, `B/L 번호`/`B/L No.` `36%`, `ETD / ETA` `23%`, `도착지 항구`/`POD` `19%`, `장비개수`/`Units` `13%`)에 일괄 적용하고 헤더 `whiteSpace: 'nowrap'` 보강(`vite build` 프로덕션 빌드 검증 완료).
+
+### 2. `[주문 / 배송현황]` 타임라인 리스트 'NC' 항목 상위 이동 및 컬럼 구성 순서 변경 (`frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/locales/ko|en/translation.json`)
+* **상위 테이블 컬럼 순서 개편 (`* → 모델 → NC → 발주번호 → 딜러 → 포장예정 → 진행 상황 → 도착지 / 일정 → 상태 설정`)**:
+  * 기존 확장 상세 영역(하단)에만 노출되던 `NC` 항목을 상위 테이블 `모델`과 `발주번호` 사이(3번째 컬럼, 폭 `6%`, 왼쪽 정렬)로 이동해 9개 컬럼(`3% / 10% / 6% / 11% / 9% / 10% / 29% / 12% / 10%`, RSM은 마지막 컬럼 `화물추적` 유지)으로 재구성하고, 로딩·빈 목록·상세 확장 행 `colSpan={8}` → `colSpan={9}` 일괄 갱신.
+  * 본문 셀은 `{order.nc || '-'}`(`whiteSpace: 'nowrap'`)로 표시하고, 하단 확장 상세 영역(데스크톱·모바일)에서 중복 `NC` 줄을 제거했으며 모바일 카드 상단 `모델` 옆에도 `NC` 배지를 배치.
+* **정렬·검색 및 다국어(`i18n`) 연동**:
+  * `filteredOrders` 검색 대상에 `o.nc` 추가, `sortedOrders` 및 정렬 드롭다운(`nc_asc` / `nc_desc`)에 `NC` 정렬 지원 추가, 한·영 번역 JSON `menu1.header_nc` 추가(`vite build`·JSON 문법 검증 완료).
 
 ---
 
