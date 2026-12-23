@@ -356,7 +356,33 @@ export default function OrderSummaryModal({
           </div>
         </div>
 
-        {/* Section 2: 물류·운송 및 창고/픽업 정보 */}
+        {/* Section 2: 정산 (인보이스) 정보 — WME 구매가(price) 절대 미노출, 판매가(sales_price)만 표기 */}
+        <div style={sectionCardStyle}>
+          <div style={sectionHeaderStyle}>
+            <Receipt size={16} color="rgb(10, 28, 143)" />
+            <span>{t('dealer_sales_archive.summary_section_settlement', '정산 및 인보이스 정보')}</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
+            <div style={infoItemStyle}>
+              <span style={labelStyle}>{t('dealer_sales_archive.summary_invoice_month', '인보이스 발행월 (Invoice)')}</span>
+              <span style={{ ...valueStyle, color: 'rgb(10, 28, 143)', fontWeight: 700, fontSize: '0.96rem' }}>
+                {order.sales_month || '-'}
+              </span>
+            </div>
+            <div style={infoItemStyle}>
+              <span style={labelStyle}>{t('dealer_sales_archive.summary_selling_price', '구매 금액 (Amount €)')}</span>
+              <span style={{ ...valueStyle, fontWeight: 700, fontSize: '0.96rem' }}>
+                {formatEuroPrice(order.sales_price)}
+              </span>
+            </div>
+            <div style={infoItemStyle}>
+              <span style={labelStyle}>{t('dealer_sales_archive.summary_process_status', '진행 상태')}</span>
+              <span style={{ ...valueStyle, color: '#059669', fontWeight: 700 }}>Complete</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 3: 물류 · 통관 및 픽업 정보 */}
         <div style={sectionCardStyle}>
           <div style={sectionHeaderStyle}>
             <Truck size={16} color="rgb(10, 28, 143)" />
@@ -440,32 +466,6 @@ export default function OrderSummaryModal({
               ))}
             </div>
           )}
-        </div>
-
-        {/* Section 3: 정산 (인보이스) 정보 — WME 구매가(price) 절대 미노출, 판매가(sales_price)만 표기 */}
-        <div style={sectionCardStyle}>
-          <div style={sectionHeaderStyle}>
-            <Receipt size={16} color="rgb(10, 28, 143)" />
-            <span>{t('dealer_sales_archive.summary_section_settlement', '정산 및 인보이스 정보')}</span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
-            <div style={infoItemStyle}>
-              <span style={labelStyle}>{t('dealer_sales_archive.summary_invoice_month', '인보이스 발행월 (Invoice)')}</span>
-              <span style={{ ...valueStyle, color: 'rgb(10, 28, 143)', fontWeight: 700, fontSize: '0.96rem' }}>
-                {order.sales_month || '-'}
-              </span>
-            </div>
-            <div style={infoItemStyle}>
-              <span style={labelStyle}>{t('dealer_sales_archive.summary_selling_price', '구매 금액 (Amount €)')}</span>
-              <span style={{ ...valueStyle, fontWeight: 700, fontSize: '0.96rem' }}>
-                {formatEuroPrice(order.sales_price)}
-              </span>
-            </div>
-            <div style={infoItemStyle}>
-              <span style={labelStyle}>{t('dealer_sales_archive.summary_process_status', '진행 상태')}</span>
-              <span style={{ ...valueStyle, color: '#059669', fontWeight: 700 }}>Complete</span>
-            </div>
-          </div>
         </div>
 
         {/* Section 4: 서류 다운로드 (인보이스 PDF + 창고 출고증 PDF) */}
