@@ -263,9 +263,13 @@ def _update_db(
                     dimensions=data.get("dimensions"),
                     net_weight=str(data.get("net_weight")) if data.get("net_weight") is not None else None,
                     gross_weight=str(data.get("gross_weight")) if data.get("gross_weight") is not None else None,
+                    source=models.CARGO_SOURCE_PDF_RECEIPT,
                 )
                 db.add(new_cargo)
                 saved_cargo_details += 1
+            elif existing.source == models.CARGO_SOURCE_EXCEL_BULK:
+                # 기존 엑셀 대량 업로드 화물정보만 있던 장비에 정식 창고 입고증 PDF가 업로드되면 출처를 PDF 입고증으로 승격
+                existing.source = models.CARGO_SOURCE_PDF_RECEIPT
 
             updated_sns.add(norm_sn)
 

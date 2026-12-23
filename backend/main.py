@@ -77,6 +77,11 @@ from utils.order_status_sync import (
     derive_auto_order_status,
     get_latest_manual_rollbacks,
     normalize_legacy_unscheduled_shipping_orders,
+    warehouse_receipt_cargo_filter,
+)
+from utils.cargo_excel_upload import (
+    cargo_detail_sort_key,
+    import_cargo_details_from_excel,
 )
 
 app = FastAPI(
@@ -570,6 +575,7 @@ def on_startup():
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}packing_date VARCHAR",
             f"ALTER TABLE custom_users ADD COLUMN {if_not_exists}last_login_at {timestamp_type}",
             f"ALTER TABLE custom_users ADD COLUMN {if_not_exists}anonymized_at {timestamp_type}",
+            f"ALTER TABLE cargo_details ADD COLUMN {if_not_exists}source VARCHAR",
         ]:
             try:
                 db.execute(text(col_def))
@@ -2072,7 +2078,8 @@ def update_order_info(
                 db.query(models.CargoDetail.id)
                 .filter(
                     func.upper(func.trim(models.CargoDetail.serial_number))
-                    == str(order.serial_number).strip().upper()
+                    == str(order.serial_number).strip().upper(),
+                    warehouse_receipt_cargo_filter(),
                 )
                 .first()
                 is not None
@@ -4225,7 +4232,64 @@ def get_cargo_detail(
     ).all()
     if not cargo_details:
         raise HTTPException(status_code=404, detail="Cargo detail not found for this S/N")
+    cargo_details.sort(key=cargo_detail_sort_key)
     return cargo_details
+
+
+@app.post("/api/upload/excel-cargo")
+async def upload_excel_cargo_bulk(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: models.CustomUser = Depends(_require_admin_user),
+):
+    """
+    [관리자 전용] 화물정보(Cargo Details) 엑셀 대량 업로드 API.
+    - 표준 헤더: Dealer - S/O - Model - S/N - P/O - Item - Box No - Dimension (L/W/H mm) - NW(kg) - GW(kg)
+    - Dimension(mm)은 cm 규격('L x W x H CM')으로 자동 변환하여 저장합니다.
+    - 순수 화물정보 등록 전용(source='EXCEL_BULK')으로 주문 진행상황을 변경하지 않으며,
+      기존 동일 (S/N + Item + Box No) 데이터는 유지(중복 건너뛰기)합니다.
+    """
+    filename = (file.filename or "").strip()
+    if not filename.lower().endswith((".xlsx", ".xls")):
+        return {
+            "status": "error",
+            "message": "엑셀 파일(.xlsx, .xls)만 업로드 가능합니다.",
+            "total_rows": 0,
+            "inserted_count": 0,
+            "skipped_duplicates": 0,
+            "error_count": 1,
+            "errors": ["지원 형식: .xlsx, .xls"],
+            "warnings": [],
+        }
+
+    content = await file.read()
+    if not content:
+        return {
+            "status": "error",
+            "message": "업로드된 파일이 비어 있습니다.",
+            "total_rows": 0,
+            "inserted_count": 0,
+            "skipped_duplicates": 0,
+            "error_count": 1,
+            "errors": ["파일 내용을 확인해주세요."],
+            "warnings": [],
+        }
+
+    try:
+        return import_cargo_details_from_excel(content, filename, db)
+    except Exception as e:
+        db.rollback()
+        logger.error(f"[Cargo Excel Bulk] Upload failed for {filename}: {e}")
+        return {
+            "status": "error",
+            "message": f"화물정보 엑셀 처리 중 오류가 발생했습니다: {str(e)}",
+            "total_rows": 0,
+            "inserted_count": 0,
+            "skipped_duplicates": 0,
+            "error_count": 1,
+            "errors": [str(e)],
+            "warnings": [],
+        }
 
 # ==========================================
 # 12. Cloudflare R2 Webhook (AI Data Extraction)

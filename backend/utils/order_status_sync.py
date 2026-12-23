@@ -31,6 +31,7 @@ import logging
 import re
 from typing import Any, Dict, Iterable, Optional, Set, Tuple
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 import models
@@ -82,6 +83,19 @@ _PACKED_STATUS_TOKENS: Set[str] = {
     "PACKED",
     "포장완료",
 }
+
+
+def warehouse_receipt_cargo_filter():
+    """
+    창고 입고증 PDF(Einlagerungsmeldung) 기반 CargoDetail만 선별하는 필터.
+    화물정보 엑셀 대량 업로드('EXCEL_BULK')로 등록된 순수 제원 데이터는
+    5단계 타임라인 자동 [입고(IN_STOCK)] 승격 트리거에서 제외합니다.
+    (기존 레거시 행 source IS NULL은 입고증 PDF로 간주해 하위 호환 유지)
+    """
+    return or_(
+        models.CargoDetail.source.is_(None),
+        models.CargoDetail.source != models.CARGO_SOURCE_EXCEL_BULK,
+    )
 
 
 def _clean_packing_str(val: Any) -> str:
@@ -522,13 +536,16 @@ def auto_sync_timeline_orders(
 
     ref_now = _to_naive_utc(now_utc) or datetime.utcnow()
 
-    # 입고증 PDF 업로드로 이미 CargoDetail이 등록된 S/N 집합 1회 조회 (N+1 방지)
+    # 입고증 PDF 업로드로 이미 CargoDetail이 등록된 S/N 집합 1회 조회 (N+1 방지, EXCEL_BULK 제외)
     has_any_sn = any(o.serial_number and str(o.serial_number).strip() for o in candidates)
     cargo_sns: Set[str] = set()
     if has_any_sn:
         cargo_sns = {
             str(row[0]).strip().upper()
-            for row in db.query(models.CargoDetail.serial_number).distinct().all()
+            for row in db.query(models.CargoDetail.serial_number)
+            .filter(warehouse_receipt_cargo_filter())
+            .distinct()
+            .all()
             if row[0] and str(row[0]).strip()
         }
 
@@ -719,7 +736,10 @@ def normalize_legacy_unscheduled_shipping_orders(
     if has_any_sn:
         cargo_sns = {
             str(row[0]).strip().upper()
-            for row in db.query(models.CargoDetail.serial_number).distinct().all()
+            for row in db.query(models.CargoDetail.serial_number)
+            .filter(warehouse_receipt_cargo_filter())
+            .distinct()
+            .all()
             if row[0] and str(row[0]).strip()
         }
 

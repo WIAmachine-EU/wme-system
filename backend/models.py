@@ -319,6 +319,10 @@ class BusinessPlan(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
+CARGO_SOURCE_PDF_RECEIPT = "PDF_RECEIPT"
+CARGO_SOURCE_EXCEL_BULK = "EXCEL_BULK"
+
+
 class CargoDetail(Base):
     __tablename__ = "cargo_details"
 
@@ -332,6 +336,8 @@ class CargoDetail(Base):
     gross_weight = Column(String, nullable=True)
     cbm = Column(String, nullable=True)
     packages_count = Column(Integer, nullable=True)
+    # 등록 출처: 'PDF_RECEIPT' (창고 입고증 PDF - 자동 입고 전환 트리거) vs 'EXCEL_BULK' (화물정보 엑셀 대량 업로드 - 순수 제원 등록 전용)
+    source = Column(String, nullable=True, default=CARGO_SOURCE_PDF_RECEIPT)
 
 class OrderDocument(Base):
     __tablename__ = "order_documents"

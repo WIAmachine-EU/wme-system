@@ -103,6 +103,11 @@ export default function UploadSettings({ onOpenErpSync }) {
   const [pdfUploadResult, setPdfUploadResult] = useState(null);
   const [pdfUploading, setPdfUploading] = useState(false);
 
+  // 화물정보 엑셀 대량 업로드 상태
+  const [selectedCargoExcelFile, setSelectedCargoExcelFile] = useState(null);
+  const [cargoExcelResult, setCargoExcelResult] = useState(null);
+  const [cargoExcelUploading, setCargoExcelUploading] = useState(false);
+
   // 재고 엑셀 업로드 모달 상태
   const [stockModalOpen, setStockModalOpen] = useState(false);
 
@@ -221,6 +226,41 @@ export default function UploadSettings({ onOpenErpSync }) {
       setPdfUploadResult({ status: 'error', message: '서버 통신 중 오류가 발생했습니다.' });
     } finally {
       setPdfUploading(false);
+    }
+  };
+
+  const handleCargoExcelUpload = async (e) => {
+    e.preventDefault();
+    if (!selectedCargoExcelFile) {
+      return alert(isKo ? "업로드할 화물정보 엑셀 파일(.xlsx, .xls)을 선택해주세요." : "Please select a cargo Excel file (.xlsx, .xls).");
+    }
+
+    setCargoExcelUploading(true);
+    setCargoExcelResult(null);
+    const formData = new FormData();
+    formData.append('file', selectedCargoExcelFile);
+
+    try {
+      const res = await fetch('/api/upload/excel-cargo', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCargoExcelResult({
+          status: 'error',
+          message: data?.detail || data?.message || (isKo ? '업로드 요청이 거부되었습니다.' : 'Upload request failed.')
+        });
+      } else {
+        setCargoExcelResult(data);
+      }
+    } catch (err) {
+      setCargoExcelResult({
+        status: 'error',
+        message: isKo ? '서버 통신 중 오류가 발생했습니다.' : 'A server communication error occurred.'
+      });
+    } finally {
+      setCargoExcelUploading(false);
     }
   };
 
@@ -403,6 +443,85 @@ export default function UploadSettings({ onOpenErpSync }) {
             {pdfUploadResult.errors && pdfUploadResult.errors.length > 0 && (
               <ul style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', paddingLeft: '20px', maxHeight: '120px', overflowY: 'auto' }}>
                 {pdfUploadResult.errors.map((err, i) => <li key={i}>{err}</li>)}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 화물정보 엑셀 대량 업로드 (Cargo Details Bulk) - 입고증 PDF 업로드 바로 아래 배치 */}
+      <div className="glass-card" style={{ padding: '28px', marginBottom: '32px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+          <FileSpreadsheet color="var(--accent-green)" size={24} />
+          <h2 style={{ fontSize: '1.3rem' }}>
+            {isKo ? '화물정보 엑셀 대량 업로드 (Cargo Details Bulk)' : 'Cargo Details Excel Upload (Bulk)'}
+          </h2>
+        </div>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '20px', lineHeight: 1.55 }}>
+          {isKo
+            ? '과거 주문 및 대량 건의 화물정보(Dimension, NW, GW)를 표준 엑셀 양식으로 일괄 등록합니다. 순수 화물정보 등록 전용으로 주문 진행상황은 변경하지 않으며, 동일한 (S/N + Item + Box No) 기존 데이터는 덮어쓰지 않고 유지합니다.'
+            : 'Bulk-upload cargo dimensions and weights (Dimension, NW, GW) via standard Excel template. Registers cargo specifications only without changing order status, and preserves existing duplicate (S/N + Item + Box No) records.'}
+        </p>
+
+        <form onSubmit={handleCargoExcelUpload} style={{ display: 'flex', flexDirection: 'column', gap: '14px', background: 'var(--bg-secondary)', padding: '20px', borderRadius: '12px', border: '1px dashed var(--border-color)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+            <input
+              type="file"
+              accept=".xlsx, .xls"
+              onChange={e => setSelectedCargoExcelFile(e.target.files[0])}
+              style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}
+            />
+            <button type="submit" disabled={cargoExcelUploading || !selectedCargoExcelFile} className="btn btn-primary upload-hover-btn">
+              <Upload size={16} />
+              <span>
+                {cargoExcelUploading
+                  ? (isKo ? '화물정보 검증 및 업로드 중...' : 'Validating and uploading cargo data...')
+                  : (isKo ? '화물정보 엑셀 업로드' : 'Upload Cargo Excel')}
+              </span>
+            </button>
+          </div>
+
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+            <div>
+              * {isKo ? '표준 헤더' : 'Standard Headers'}:{' '}
+              <code>Dealer - S/O - Model - S/N - P/O - Item - Box No - Dimension (L/W/H mm) - NW(kg) - GW(kg)</code>
+            </div>
+            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+              {isKo
+                ? '※ Dimension은 mm 단위(3열 병합 L/W/H 또는 단일 셀)로 업로드하면 시스템에서 cm 규격(예: 348 x 100 x 209 CM)으로 자동 변환되어 표기됩니다.'
+                : '※ Dimensions entered in mm (3 merged L/W/H columns or single cell) are automatically converted and displayed in cm (e.g. 348 x 100 x 209 CM).'}
+            </div>
+          </div>
+        </form>
+
+        {cargoExcelResult && (
+          <div style={{
+            marginTop: '16px', padding: '16px', borderRadius: '10px',
+            background: cargoExcelResult.status === 'success' ? 'hsla(142, 76%, 46%, 0.15)' : 'hsla(24, 95%, 53%, 0.15)',
+            border: `1px solid ${cargoExcelResult.status === 'success' ? 'var(--status-stock)' : 'var(--status-shipping)'}`
+          }}>
+            <div style={{ fontWeight: 700, marginBottom: '6px', color: cargoExcelResult.status === 'success' ? 'var(--status-stock)' : 'var(--status-shipping)' }}>
+              {cargoExcelResult.message}
+            </div>
+            {cargoExcelResult.status === 'success' && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
+                <span>{isKo ? '총 데이터 행' : 'Total rows'}: <strong>{cargoExcelResult.total_rows ?? 0}</strong></span>
+                <span>{isKo ? '신규 등록' : 'Inserted'}: <strong style={{ color: 'var(--status-stock)' }}>{cargoExcelResult.inserted_count ?? 0}</strong></span>
+                <span>{isKo ? '중복 건너뜀' : 'Duplicates skipped'}: <strong>{cargoExcelResult.skipped_duplicates ?? 0}</strong></span>
+                <span>{isKo ? '매칭 장비' : 'Matched orders'}: <strong>{cargoExcelResult.matched_order_count ?? 0}</strong></span>
+                {(cargoExcelResult.error_count ?? 0) > 0 && (
+                  <span>{isKo ? '오류 행' : 'Errors'}: <strong style={{ color: 'var(--status-shipping)' }}>{cargoExcelResult.error_count}</strong></span>
+                )}
+              </div>
+            )}
+            {cargoExcelResult.warnings && cargoExcelResult.warnings.length > 0 && (
+              <ul style={{ fontSize: '0.8rem', color: 'var(--accent-amber, #d97706)', paddingLeft: '20px', marginTop: '8px', maxHeight: '120px', overflowY: 'auto' }}>
+                {cargoExcelResult.warnings.map((warn, i) => <li key={i}>{warn}</li>)}
+              </ul>
+            )}
+            {cargoExcelResult.errors && cargoExcelResult.errors.length > 0 && (
+              <ul style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', paddingLeft: '20px', marginTop: '8px', maxHeight: '140px', overflowY: 'auto' }}>
+                {cargoExcelResult.errors.map((err, i) => <li key={i}>{err}</li>)}
               </ul>
             )}
           </div>

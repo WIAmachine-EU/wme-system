@@ -19,6 +19,7 @@ LAST_DATA_UPDATED_KEY = "last_data_updated_at"
 # (업로드·동기화 중 HTTP 200 내 0건/오류 응답이 가능한 경로는 각 핸들러 커밋 시 명시 기록)
 _EXPLICIT_TRACKED_PATHS = frozenset({
     "/api/upload/excel",
+    "/api/upload/excel-cargo",
     "/api/upload/stock-status",
     "/api/erp-sync/apply",
     "/api/erp-sync/enrich/apply",

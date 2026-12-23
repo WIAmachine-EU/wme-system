@@ -484,4 +484,5 @@ class CargoDetailOut(BaseModel):
     gross_weight: Optional[str] = None
     cbm: Optional[str] = None
     packages_count: Optional[int] = None
+    source: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)

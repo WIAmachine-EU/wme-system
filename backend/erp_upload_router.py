@@ -33,7 +33,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -556,7 +556,16 @@ def prefetch_master_and_state(db: Session) -> MasterCache:
 
     cache.cargo_sns = {
         _norm_key(sn_val)
-        for sn_val in db.execute(select(models.CargoDetail.serial_number).distinct()).scalars().all()
+        for sn_val in db.execute(
+            select(models.CargoDetail.serial_number)
+            .where(
+                or_(
+                    models.CargoDetail.source.is_(None),
+                    models.CargoDetail.source != models.CARGO_SOURCE_EXCEL_BULK,
+                )
+            )
+            .distinct()
+        ).scalars().all()
         if sn_val and _norm_key(sn_val)
     }
 
