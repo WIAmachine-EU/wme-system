@@ -2,9 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Search, Package, CheckCircle2, Calendar, AlertCircle, X, Edit2, FileText, Trash2, Clock, ShoppingBag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useStickyTableHeader } from '../../hooks/useStickyTableHeader';
+import {
+  PackingValueBadge,
+  getPackingHighlight,
+} from '../../components/PackingStatusBadge';
 
 export default function AdminInventory({ isMobileView }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isKo = !i18n?.language || String(i18n.language).toLowerCase().startsWith('ko');
   const { cardRef, toolbarRef } = useStickyTableHeader(!isMobileView);
   const [orders, setOrders] = useState([]);
   const [dealers, setDealers] = useState([]);
@@ -634,6 +639,7 @@ export default function AdminInventory({ isMobileView }) {
       (o.product_model && o.product_model.model_name && o.product_model.model_name.toLowerCase().includes(query)) ||
       (o.serial_number && o.serial_number.toLowerCase().includes(query)) ||
       (o.detail_spec && o.detail_spec.toLowerCase().includes(query)) ||
+      (o.packing_date && o.packing_date.toLowerCase().includes(query)) ||
       (o.reserved_dealer && o.reserved_dealer.name && o.reserved_dealer.name.toLowerCase().includes(query)) ||
       (o.dealer_company && o.dealer_company.name && o.dealer_company.name.toLowerCase().includes(query));
 
@@ -692,6 +698,12 @@ export default function AdminInventory({ isMobileView }) {
         const timeB = b.eta ? new Date(b.eta).getTime() : 0;
         return sortConfig.direction === 'asc' ? timeA - timeB : timeB - timeA;
       }
+      case 'progress': {
+        const statusMap = { CONFIRMED: 1, IN_PRODUCTION: 2, SHIPPING: 3, ARRIVED: 4, IN_STOCK: 5 };
+        const rankA = statusMap[String(a.current_status || '').toUpperCase()] || 0;
+        const rankB = statusMap[String(b.current_status || '').toUpperCase()] || 0;
+        return sortConfig.direction === 'asc' ? rankA - rankB : rankB - rankA;
+      }
       case 'port':
         valA = getStandardPort(a.destination_port) || '';
         valB = getStandardPort(b.destination_port) || '';
@@ -711,6 +723,13 @@ export default function AdminInventory({ isMobileView }) {
     const cmp = String(valA).localeCompare(String(valB), undefined, { numeric: true, sensitivity: 'base' });
     return sortConfig.direction === 'asc' ? cmp : -cmp;
   });
+
+  // 주문/배송현황(AdminDashboard)의 P/O 기준 '진행상황' 단계 라벨
+  const getOrderProgressLabel = (currentStatus) => {
+    if (!currentStatus) return '-';
+    const key = String(currentStatus).toUpperCase();
+    return t(`stepbar.${key.toLowerCase()}`, currentStatus);
+  };
 
   // 공백 없는 쉼표 구분 옵션상세 문자열도 쉼표 뒤에서 자연스럽게 줄바꿈되도록 <wbr /> 삽입
   const renderWrappableSpec = (rawSpec) => {
@@ -906,8 +925,8 @@ export default function AdminInventory({ isMobileView }) {
               <option value="model_desc">{t('menu2.header_model', '모델')} ▼ {t('common.sort_desc', '(내림차순)')}</option>
               <option value="price_asc">{t('menu2.header_buying', '구매가')} ▲ {t('common.sort_lowest', '(낮은순)')}</option>
               <option value="price_desc">{t('menu2.header_buying', '구매가')} ▼ {t('common.sort_highest', '(높은순)')}</option>
-              <option value="eta_asc">{t('menu2.header_eta', '도착일정')} ▲ {t('common.sort_earliest', '(빠른순)')}</option>
-              <option value="eta_desc">{t('menu2.header_eta', '도착일정')} ▼ {t('common.sort_latest', '(늦은순)')}</option>
+              <option value="progress_asc">{t('menu2.header_progress', '진행상황')} ▲ {t('common.sort_stage_early', '(초기단계순)')}</option>
+              <option value="progress_desc">{t('menu2.header_progress', '진행상황')} ▼ {t('common.sort_stage_late', '(완료단계순)')}</option>
               <option value="po_asc">{t('menu2.header_po', '발주번호')} ▲</option>
               <option value="po_desc">{t('menu2.header_po', '발주번호')} ▼</option>
               <option value="nc_asc">{t('menu2.header_nc', 'NC')} ▲</option>
@@ -931,6 +950,7 @@ export default function AdminInventory({ isMobileView }) {
               sortedOrders.map((order) => {
                 const sType = pendingChanges[order.id]?.stockType || order.stock_type || 'AVAILABLE';
                 const showSchedule = ['SHIPPING', 'ARRIVED', 'IN_STOCK'].includes(order.current_status);
+                const packingInfo = getPackingHighlight(order.packing_date, order.delivery_request_date, isKo);
                 const { bg: typeBgColor, color: typeColor } = getStockTypeColors(sType);
                 const isConfirmedReserved = order.stock_type === 'RESERVED' && (!pendingChanges[order.id]?.stockType || pendingChanges[order.id]?.stockType === 'RESERVED');
 
@@ -951,7 +971,7 @@ export default function AdminInventory({ isMobileView }) {
                     </div>
                     <div className="mobile-order-meta">
                       <span>Buying: <strong style={{ color: 'var(--text-primary)' }}>{order.price ? (!isNaN(order.price) ? Number(order.price).toLocaleString() : order.price) : '-'}</strong></span>
-                      <span>ETA: <strong style={{ color: 'var(--text-primary)' }}>{order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</strong></span>
+                      <span>{t('menu2.header_progress', '진행상황')}: <strong style={{ color: 'rgb(255, 87, 51)' }}>{getOrderProgressLabel(order.current_status)}</strong></span>
                       <span>Port: <strong style={{ color: 'var(--text-primary)' }}>{getStandardPort(order.destination_port)}</strong></span>
                     </div>
 
@@ -1044,14 +1064,11 @@ export default function AdminInventory({ isMobileView }) {
 
                     {expandedRows.has(order.id) && (
                       <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed var(--border-color)', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>{t('menu2.detail_status', '진행상태')}:</strong> <span>{order.current_status ? t(`stepbar.${order.current_status.toLowerCase()}`, order.current_status) : '-'}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>{t('menu2.detail_sn', 'S/N')}:</strong> <span>{order.serial_number || '-'}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>{t('menu2.detail_so', 'S/O')}:</strong> <span>{order.so_no || '-'}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>{t('menu2.detail_remark', 'Remark')}:</strong> <span>{order.remark || '-'}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>{t('menu2.detail_etd_eta', 'ETD / ETA')}:</strong> <span>{showSchedule ? `${order.etd ? new Date(order.etd).toLocaleDateString() : '-'} / ${order.eta ? new Date(order.eta).toLocaleDateString() : '-'}` : '-'}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>{t('menu2.detail_port', 'Port')}:</strong> <span>{getStandardPort(order.destination_port)}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>{t('menu2.detail_incoterms', 'Incoterms')}:</strong> <span>{order.incoterms || '-'}</span></div>
-                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>{t('menu2.detail_vessel', 'Vessel')}:</strong> <span>{order.vessel || '-'}</span></div>
+                        <div style={{ display: 'flex', alignItems: 'center' }}><strong style={{ color: 'var(--text-primary)', width: '90px', flexShrink: 0 }}>{t('menu2.detail_packing', '포장예정')}:</strong> <PackingValueBadge packingInfo={packingInfo} fontSize="inherit" /></div>
+                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px', flexShrink: 0 }}>{t('menu2.detail_so', 'S/O 번호')}:</strong> <span>{order.so_no || '-'}</span></div>
+                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px', flexShrink: 0 }}>{t('menu2.detail_remark', 'Remark')}:</strong> <span>{order.remark || '-'}</span></div>
+                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px', flexShrink: 0 }}>{t('menu2.detail_etd_eta', 'ETD / ETA')}:</strong> <span>{showSchedule ? `${order.etd ? new Date(order.etd).toLocaleDateString() : '-'} / ${order.eta ? new Date(order.eta).toLocaleDateString() : '-'}` : '-'}</span></div>
+                        <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px', flexShrink: 0 }}>{t('menu2.detail_vessel', '선박정보')}:</strong> <span>{order.vessel || '-'}</span></div>
                         {order.stock_type === 'RESERVED' && (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                             <div style={{ display: 'flex' }}>
@@ -1121,7 +1138,7 @@ export default function AdminInventory({ isMobileView }) {
                   {renderSortHeader('price', t('menu2.header_buying'), '8.5%', 'left')}
                   {renderSortHeader('po', t('menu2.header_po'), '8%', 'left')}
                   {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '17%', 'left', { paddingRight: '24px' })}
-                  {renderSortHeader('eta', t('menu2.header_eta'), '9.5%', 'left', { paddingLeft: '16px' })}
+                  {renderSortHeader('progress', t('menu2.header_progress', '진행상황'), '9.5%', 'left', { paddingLeft: '16px' })}
                   {renderSortHeader('port', t('menu2.header_port'), '7%', 'left')}
                   {renderSortHeader('stock_type', t('menu2.header_status_change'), '9%', 'left')}
                   {renderSortHeader('dealer', t('menu2.header_dealer_order'), '13%', 'left')}
@@ -1136,6 +1153,7 @@ export default function AdminInventory({ isMobileView }) {
                   sortedOrders.map((order, index) => {
                     const sType = pendingChanges[order.id]?.stockType || order.stock_type || 'AVAILABLE';
                     const showSchedule = ['SHIPPING', 'ARRIVED', 'IN_STOCK'].includes(order.current_status);
+                    const packingInfo = getPackingHighlight(order.packing_date, order.delivery_request_date, isKo);
                     const { bg: typeBgColor, color: typeColor } = getStockTypeColors(sType);
                     const isConfirmedReserved = order.stock_type === 'RESERVED' && (!pendingChanges[order.id]?.stockType || pendingChanges[order.id]?.stockType === 'RESERVED');
 
@@ -1168,8 +1186,10 @@ export default function AdminInventory({ isMobileView }) {
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left', paddingRight: '24px' }}>
                             <div className="detail-spec-cell" style={{ fontSize: '11px' }}>{renderWrappableSpec(order.detail_spec)}</div>
                           </td>
-                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left', paddingLeft: '16px' }}>
-                            <div style={{ fontSize: '11px', fontWeight: showSchedule && order.eta ? 700 : 400 }}>{showSchedule && order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</div>
+                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left', paddingLeft: '16px', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontSize: '11px', fontWeight: 700, color: 'rgb(255, 87, 51)', textAlign: 'left' }}>
+                              {getOrderProgressLabel(order.current_status)}
+                            </div>
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left' }}>
                             <div style={{ fontSize: '11px' }}>{getStandardPort(order.destination_port)}</div>
@@ -1264,9 +1284,8 @@ export default function AdminInventory({ isMobileView }) {
                                   paddingLeft: '16px',
                                   borderLeft: '3px solid var(--wia-blue)',
                                 }}>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu2.detail_status', '진행상태')}:</span> {order.current_status ? t(`stepbar.${order.current_status.toLowerCase()}`, order.current_status) : '-'}</div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu2.detail_sn', 'S/N')}:</span> {order.serial_number || '-'}</div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu2.detail_so', 'S/O')}:</span> {order.so_no || '-'}</div>
+                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu2.detail_packing', '포장예정')}:</span> <PackingValueBadge packingInfo={packingInfo} fontSize="12px" /></div>
+                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu2.detail_so', 'S/O 번호')}:</span> {order.so_no || '-'}</div>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu2.detail_remark', 'Remark')}:</span> {order.remark || '-'}</div>
                                 </div>
 
@@ -1279,9 +1298,7 @@ export default function AdminInventory({ isMobileView }) {
                                   borderLeft: '3px solid var(--wia-blue)',
                                 }}>
                                   <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu2.detail_etd_eta', 'ETD / ETA')}:</span> {showSchedule ? `${order.etd ? new Date(order.etd).toLocaleDateString() : '-'} / ${order.eta ? new Date(order.eta).toLocaleDateString() : '-'}` : '-'}</div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu2.detail_port', 'Port')}:</span> {getStandardPort(order.destination_port)}</div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu2.detail_incoterms', 'Incoterms')}:</span> {order.incoterms || '-'}</div>
-                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu2.detail_vessel', 'Vessel')}:</span> {order.vessel || '-'}</div>
+                                  <div><span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'inline-block', width: '100px' }}>{t('menu2.detail_vessel', '선박정보')}:</span> {order.vessel || '-'}</div>
                                 </div>
                                 
                                 <div style={{

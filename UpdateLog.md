@@ -1,5 +1,16 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-24] `[WIA 재고리스트]` 상/하단 목록 중복 제거·컬럼 구성 개편(`진행상황` 상위 이동 & `포장예정` P/O 연동)
+
+### 1. `[WIA 재고리스트]` 상단 메인 목록·하단 상세 목록 재구성 및 `포장예정` P/O 연동 (`frontend/src/pages/admin/AdminInventory.jsx`, `frontend/src/components/PackingStatusBadge.jsx`, `frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/locales/ko|en/translation.json`)
+* **상단 메인 목록 `진행상황` 상위 이동 (`* - 모델 - NC - S/N - 구매가 - 발주번호 - 옵션상세 - 진행상황 - 도착지 - 상태 - 주문선택`)**:
+  * 기존 8번째 `도착일정(ETA)` 컬럼을 `진행상황`(`stepbar` 단계 라벨, `rgb(255, 87, 51)` 볼드)으로 교체하고 `옵션 상세`(`paddingRight: 24px`)와의 `40px` 간격, 헤더 클릭 정렬(`case 'progress'`), 정렬 드롭다운(`progress_asc`/`progress_desc`), 모바일 카드 상단 메타를 일괄 반영.
+* **하단 상세 목록 중복 항목 제거 및 `포장예정` 추가**:
+  * 하단 상세 영역(데스크톱·모바일)에서 중복 `시리얼 번호`, `도착지`, `인코텀즈`, `진행 상황`을 제외하고 **[왼쪽] `포장예정` · `S/O 번호` · `Remark` / [오른쪽] `ETD / ETA` · `선박정보`** 순서로 정리(`예약`/`임대` 블록 유지).
+  * `[주문 / 배송현황]`(`AdminDashboard.jsx`)의 `PackingValueBadge`·`getPackingHighlight` 로직을 공통 컴포넌트(`PackingStatusBadge.jsx`)로 분리해 재사용함으로써, 동일 `P/O` 기준 `packing_date`·`delivery_request_date`(Shipment Target 경고 색상·SVG 아이콘) 및 검색(`o.packing_date`)을 100% 동일하게 연동(`vite build`·JSON 문법 검증 완료).
+
+---
+
 ## [2026-12-23] 딜러 포털 `[내 구매 내역]` '최종 구매 종합 정보(Summary)' 팝업 섹션 순서 변경·`Date` 연도 필터 추가 및 모바일 레이아웃 정돈
 
 ### 1. `[내 구매 내역]` Summary 팝업('최종 구매 종합 정보') 항목 배치 순서 개편 (`frontend/src/components/OrderSummaryModal.jsx`)
