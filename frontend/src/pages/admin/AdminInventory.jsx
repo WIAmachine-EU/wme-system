@@ -927,6 +927,8 @@ export default function AdminInventory({ isMobileView }) {
               <option value="price_desc">{t('menu2.header_buying', '구매가')} ▼ {t('common.sort_highest', '(높은순)')}</option>
               <option value="progress_asc">{t('menu2.header_progress', '진행상황')} ▲ {t('common.sort_stage_early', '(초기단계순)')}</option>
               <option value="progress_desc">{t('menu2.header_progress', '진행상황')} ▼ {t('common.sort_stage_late', '(완료단계순)')}</option>
+              <option value="eta_asc">ETA ▲ {t('common.sort_earliest', '(빠른순)')}</option>
+              <option value="eta_desc">ETA ▼ {t('common.sort_latest', '(늦은순)')}</option>
               <option value="po_asc">{t('menu2.header_po', '발주번호')} ▲</option>
               <option value="po_desc">{t('menu2.header_po', '발주번호')} ▼</option>
               <option value="nc_asc">{t('menu2.header_nc', 'NC')} ▲</option>
@@ -972,6 +974,7 @@ export default function AdminInventory({ isMobileView }) {
                     <div className="mobile-order-meta">
                       <span>Buying: <strong style={{ color: 'var(--text-primary)' }}>{order.price ? (!isNaN(order.price) ? Number(order.price).toLocaleString() : order.price) : '-'}</strong></span>
                       <span>{t('menu2.header_progress', '진행상황')}: <strong style={{ color: 'rgb(255, 87, 51)' }}>{getOrderProgressLabel(order.current_status)}</strong></span>
+                      <span>ETA: <strong style={{ color: 'var(--text-primary)' }}>{showSchedule && order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</strong></span>
                       <span>Port: <strong style={{ color: 'var(--text-primary)' }}>{getStandardPort(order.destination_port)}</strong></span>
                     </div>
 
@@ -1122,33 +1125,34 @@ export default function AdminInventory({ isMobileView }) {
           </div>
         ) : (
           <div className="data-table-container full-bleed sticky-freeze-table">
-            <table className="data-table inventory-table">
+            <table className="data-table inventory-table" style={{ minWidth: '1040px' }}>
               <thead>
                 <tr>
                   <th
-                    style={{ width: '4.5%', textAlign: 'left', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
+                    style={{ width: '4%', textAlign: 'left', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
                     onClick={() => setSortConfig({ key: null, direction: 'asc' })}
                     title="기본 순서로 리셋"
                   >
                     {t('menu2.header_no')}
                   </th>
-                  {renderSortHeader('model', t('menu2.header_model'), '9.5%', 'left')}
-                  {renderSortHeader('nc', t('menu2.header_nc'), '5%', 'left')}
-                  {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '9%', 'left')}
-                  {renderSortHeader('price', t('menu2.header_buying'), '8.5%', 'left')}
-                  {renderSortHeader('po', t('menu2.header_po'), '8%', 'left')}
-                  {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '17%', 'left', { paddingRight: '24px' })}
-                  {renderSortHeader('progress', t('menu2.header_progress', '진행상황'), '9.5%', 'left', { paddingLeft: '16px' })}
-                  {renderSortHeader('port', t('menu2.header_port'), '7%', 'left')}
-                  {renderSortHeader('stock_type', t('menu2.header_status_change'), '9%', 'left')}
+                  {renderSortHeader('model', t('menu2.header_model'), '9%', 'left')}
+                  {renderSortHeader('nc', t('menu2.header_nc'), '4.5%', 'left')}
+                  {renderSortHeader('sn', t('menu2.header_sn', 'S/N'), '8%', 'left')}
+                  {renderSortHeader('price', t('menu2.header_buying'), '7.5%', 'left')}
+                  {renderSortHeader('po', t('menu2.header_po'), '7.5%', 'left')}
+                  {renderSortHeader('detail_spec', t('menu2.header_detailspec'), '15.5%', 'left', { paddingRight: '20px' })}
+                  {renderSortHeader('progress', t('menu2.header_progress', '진행상황'), '8.5%', 'left', { paddingLeft: '12px' })}
+                  {renderSortHeader('eta', 'ETA', '7.5%', 'left')}
+                  {renderSortHeader('port', t('menu2.header_port'), '6.5%', 'left')}
+                  {renderSortHeader('stock_type', t('menu2.header_status_change'), '8.5%', 'left')}
                   {renderSortHeader('dealer', t('menu2.header_dealer_order'), '13%', 'left')}
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={11} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</td></tr>
+                  <tr><td colSpan={12} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</td></tr>
                 ) : sortedOrders.length === 0 ? (
-                  <tr><td colSpan={11} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.no_data', 'No inventory available.')}</td></tr>
+                  <tr><td colSpan={12} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{t('common.no_data', 'No inventory available.')}</td></tr>
                 ) : (
                   sortedOrders.map((order, index) => {
                     const sType = pendingChanges[order.id]?.stockType || order.stock_type || 'AVAILABLE';
@@ -1183,12 +1187,17 @@ export default function AdminInventory({ isMobileView }) {
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left' }}>
                             <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '11px' }}>{order.reference_no}</div>
                           </td>
-                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left', paddingRight: '24px' }}>
+                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left', paddingRight: '20px' }}>
                             <div className="detail-spec-cell" style={{ fontSize: '11px' }}>{renderWrappableSpec(order.detail_spec)}</div>
                           </td>
-                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left', paddingLeft: '16px', whiteSpace: 'nowrap' }}>
+                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left', paddingLeft: '12px', whiteSpace: 'nowrap' }}>
                             <div style={{ fontSize: '11px', fontWeight: 700, color: 'rgb(255, 87, 51)', textAlign: 'left' }}>
                               {getOrderProgressLabel(order.current_status)}
+                            </div>
+                          </td>
+                          <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontSize: '11px', fontWeight: showSchedule && order.eta ? 700 : 400 }}>
+                              {showSchedule && order.eta ? new Date(order.eta).toLocaleDateString() : '-'}
                             </div>
                           </td>
                           <td style={{ borderBottom: expandedRows.has(order.id) ? 'none' : '1px solid var(--border-color)', paddingBottom: '6px', paddingTop: '6px', textAlign: 'left' }}>
@@ -1274,7 +1283,7 @@ export default function AdminInventory({ isMobileView }) {
                         </tr>
                         {expandedRows.has(order.id) && (
                           <tr>
-                            <td colSpan={11} style={{ backgroundColor: 'var(--bg-card)', paddingTop: '12px', borderTop: '1px dashed var(--border-color)', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
+                            <td colSpan={12} style={{ backgroundColor: 'var(--bg-card)', paddingTop: '12px', borderTop: '1px dashed var(--border-color)', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '24px', paddingLeft: '8px' }}>
                                 <div style={{
                                   fontSize: '12px',

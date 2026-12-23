@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-24] `[WIA 재고리스트]` 상/하단 목록 중복 제거·컬럼 구성 개편(`진행상황` 상위 이동 & `포장예정` P/O 연동)
+## [2026-12-24] `[WIA 재고리스트]` 상/하단 목록 중복 제거·컬럼 구성 개편(`진행상황` 상위 이동 · `ETA` 12컬럼 구성 & `포장예정` P/O 연동)
 
 ### 1. `[WIA 재고리스트]` 상단 메인 목록·하단 상세 목록 재구성 및 `포장예정` P/O 연동 (`frontend/src/pages/admin/AdminInventory.jsx`, `frontend/src/components/PackingStatusBadge.jsx`, `frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/locales/ko|en/translation.json`)
 * **상단 메인 목록 `진행상황` 상위 이동 (`* - 모델 - NC - S/N - 구매가 - 발주번호 - 옵션상세 - 진행상황 - 도착지 - 상태 - 주문선택`)**:
@@ -8,6 +8,11 @@
 * **하단 상세 목록 중복 항목 제거 및 `포장예정` 추가**:
   * 하단 상세 영역(데스크톱·모바일)에서 중복 `시리얼 번호`, `도착지`, `인코텀즈`, `진행 상황`을 제외하고 **[왼쪽] `포장예정` · `S/O 번호` · `Remark` / [오른쪽] `ETD / ETA` · `선박정보`** 순서로 정리(`예약`/`임대` 블록 유지).
   * `[주문 / 배송현황]`(`AdminDashboard.jsx`)의 `PackingValueBadge`·`getPackingHighlight` 로직을 공통 컴포넌트(`PackingStatusBadge.jsx`)로 분리해 재사용함으로써, 동일 `P/O` 기준 `packing_date`·`delivery_request_date`(Shipment Target 경고 색상·SVG 아이콘) 및 검색(`o.packing_date`)을 100% 동일하게 연동(`vite build`·JSON 문법 검증 완료).
+
+### 2. `[WIA 재고리스트]` 상단 메인 목록 `ETA` 컬럼 복원(12개 컬럼 구성) (`frontend/src/pages/admin/AdminInventory.jsx`)
+* **12개 컬럼 순서 확정 (`* - 모델 - NC - S/N - 구매가 - 발주번호 - 옵션상세 - 진행상황 - ETA - 도착지 - 상태 - 주문선택`)**:
+  * `진행상황` 오른쪽에 `ETA` 컬럼을 복원하고 12개 컬럼 폭 비율(`4% / 9% / 4.5% / 8% / 7.5% / 7.5% / 15.5% / 8.5% / 7.5% / 6.5% / 8.5% / 13%`, `minWidth: '1040px'`) 및 로딩·빈 행·확장 상세 `colSpan={11}` → `colSpan={12}` 갱신.
+  * 정렬 드롭다운 `ETA ▲ / ▼` 옵션과 모바일 카드 상단 메타 `ETA` 표기를 함께 복원(`vite build` 프로덕션 빌드 검증 완료).
 
 ---
 
