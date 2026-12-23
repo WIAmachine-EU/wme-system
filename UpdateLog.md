@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-23] 딜러 포털 `[내 구매 내역]` '최종 구매 종합 정보(Summary)' 팝업 섹션 순서 변경 및 `Date` 연도 필터 추가
+## [2026-12-23] 딜러 포털 `[내 구매 내역]` '최종 구매 종합 정보(Summary)' 팝업 섹션 순서 변경·`Date` 연도 필터 추가 및 모바일 레이아웃 정돈
 
 ### 1. `[내 구매 내역]` Summary 팝업('최종 구매 종합 정보') 항목 배치 순서 개편 (`frontend/src/components/OrderSummaryModal.jsx`)
 * **정산 및 인보이스 정보 섹션 상향 배치**:
@@ -11,6 +11,13 @@
 * **`기본 정렬` 좌측 연도 필터 드롭다운 구현 (`[전체, 2026, 2025, ...]`)**:
   * `search` 입력창과 `기본 정렬` 드롭다운 사이에 `Date`(`dealer_order_date || created_at`) 연도를 기준으로 구매 내역을 필터링하는 드롭다운 메뉴를 추가.
   * 보유 내역의 연도를 내림차순으로 자동 수집해 `전체`(영문 `All`), `2026`, `2025`... 형식으로 구성하고, 리스트 건수·검색·데스크톱/모바일 뷰·CSV `Export` 모두와 연동(`vite build`·JSON 문법 검증 완료).
+
+### 3. `[내 구매 내역]` 모바일 카드 외곽 넘침 수정 및 상단 툴바·카드 레이아웃 정돈 (`frontend/src/pages/dealer/DealerSalesArchive.jsx`)
+* **모바일 카드 `.full-bleed` 컨테이너 분리 및 표준 카드 클래스 적용**:
+  * 기존 모바일 카드 뷰가 `.data-table-container.full-bleed` 음수 마진(`-20px`) 내부에 렌더링되어 외곽 `.glass-card` 프레임 밖으로 돌출되던 문제를 해소하기 위해 데스크톱 테이블에만 `.full-bleed`를 적용하고, 모바일 뷰는 `.mobile-cards-grid`·`.mobile-order-card`·`.mobile-order-header` 구조로 분리.
+  * 2열 상세 그리드 셀에 `minWidth: 0`·`overflowWrap: 'anywhere'`를 추가해 긴 값의 가로 넘침을 방지.
+* **모바일 상단 툴바 줄바꿈·폭 균형 개선**:
+  * 모바일 환경에서 `search` 입력창이 상단 1줄 전체(`100%`)를 차지하고, 연도 필터·정렬 드롭다운·`Export` 버튼이 다음 줄에 겹침·잘림 없이 배치되도록 조정(`vite build` 프로덕션 빌드 검증 완료).
 
 ---
 

@@ -604,8 +604,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
             </h2>
           </div>
 
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', width: isMobileView ? '100%' : 'auto' }}>
-            <div style={{ position: 'relative', flex: isMobileView ? 1 : 'none' }}>
+          <div style={{ display: 'flex', gap: isMobileView ? '8px' : '12px', alignItems: 'center', flexWrap: 'wrap', width: isMobileView ? '100%' : 'auto' }}>
+            <div style={{ position: 'relative', flex: isMobileView ? '1 1 100%' : 'none', width: isMobileView ? '100%' : 'auto', minWidth: 0 }}>
               <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="text"
@@ -614,7 +614,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                 onChange={e => setSearchQuery(e.target.value)}
                 style={{
                   background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                  padding: '8px 14px 8px 36px', borderRadius: '10px', fontSize: '0.85rem', width: isMobileView ? '100%' : '240px'
+                  padding: '8px 14px 8px 36px', borderRadius: '10px', fontSize: '0.85rem', width: isMobileView ? '100%' : '240px',
+                  boxSizing: 'border-box'
                 }}
               />
             </div>
@@ -623,7 +624,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
               onChange={e => setSelectedYear(e.target.value)}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '8px 14px', borderRadius: '10px', fontSize: '0.85rem', cursor: 'pointer', outline: 'none'
+                padding: isMobileView ? '7px 10px' : '8px 14px', borderRadius: '10px', fontSize: '0.85rem', cursor: 'pointer', outline: 'none',
+                flex: isMobileView ? '0 0 auto' : 'none', boxSizing: 'border-box'
               }}
               title={t('dealer_sales_archive.filter_year_title', 'Date 연도별 필터')}
               aria-label={t('dealer_sales_archive.filter_year_title', 'Date 연도별 필터')}
@@ -647,7 +649,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
               }}
               style={{
                 background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                padding: '8px 14px', borderRadius: '10px', fontSize: '0.85rem', cursor: 'pointer', outline: 'none'
+                padding: isMobileView ? '7px 10px' : '8px 14px', borderRadius: '10px', fontSize: '0.85rem', cursor: 'pointer', outline: 'none',
+                flex: isMobileView ? '1 1 120px' : 'none', minWidth: 0, boxSizing: 'border-box'
               }}
               title={t('common.sort_by', '정렬 기준')}
             >
@@ -677,134 +680,132 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
               <option value="status_asc">Status ▲</option>
               <option value="status_desc">Status ▼</option>
             </select>
-            <button onClick={handleExportCSV} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', fontSize: '0.85rem' }}>
+            <button onClick={handleExportCSV} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: isMobileView ? '7px 12px' : '8px 14px', fontSize: '0.85rem', whiteSpace: 'nowrap', flexShrink: 0 }}>
               <Download size={16} /> Export
             </button>
           </div>
         </div>
         </div>
 
-        <div className="data-table-container full-bleed sticky-freeze-table">
-          {loading ? (
-            <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</div>
-          ) : isMobileView ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {sortedOrders.length > 0 ? (
-                sortedOrders.map((order, index) => {
-                  const statusColor = getStatusColor(order.current_status);
-                  const hasPickup = hasOrderPickupInfo(order);
-                  const pickupDateText = formatPickupDateOnly(order.pickup_date || order.pickup_doc_date);
-                  const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
-                  const customsClearanceDate = getCustomsClearanceDate(order);
-                  const isCustomsCleared = Boolean(customsClearanceDate);
-                  const isSummaryReady = order.current_status === 'SOLD';
-                  return (
-                    <div key={order.id} style={{ 
-                      background: 'var(--bg-card, #ffffff)', 
-                      border: '1px solid var(--border-color)', 
-                      borderRadius: '12px', 
-                      padding: '16px',
-                      boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
-                    }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px', alignItems: 'flex-start' }}>
-                        <div>
-                          <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>No. {index + 1}</span>
-                          <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '1.1rem' }}>
-                            {order.product_model ? order.product_model.model_name : '-'}
-                          </span>
-                        </div>
-                        <span style={{
-                          display: 'inline-block', padding: '4px 10px', borderRadius: '6px',
-                          fontWeight: 600, fontSize: '12px', whiteSpace: 'nowrap',
-                          backgroundColor: `${statusColor}20`, color: statusColor, border: `1px solid ${statusColor}40`
-                        }}>
-                          {getStatusLabel(order.current_status)}
+        {loading ? (
+          <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>{t('common.loading', 'Loading data...')}</div>
+        ) : isMobileView ? (
+          <div className="mobile-cards-grid" style={{ marginTop: '14px' }}>
+            {sortedOrders.length > 0 ? (
+              sortedOrders.map((order, index) => {
+                const statusColor = getStatusColor(order.current_status);
+                const hasPickup = hasOrderPickupInfo(order);
+                const pickupDateText = formatPickupDateOnly(order.pickup_date || order.pickup_doc_date);
+                const hasCargo = Boolean(order.serial_number && order.has_cargo_detail);
+                const customsClearanceDate = getCustomsClearanceDate(order);
+                const isCustomsCleared = Boolean(customsClearanceDate);
+                const isSummaryReady = order.current_status === 'SOLD';
+                return (
+                  <div
+                    key={order.id}
+                    className="mobile-order-card"
+                    style={{ padding: '16px', gap: '12px', boxSizing: 'border-box', maxWidth: '100%' }}
+                  >
+                    <div className="mobile-order-header" style={{ alignItems: 'flex-start', paddingBottom: '12px', marginBottom: 0 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>No. {index + 1}</span>
+                        <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '1.08rem', wordBreak: 'break-word' }}>
+                          {order.product_model ? order.product_model.model_name : '-'}
                         </span>
                       </div>
-                      
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Date</span>{order.dealer_order_date || order.created_at ? new Date(order.dealer_order_date || order.created_at).toLocaleDateString() : '-'}</div>
-                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Order No</span><span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{order.dealer_order_no || '-'}</span></div>
-                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>NC</span>{order.nc || '-'}</div>
-                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>S/N</span><span style={{ fontWeight: 600 }}>{order.serial_number || '-'}</span></div>
-                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>P/O</span><span style={{ fontWeight: 500 }}>{order.reference_no || '-'}</span></div>
-                        <div><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Port</span><span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{getOrderPort(order)}</span></div>
-                        <div>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Pickup</span>
-                          {hasPickup ? (
-                            <span style={{ color: 'rgb(10, 28, 143)', fontWeight: 600 }}>
-                              {pickupDateText || t('dispatch.btn_pickup', '픽업')}
-                            </span>
-                          ) : (
-                            <span>-</span>
-                          )}
-                        </div>
-                      </div>
-                      
-                      <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                        <button
-                          onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
-                          disabled={!hasCargo}
-                          className={hasCargo ? 'btn-wia-warehouse-hover' : undefined}
-                          style={getDealerActionBtnStyle(hasCargo, { isMobile: true, extra: { whiteSpace: 'nowrap' } })}
-                        >
-                          {t('dispatch.btn_dimension', 'cm / kg')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => isCustomsCleared && openCustomsModal(order, customsClearanceDate)}
-                          disabled={!isCustomsCleared}
-                          className={isCustomsCleared ? 'btn-wia-warehouse-hover' : undefined}
-                          title={
-                            isCustomsCleared
-                              ? t('dealer_sales_archive.customs_btn_tooltip', '통관 완료 일자 확인')
-                              : t('dealer_sales_archive.customs_pending', '수입통관 대기 중')
-                          }
-                          style={getDealerActionBtnStyle(isCustomsCleared, { isMobile: true, extra: { gap: '6px' } })}
-                        >
-                          <CustomsIcon size={15} /> {t('dealer_sales_archive.header_customs', 'Customs')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => hasPickup && openPickupModal(order)}
-                          disabled={!hasPickup}
-                          className={hasPickup ? 'btn-wia-warehouse-hover' : undefined}
-                          title={
-                            hasPickup
-                              ? t('dispatch.pickup_completed_tooltip', '픽업 정보 및 창고 출고증 확인')
-                              : t('dispatch.pickup_pending', '픽업 대기 중')
-                          }
-                          aria-label={t('dispatch.header_pickup', '픽업')}
-                          style={getDealerActionBtnStyle(hasPickup, { isMobile: true, extra: { gap: '6px' } })}
-                        >
-                          <Truck size={15} /> {t('dispatch.btn_pickup', '픽업')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => isSummaryReady && openSummaryModal(order)}
-                          disabled={!isSummaryReady}
-                          className={isSummaryReady ? 'btn-wia-warehouse-hover' : undefined}
-                          title={
-                            isSummaryReady
-                              ? t('dealer_sales_archive.summary_btn_tooltip', '최종 구매 종합 정보 및 인보이스 확인')
-                              : t('dealer_sales_archive.summary_pending', 'Complete 상태 전환 후 확인 가능합니다.')
-                          }
-                          aria-label="Summary"
-                          style={getDealerActionBtnStyle(isSummaryReady, { isMobile: true, extra: { gap: '6px' } })}
-                        >
-                          <SummaryIcon size={15} /> Summary
-                        </button>
+                      <span style={{
+                        display: 'inline-block', padding: '4px 10px', borderRadius: '6px',
+                        fontWeight: 600, fontSize: '12px', whiteSpace: 'nowrap', flexShrink: 0,
+                        backgroundColor: `${statusColor}20`, color: statusColor, border: `1px solid ${statusColor}40`
+                      }}>
+                        {getStatusLabel(order.current_status)}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                      <div style={{ minWidth: 0 }}><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Date</span>{order.dealer_order_date || order.created_at ? new Date(order.dealer_order_date || order.created_at).toLocaleDateString() : '-'}</div>
+                      <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Order No</span><span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{order.dealer_order_no || '-'}</span></div>
+                      <div style={{ minWidth: 0 }}><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>NC</span>{order.nc || '-'}</div>
+                      <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>S/N</span><span style={{ fontWeight: 600 }}>{order.serial_number || '-'}</span></div>
+                      <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>P/O</span><span style={{ fontWeight: 500 }}>{order.reference_no || '-'}</span></div>
+                      <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}><span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Port</span><span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{getOrderPort(order)}</span></div>
+                      <div style={{ minWidth: 0 }}>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Pickup</span>
+                        {hasPickup ? (
+                          <span style={{ color: 'rgb(10, 28, 143)', fontWeight: 600 }}>
+                            {pickupDateText || t('dispatch.btn_pickup', '픽업')}
+                          </span>
+                        ) : (
+                          <span>-</span>
+                        )}
                       </div>
                     </div>
-                  )
-                })
-              ) : (
-                <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-                  내역이 존재하지 않습니다.
-                </div>
-              )}
-            </div>
-          ) : (
+
+                    <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                      <button
+                        onClick={() => hasCargo && openCargoModal(order.serial_number, order.product_model ? order.product_model.model_name : '')}
+                        disabled={!hasCargo}
+                        className={hasCargo ? 'btn-wia-warehouse-hover' : undefined}
+                        style={getDealerActionBtnStyle(hasCargo, { isMobile: true, extra: { whiteSpace: 'nowrap' } })}
+                      >
+                        {t('dispatch.btn_dimension', 'cm / kg')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => isCustomsCleared && openCustomsModal(order, customsClearanceDate)}
+                        disabled={!isCustomsCleared}
+                        className={isCustomsCleared ? 'btn-wia-warehouse-hover' : undefined}
+                        title={
+                          isCustomsCleared
+                            ? t('dealer_sales_archive.customs_btn_tooltip', '통관 완료 일자 확인')
+                            : t('dealer_sales_archive.customs_pending', '수입통관 대기 중')
+                        }
+                        style={getDealerActionBtnStyle(isCustomsCleared, { isMobile: true, extra: { gap: '6px' } })}
+                      >
+                        <CustomsIcon size={15} /> {t('dealer_sales_archive.header_customs', 'Customs')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => hasPickup && openPickupModal(order)}
+                        disabled={!hasPickup}
+                        className={hasPickup ? 'btn-wia-warehouse-hover' : undefined}
+                        title={
+                          hasPickup
+                            ? t('dispatch.pickup_completed_tooltip', '픽업 정보 및 창고 출고증 확인')
+                            : t('dispatch.pickup_pending', '픽업 대기 중')
+                        }
+                        aria-label={t('dispatch.header_pickup', '픽업')}
+                        style={getDealerActionBtnStyle(hasPickup, { isMobile: true, extra: { gap: '6px' } })}
+                      >
+                        <Truck size={15} /> {t('dispatch.btn_pickup', '픽업')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => isSummaryReady && openSummaryModal(order)}
+                        disabled={!isSummaryReady}
+                        className={isSummaryReady ? 'btn-wia-warehouse-hover' : undefined}
+                        title={
+                          isSummaryReady
+                            ? t('dealer_sales_archive.summary_btn_tooltip', '최종 구매 종합 정보 및 인보이스 확인')
+                            : t('dealer_sales_archive.summary_pending', 'Complete 상태 전환 후 확인 가능합니다.')
+                        }
+                        aria-label="Summary"
+                        style={getDealerActionBtnStyle(isSummaryReady, { isMobile: true, extra: { gap: '6px' } })}
+                      >
+                        <SummaryIcon size={15} /> Summary
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                내역이 존재하지 않습니다.
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="data-table-container full-bleed sticky-freeze-table">
             <table className="data-table">
               <thead>
                 <tr>
@@ -949,8 +950,8 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                 )}
               </tbody>
             </table>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
