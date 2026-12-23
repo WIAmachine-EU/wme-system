@@ -243,6 +243,7 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
   const [portCodes, setPortCodes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedYear, setSelectedYear] = useState('ALL');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedSN, setSelectedSN] = useState(null);
@@ -378,7 +379,27 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
     document.body.removeChild(link);
   };
 
+  const getOrderDateYear = (order) => {
+    const rawDate = order?.dealer_order_date || order?.created_at;
+    if (!rawDate) return null;
+    const parsed = new Date(rawDate);
+    if (isNaN(parsed.getTime())) return null;
+    return String(parsed.getFullYear());
+  };
+
+  const availableYears = React.useMemo(() => {
+    const yearSet = new Set();
+    orders.forEach((o) => {
+      const y = getOrderDateYear(o);
+      if (y && y.length === 4) yearSet.add(y);
+    });
+    return Array.from(yearSet).sort((a, b) => Number(b) - Number(a));
+  }, [orders]);
+
   const filteredOrders = orders.filter(o => {
+    if (selectedYear !== 'ALL' && getOrderDateYear(o) !== selectedYear) {
+      return false;
+    }
     const s = searchQuery.toLowerCase().trim();
     if (!s) return true;
     const orderNo = (o.dealer_order_no || '').toLowerCase();
@@ -597,6 +618,21 @@ export default function DealerSalesArchive({ isMobileView, dealerCompanyId, deal
                 }}
               />
             </div>
+            <select
+              value={selectedYear}
+              onChange={e => setSelectedYear(e.target.value)}
+              style={{
+                background: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
+                padding: '8px 14px', borderRadius: '10px', fontSize: '0.85rem', cursor: 'pointer', outline: 'none'
+              }}
+              title={t('dealer_sales_archive.filter_year_title', 'Date 연도별 필터')}
+              aria-label={t('dealer_sales_archive.filter_year_title', 'Date 연도별 필터')}
+            >
+              <option value="ALL">{t('dealer_sales_archive.filter_year_all', '전체')}</option>
+              {availableYears.map(year => (
+                <option key={year} value={year}>{year}</option>
+              ))}
+            </select>
             <select
               value={sortConfig.key ? `${sortConfig.key}_${sortConfig.direction}` : ""}
               onChange={e => {

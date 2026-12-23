@@ -1,11 +1,16 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-23] 딜러 포털 `[내 구매 내역]` '최종 구매 종합 정보(Summary)' 팝업 섹션 순서 변경
+## [2026-12-23] 딜러 포털 `[내 구매 내역]` '최종 구매 종합 정보(Summary)' 팝업 섹션 순서 변경 및 `Date` 연도 필터 추가
 
 ### 1. `[내 구매 내역]` Summary 팝업('최종 구매 종합 정보') 항목 배치 순서 개편 (`frontend/src/components/OrderSummaryModal.jsx`)
 * **정산 및 인보이스 정보 섹션 상향 배치**:
   * 팝업 내 섹션 순서를 기존 `주문 및 장비 정보 → 물류 · 통관 및 픽업 정보 → 정산 및 인보이스 정보 → 정산서 (Invoice PDF) → 연결된 창고 출고증 (PDF)`에서 **`주문 및 장비 정보 → 정산 및 인보이스 정보 → 물류 · 통관 및 픽업 정보 → 정산서 (Invoice PDF) → 연결된 창고 출고증 (PDF)`** 순서로 재배치.
   * 기존 딜러 판매가(`sales_price`) 전용 표기·구매가(`price`) 비노출 정책 및 서류 다운로드 동작은 그대로 유지(`vite build` 프로덕션 빌드 검증 완료).
+
+### 2. `[내 구매 내역]` 리스트 `Date` 항목 기준 연도별 필터 드롭다운 추가 (`frontend/src/pages/dealer/DealerSalesArchive.jsx`, `frontend/src/locales/ko|en/translation.json`)
+* **`기본 정렬` 좌측 연도 필터 드롭다운 구현 (`[전체, 2026, 2025, ...]`)**:
+  * `search` 입력창과 `기본 정렬` 드롭다운 사이에 `Date`(`dealer_order_date || created_at`) 연도를 기준으로 구매 내역을 필터링하는 드롭다운 메뉴를 추가.
+  * 보유 내역의 연도를 내림차순으로 자동 수집해 `전체`(영문 `All`), `2026`, `2025`... 형식으로 구성하고, 리스트 건수·검색·데스크톱/모바일 뷰·CSV `Export` 모두와 연동(`vite build`·JSON 문법 검증 완료).
 
 ---
 

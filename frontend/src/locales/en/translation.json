@@ -659,6 +659,8 @@
   },
   "dealer_sales_archive": {
     "list_title": "My Order List",
+    "filter_year_all": "All",
+    "filter_year_title": "Filter by Date Year",
     "header_customs": "Customs",
     "customs_pending": "Customs Clearance Pending",
     "customs_completed": "Cleared",

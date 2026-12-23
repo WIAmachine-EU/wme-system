@@ -659,6 +659,8 @@
   },
   "dealer_sales_archive": {
     "list_title": "내 구매 내역",
+    "filter_year_all": "전체",
+    "filter_year_title": "Date 연도별 필터",
     "header_customs": "Customs",
     "customs_pending": "수입통관 대기 중",
     "customs_completed": "통관 완료",
