@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-24] `[WIA 재고리스트]` 상/하단 목록 중복 제거·컬럼 구성 개편(`진행상황` 상위 이동 · `ETA` 12컬럼 구성 & `포장예정` P/O 연동)
+## [2026-12-24] `[WIA 재고리스트]` 상/하단 목록 중복 제거·컬럼 구성 개편(`진행상황` 상위 이동 · `ETA` 포함 & `포장예정` P/O 연동 — 관리자·RSM·딜러)
 
 ### 1. `[WIA 재고리스트]` 상단 메인 목록·하단 상세 목록 재구성 및 `포장예정` P/O 연동 (`frontend/src/pages/admin/AdminInventory.jsx`, `frontend/src/components/PackingStatusBadge.jsx`, `frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/locales/ko|en/translation.json`)
 * **상단 메인 목록 `진행상황` 상위 이동 (`* - 모델 - NC - S/N - 구매가 - 발주번호 - 옵션상세 - 진행상황 - 도착지 - 상태 - 주문선택`)**:
@@ -13,6 +13,13 @@
 * **12개 컬럼 순서 확정 (`* - 모델 - NC - S/N - 구매가 - 발주번호 - 옵션상세 - 진행상황 - ETA - 도착지 - 상태 - 주문선택`)**:
   * `진행상황` 오른쪽에 `ETA` 컬럼을 복원하고 12개 컬럼 폭 비율(`4% / 9% / 4.5% / 8% / 7.5% / 7.5% / 15.5% / 8.5% / 7.5% / 6.5% / 8.5% / 13%`, `minWidth: '1040px'`) 및 로딩·빈 행·확장 상세 `colSpan={11}` → `colSpan={12}` 갱신.
   * 정렬 드롭다운 `ETA ▲ / ▼` 옵션과 모바일 카드 상단 메타 `ETA` 표기를 함께 복원(`vite build` 프로덕션 빌드 검증 완료).
+
+### 3. 딜러 포털 `[WIA 재고리스트]` 동일 목록 개편(`진행상황` 컬럼 추가 & 하단 상세 `포장예정` P/O 연동) (`frontend/src/pages/dealer/DealerInventory.jsx`)
+* **상단 메인 목록 `진행상황` 컬럼 추가(11개 컬럼 구성)**:
+  * `옵션 상세`와 `도착일정` 사이에 `진행상황` 컬럼(`4% / 9.5% / 5% / 9% / 8% / 16.5% / 8.5% / 8.5% / 7% / 9% / 15%`, `minWidth: '980px'`)을 추가하고 `colSpan={10}` → `colSpan={11}` 갱신.
+  * `progress` 정렬·정렬 드롭다운(`progress_asc`/`progress_desc` 및 `detail_spec`/`stock_type` 언더스코어 키 파싱 보완 `lastIndexOf('_')`), `packing_date` 검색 및 모바일 카드 메타 `진행상황` 표기를 반영.
+* **하단 상세 목록 중복 제거 및 `포장예정` 추가**:
+  * 데스크톱·모바일 상세 영역에서 중복 `진행상태`, `S/N`, `도착지`, `인코텀즈`를 제외하고 **[왼쪽] `포장예정` · `S/O 번호` · `Remark` / [오른쪽] `ETD / ETA` · `선박정보`** 순서로 정리(`RESERVED` `예약 기간` 유지 및 `PackingStatusBadge.jsx` 연동, `vite build` 검증 완료).
 
 ---
 
