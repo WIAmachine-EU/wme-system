@@ -971,6 +971,9 @@ export default function AdminInventory({ isMobileView }) {
                       <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>S/N: <strong style={{ color: 'var(--text-primary)' }}>{order.serial_number || '-'}</strong></span>
                       <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Status: <strong style={{ color: 'rgb(255, 87, 51)' }}>{getOrderProgressLabel(order.current_status)}</strong></span>
                       <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Buying: <strong style={{ color: 'var(--text-primary)' }}>{order.price ? (!isNaN(order.price) ? Number(order.price).toLocaleString() : order.price) : '-'}</strong></span>
+                    </div>
+
+                    <div className="mobile-order-meta" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 12px', fontSize: '0.86rem' }}>
                       <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>ETA: <strong style={{ color: 'var(--text-primary)' }}>{showSchedule && order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</strong></span>
                       <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Port: <strong style={{ color: 'var(--text-primary)' }}>{getStandardPort(order.destination_port)}</strong></span>
                     </div>
@@ -2548,6 +2551,10 @@ export default function AdminInventory({ isMobileView }) {
           transition: all 0.15s ease;
           font-family: var(--font-body);
           line-height: 1.4;
+        }
+        .mobile-cards-grid .reserve-pill-btn {
+          padding: 4px 11px;
+          font-size: 12px;
         }
         .reserve-detail-btn {
           background: var(--bg-card);
