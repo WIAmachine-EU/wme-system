@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-24] `[WIA 재고리스트]` 상/하단 목록 중복 제거·컬럼 구성 개편(`진행상황` 상위 이동 · `ETA` 포함 & `포장예정` P/O 연동 — 관리자·RSM·딜러)
+## [2026-12-24] `[WIA 재고리스트]` 상/하단 목록 중복 제거·컬럼 구성 개편(`진행상황` 상위 이동 · `ETA` 포함 & `포장예정` P/O 연동) 및 모바일 상단 레이아웃 재배치
 
 ### 1. `[WIA 재고리스트]` 상단 메인 목록·하단 상세 목록 재구성 및 `포장예정` P/O 연동 (`frontend/src/pages/admin/AdminInventory.jsx`, `frontend/src/components/PackingStatusBadge.jsx`, `frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/locales/ko|en/translation.json`)
 * **상단 메인 목록 `진행상황` 상위 이동 (`* - 모델 - NC - S/N - 구매가 - 발주번호 - 옵션상세 - 진행상황 - 도착지 - 상태 - 주문선택`)**:
@@ -20,6 +20,12 @@
   * `progress` 정렬·정렬 드롭다운(`progress_asc`/`progress_desc` 및 `detail_spec`/`stock_type` 언더스코어 키 파싱 보완 `lastIndexOf('_')`), `packing_date` 검색 및 모바일 카드 메타 `진행상황` 표기를 반영.
 * **하단 상세 목록 중복 제거 및 `포장예정` 추가**:
   * 데스크톱·모바일 상세 영역에서 중복 `진행상태`, `S/N`, `도착지`, `인코텀즈`를 제외하고 **[왼쪽] `포장예정` · `S/O 번호` · `Remark` / [오른쪽] `ETD / ETA` · `선박정보`** 순서로 정리(`RESERVED` `예약 기간` 유지 및 `PackingStatusBadge.jsx` 연동, `vite build` 검증 완료).
+
+### 4. `[WIA 재고리스트]` 모바일 카드 상단 레이아웃 재배치 (`frontend/src/pages/admin/AdminInventory.jsx`)
+* **모바일 카드 상단 6단 레이아웃 순서 개편 (`WIA 가용재고 목록`)**:
+  * 1행(`.mobile-order-header`): 기존 우측 `P/O` 표기를 제거하고 **`모델` + `NC번호`** 배지만 좌측 기준으로 나란히 배치.
+  * 2~4행(`.mobile-order-meta`): `2열 그리드(1fr 1fr)`로 개편해 **`P/O:` / `S/N:` → `Status:` / `Buying:` → `ETA:` / `Port:`** 순서로 정렬(`minWidth: 0`, `overflowWrap: 'anywhere'` 적용으로 모바일 가로 넘침 방지).
+  * 5~6행(`spec` 및 `[Type]` / `[Order]`): 옵션 상세(`detail_spec`) 박스 하단에 상태 선택(`<select aria-label="Type">`)과 딜러사 선택(`<select aria-label="Order">` 또는 `RESERVED` 확정 정보)을 2열(`1fr 1fr`) 나란히 배치하고, `예약내역`/`판매완료` 및 `확정`/`취소` 버튼 행은 하단 전체 너비(`gridColumn: '1 / -1'`) 우측 정렬로 정리(`vite build` 프로덕션 빌드 검증 완료).
 
 ---
 

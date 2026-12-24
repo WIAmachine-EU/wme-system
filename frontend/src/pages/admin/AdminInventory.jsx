@@ -958,111 +958,107 @@ export default function AdminInventory({ isMobileView }) {
 
                 return (
                   <div key={order.id} className="mobile-order-card" onClick={() => toggleRow(order.id)} style={{ cursor: 'pointer' }}>
-                    <div className="mobile-order-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <div style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--text-primary)' }}>
-                          {order.product_model ? order.product_model.model_name : 'Unknown Model'}
-                        </div>
-                        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', background: 'var(--bg-input)', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
-                          {order.nc || 'F0iP'}
-                        </div>
+                    <div className="mobile-order-header" style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <div style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--text-primary)' }}>
+                        {order.product_model ? order.product_model.model_name : 'Unknown Model'}
                       </div>
-                      <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '0.9rem' }}>
-                        {order.reference_no}
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', background: 'var(--bg-input)', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
+                        {order.nc || 'F0iP'}
                       </div>
                     </div>
-                    <div className="mobile-order-meta">
-                      <span>Buying: <strong style={{ color: 'var(--text-primary)' }}>{order.price ? (!isNaN(order.price) ? Number(order.price).toLocaleString() : order.price) : '-'}</strong></span>
-                      <span>{t('menu2.header_progress', '진행상황')}: <strong style={{ color: 'rgb(255, 87, 51)' }}>{getOrderProgressLabel(order.current_status)}</strong></span>
-                      <span>ETA: <strong style={{ color: 'var(--text-primary)' }}>{showSchedule && order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</strong></span>
-                      <span>Port: <strong style={{ color: 'var(--text-primary)' }}>{getStandardPort(order.destination_port)}</strong></span>
+                    <div className="mobile-order-meta" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 12px', fontSize: '0.86rem' }}>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>P/O: <strong style={{ color: 'var(--accent-cyan)' }}>{order.reference_no || '-'}</strong></span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>S/N: <strong style={{ color: 'var(--text-primary)' }}>{order.serial_number || '-'}</strong></span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Status: <strong style={{ color: 'rgb(255, 87, 51)' }}>{getOrderProgressLabel(order.current_status)}</strong></span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Buying: <strong style={{ color: 'var(--text-primary)' }}>{order.price ? (!isNaN(order.price) ? Number(order.price).toLocaleString() : order.price) : '-'}</strong></span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>ETA: <strong style={{ color: 'var(--text-primary)' }}>{showSchedule && order.eta ? new Date(order.eta).toLocaleDateString() : '-'}</strong></span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Port: <strong style={{ color: 'var(--text-primary)' }}>{getStandardPort(order.destination_port)}</strong></span>
                     </div>
 
                     <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.4, padding: '10px', background: 'var(--bg-secondary)', borderRadius: '8px' }}>
                       {order.detail_spec || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}
                     </div>
 
-                    <div style={{ display: 'flex', gap: '12px', flexDirection: 'column', marginTop: '4px' }} onClick={e => e.stopPropagation()}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>S/N: {order.serial_number || '-'}</span>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', alignItems: 'center', marginTop: '4px' }} onClick={e => e.stopPropagation()}>
+                      <select
+                        aria-label="Type"
+                        value={sType}
+                        onChange={(e) => handlePendingChange(order.id, 'stockType', e.target.value)}
+                        style={{
+                          background: typeBgColor, border: `1px solid ${typeBgColor}`, color: typeColor,
+                          padding: '6px 10px', borderRadius: '8px', fontSize: '0.85rem', cursor: 'pointer', width: '100%',
+                          fontWeight: 600, textAlign: 'center', minWidth: 0
+                        }}
+                      >
+                        {renderStockTypeOptions()}
+                      </select>
+
+                      {isConfirmedReserved ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px', minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--accent-cyan)', overflowWrap: 'anywhere', textAlign: 'right' }}>
+                            {order.reserved_dealer?.name || order.dealer_company?.name || '-'}
+                          </div>
+                          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                            {t('menu2.label_expire', '만료')}: {formatExpiryDateMMM(order.reservation_expiry_date)}
+                          </div>
+                        </div>
+                      ) : (
                         <select
-                          value={sType}
-                          onChange={(e) => handlePendingChange(order.id, 'stockType', e.target.value)}
+                          aria-label="Order"
+                          value={pendingChanges[order.id]?.dealerId !== undefined ? pendingChanges[order.id].dealerId : (order.dealer_company_id || "")}
+                          onChange={(e) => handlePendingChange(order.id, 'dealerId', e.target.value)}
                           style={{
-                            background: typeBgColor, border: `1px solid ${typeBgColor}`, color: typeColor,
-                            padding: '6px 10px', borderRadius: '8px', fontSize: '0.85rem', cursor: 'pointer', width: '130px',
-                            fontWeight: 600, textAlign: 'center'
+                            background: 'var(--bg-secondary)', border: '1px solid var(--accent-cyan)', color: 'var(--text-primary)',
+                            padding: '6px 10px', borderRadius: '8px', fontSize: '0.85rem', cursor: 'pointer', width: '100%',
+                            textAlign: 'center', minWidth: 0
                           }}
                         >
-                          {renderStockTypeOptions()}
+                          <option value="" disabled>{t('menu2.convert_to_order', '딜러사 선택')}</option>
+                          {dealers.map(d => (
+                            <option key={d.id} value={d.id}>{d.name}</option>
+                          ))}
                         </select>
-                      </div>
+                      )}
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>Order</span>
-                        {isConfirmedReserved ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
-                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--accent-cyan)' }}>
-                              {order.reserved_dealer?.name || order.dealer_company?.name || '-'}
-                            </div>
-                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                              {t('menu2.label_expire', '만료')}: {formatExpiryDateMMM(order.reservation_expiry_date)}
-                            </div>
-                            <div style={{ display: 'flex', gap: '6px', marginTop: '2px' }}>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenReserveDetail(order)}
-                                className="reserve-pill-btn reserve-detail-btn"
-                              >
-                                {t('menu2.btn_reservation_detail', '예약내역')}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenReserveSaleModal(order)}
-                                className="reserve-pill-btn reserve-sold-btn"
-                              >
-                                {t('menu2.btn_sold_complete', '판매완료')}
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flex: 1, justifyContent: 'flex-end' }}>
-                            <select
-                              value={pendingChanges[order.id]?.dealerId !== undefined ? pendingChanges[order.id].dealerId : (order.dealer_company_id || "")}
-                              onChange={(e) => handlePendingChange(order.id, 'dealerId', e.target.value)}
-                              style={{
-                                background: 'var(--bg-secondary)', border: '1px solid var(--accent-cyan)', color: 'var(--text-primary)',
-                                padding: '6px 10px', borderRadius: '8px', fontSize: '0.85rem', cursor: 'pointer', maxWidth: '130px', textAlign: 'center'
-                              }}
-                            >
-                              <option value="" disabled>{t('menu2.convert_to_order', '딜러사 선택')}</option>
-                              {dealers.map(d => (
-                                <option key={d.id} value={d.id}>{d.name}</option>
-                              ))}
-                            </select>
-                            {pendingChanges[order.id] && (Object.keys(pendingChanges[order.id]).length > 0) && (
-                              <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => handleConfirmChanges(order.id)}
-                                  className="btn btn-primary"
-                                  style={{ padding: '6px 10px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}
-                                >
-                                  {t('menu2.btn_confirm', '확정')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleCancelPendingChanges(order.id)}
-                                  className="btn btn-outline"
-                                  style={{ padding: '6px 10px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}
-                                >
-                                  {t('menu2.btn_cancel', '취소')}
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
+                      {isConfirmedReserved && (
+                        <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenReserveDetail(order)}
+                            className="reserve-pill-btn reserve-detail-btn"
+                          >
+                            {t('menu2.btn_reservation_detail', '예약내역')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenReserveSaleModal(order)}
+                            className="reserve-pill-btn reserve-sold-btn"
+                          >
+                            {t('menu2.btn_sold_complete', '판매완료')}
+                          </button>
+                        </div>
+                      )}
+
+                      {!isConfirmedReserved && pendingChanges[order.id] && (Object.keys(pendingChanges[order.id]).length > 0) && (
+                        <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '6px', alignItems: 'center' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleConfirmChanges(order.id)}
+                            className="btn btn-primary"
+                            style={{ padding: '6px 10px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}
+                          >
+                            {t('menu2.btn_confirm', '확정')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCancelPendingChanges(order.id)}
+                            className="btn btn-outline"
+                            style={{ padding: '6px 10px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}
+                          >
+                            {t('menu2.btn_cancel', '취소')}
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     {expandedRows.has(order.id) && (
