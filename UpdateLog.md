@@ -1,5 +1,24 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-25] `[WIA 재고리스트]` 모바일 카드 `ETA/Port` 분리·예약 버튼 크기 확대 및 `[WIA 프로모션]` 모바일 카드 레이아웃 개편
+
+### 1. `[WIA 재고리스트]` 모바일 카드 `ETA/Port` 별도 영역 분리 및 모바일 전용 예약 버튼 크기 확대 (`frontend/src/pages/admin/AdminInventory.jsx`)
+* **`ETA:` / `Port:` 3영역 분리 구조 적용 (`WIA 가용재고 목록`)**:
+  * 기존 첫 번째 `.mobile-order-meta` 박스(`P/O: / S/N:`, `Status: / Buying:`, `ETA: / Port:`)에서 `ETA:` / `Port:` 행을 별도의 `.mobile-order-meta` 2열 그리드(`1fr 1fr`) 라운드 박스로 분리해 **`[P/O·S/N / Status·Buying]` → `[ETA / Port]` → `[옵션 상세 spec]`** 3개 영역으로 정돈.
+* **모바일 전용 `'예약내역'` / `'판매완료'` 버튼 `+2px` 크기 확대**:
+  * 데스크톱 테이블의 기존 `.reserve-pill-btn`(`padding: 2px 9px`, `font-size: 10px`)은 유지하고, `.mobile-cards-grid .reserve-pill-btn` 규칙을 추가해 모바일 화면 전용으로 `padding: 4px 11px`, `font-size: 12px` 적용(`vite build` 검증 완료).
+
+### 2. `[WIA 프로모션]` 모바일 카드 상단 정보 4영역 재배치 및 하단 3열 바 구성 (`frontend/src/pages/admin/AdminPromotion.jsx`)
+* **모바일 카드 레이아웃 순서 개편 (`진행 중인 프로모션`)**:
+  * **헤더(`.mobile-order-header`)**: 기존 우측 `P/O` 표기를 제거하고 **`모델` + `NC번호`** 배지만 좌측 기준으로 나란히 배치.
+  * **1번째 영역 (`판매가`)**: `.mobile-order-meta` 단일 행에 `판매가` 표기 및 인라인 가격 수정(`<Edit2 />`/`<input>`/`<Check />`) 배치.
+  * **2번째 영역 (`spec`)**: 옵션 상세(`detail_spec`) 박스를 `판매가` 바로 아래(2번째 영역)로 상향 배치(`padding: 10px 14px`, `borderRadius: 10px`).
+  * **3번째 영역 (`P/O:` / `S/N:` / `Status:`)**: 2열 그리드(`.mobile-order-meta`, `1fr 1fr`)로 구성해 1행에 `P/O:` / `S/N:`, 2행(`gridColumn: '1 / -1'`)에 `Status:` 표기.
+  * **4번째 영역 (`ETA:` / `Port:`)**: 3번째 영역과 좌/우 열 정렬을 맞춘 2열 그리드(`.mobile-order-meta`) 별도 박스로 분리.
+  * **하단 바 (`[예약정보] [상태] [제외]`)**: `gridTemplateColumns: '1fr auto auto'` 한 줄로 구성해 좌측에 예약 정보(`RESERVED` 시 딜러명·만료일, 미예약 시 `-`), 중앙에 `[상태]` 배지, 우측에 `[제외]`(`btn-exclude-promo`) 버튼을 배치(`vite build` 프로덕션 빌드 검증 완료).
+
+---
+
 ## [2026-12-24] `[WIA 재고리스트]` 상/하단 목록 중복 제거·컬럼 구성 개편(`진행상황` 상위 이동 · `ETA` 포함 & `포장예정` P/O 연동) 및 모바일 상단 레이아웃 재배치
 
 ### 1. `[WIA 재고리스트]` 상단 메인 목록·하단 상세 목록 재구성 및 `포장예정` P/O 연동 (`frontend/src/pages/admin/AdminInventory.jsx`, `frontend/src/components/PackingStatusBadge.jsx`, `frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/locales/ko|en/translation.json`)

@@ -528,142 +528,123 @@ export default function AdminPromotion({ isMobileView }) {
 
                 return (
                   <div key={promo.id} className="mobile-order-card">
-                    <div className="mobile-order-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <div style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--text-primary)' }}>
-                          {promo.order && promo.order.product_model ? promo.order.product_model.model_name : 'Unknown Model'}
-                        </div>
-                        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', background: 'var(--bg-input)', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
-                          {promo.order && promo.order.nc ? promo.order.nc : 'F0iP'}
-                        </div>
+                    <div className="mobile-order-header" style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <div style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--text-primary)' }}>
+                        {promo.order && promo.order.product_model ? promo.order.product_model.model_name : 'Unknown Model'}
                       </div>
-                      <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', fontSize: '0.9rem' }}>
-                        {(promo.order && promo.order.reference_no) || '-'}
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', background: 'var(--bg-input)', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
+                        {promo.order && promo.order.nc ? promo.order.nc : 'F0iP'}
                       </div>
                     </div>
 
-                    <div className="mobile-order-meta" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px 14px', marginBottom: '12px' }}>
-                      {/* 첫줄 >> 판매가: */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                          {t('menu3.label_sale_price', '판매가')}:
-                        </span>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                          {editingPriceId === promo.id ? (
-                            <>
-                              <input
-                                type="text"
-                                value={editPriceValue}
-                                onChange={(e) => setEditPriceValue(e.target.value)}
-                                style={{ width: '84px', padding: '2px 6px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)', textAlign: 'right' }}
-                              />
-                              <button onClick={() => handleSavePrice(promo.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--status-stock)', padding: '2px', display: 'inline-flex' }}>
-                                <Check size={16} />
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <strong style={{ color: 'var(--text-primary)', fontSize: '0.94rem' }}>
-                                {promo.promotion_price ? (!isNaN(promo.promotion_price) ? Number(promo.promotion_price).toLocaleString() + ' €' : promo.promotion_price) : '-'}
-                              </strong>
-                              <button onClick={() => handleEditPrice(promo)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '2px', display: 'inline-flex' }} title="판매가 수정">
-                                <Edit2 size={13} />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* 다음줄 >> ETA:    도착지: */}
-                      <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        paddingTop: '6px',
-                        borderTop: '1px dashed var(--border-color)',
-                        fontSize: '0.84rem'
-                      }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ color: 'var(--text-muted)' }}>ETA:</span>
-                          <strong style={{ color: 'var(--text-primary)' }}>
-                            {promo.order && promo.order.eta ? new Date(promo.order.eta).toLocaleDateString() : '-'}
-                          </strong>
-                        </div>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ color: 'var(--text-muted)' }}>{t('menu2.header_port', '도착지')}:</span>
-                          <strong style={{ color: 'var(--text-primary)' }}>
-                            {getStandardPort(promo.order?.destination_port)}
-                          </strong>
-                        </div>
+                    {/* 1번째 영역: 판매가 */}
+                    <div className="mobile-order-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.86rem' }}>
+                      <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+                        {t('menu3.label_sale_price', '판매가')}:
+                      </span>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        {editingPriceId === promo.id ? (
+                          <>
+                            <input
+                              type="text"
+                              value={editPriceValue}
+                              onChange={(e) => setEditPriceValue(e.target.value)}
+                              style={{ width: '84px', padding: '2px 6px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)', textAlign: 'right' }}
+                            />
+                            <button type="button" onClick={() => handleSavePrice(promo.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--status-stock)', padding: '2px', display: 'inline-flex' }}>
+                              <Check size={16} />
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <strong style={{ color: 'var(--text-primary)', fontSize: '0.94rem' }}>
+                              {promo.promotion_price ? (!isNaN(promo.promotion_price) ? Number(promo.promotion_price).toLocaleString() + ' €' : promo.promotion_price) : '-'}
+                            </strong>
+                            <button type="button" onClick={() => handleEditPrice(promo)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '2px', display: 'inline-flex' }} title="판매가 수정">
+                              <Edit2 size={13} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
 
-                    <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.4, padding: '10px', background: 'var(--bg-secondary)', borderRadius: '8px', marginBottom: '12px' }}>
+                    {/* 2번째 영역: spec */}
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.4, padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px' }}>
                       {(promo.order && promo.order.detail_spec) || 'T/F, CC(S-H)+B, 20BAR, B/I, P/C, Q(A)'}
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('menu3.header_progress', '진행상황')}</span>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 'bold', color: 'rgb(255, 87, 51)' }}>{getOrderProgressLabel(promo.order?.current_status)}</span>
+                    {/* 3번째 영역: P/O, S/N, Status */}
+                    <div className="mobile-order-meta" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 12px', fontSize: '0.86rem' }}>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>P/O: <strong style={{ color: 'var(--accent-cyan)' }}>{(promo.order && promo.order.reference_no) || '-'}</strong></span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>S/N: <strong style={{ color: 'var(--text-primary)' }}>{(promo.order && promo.order.serial_number) || '-'}</strong></span>
+                      <span style={{ gridColumn: '1 / -1', minWidth: 0, overflowWrap: 'anywhere' }}>Status: <strong style={{ color: 'rgb(255, 87, 51)' }}>{getOrderProgressLabel(promo.order?.current_status)}</strong></span>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: sType === 'RESERVED' ? '12px' : '0' }}>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('menu3.header_stock_status', '상태')}</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        {renderStockTypeBadge(sType, '84px')}
-                        <button
-                          type="button"
-                          onClick={() => handleExcludePromotion(promo)}
-                          title={t('menu3.tooltip_remove', '리스트 제거')}
-                          className="btn-exclude-promo"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: '28px',
-                            height: '28px',
-                            borderRadius: '6px',
-                            border: '1px solid var(--border-color)',
-                            background: 'transparent',
-                            color: 'var(--text-secondary)',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease',
-                            padding: 0
-                          }}
-                        >
-                          <span
-                            style={{
-                              display: 'inline-block',
-                              width: '16px',
-                              height: '16px',
-                              backgroundColor: 'currentColor',
-                              maskImage: 'url(/assets/icons/unlink.png)',
-                              maskSize: 'contain',
-                              maskRepeat: 'no-repeat',
-                              maskPosition: 'center',
-                              WebkitMaskImage: 'url(/assets/icons/unlink.png)',
-                              WebkitMaskSize: 'contain',
-                              WebkitMaskRepeat: 'no-repeat',
-                              WebkitMaskPosition: 'center'
-                            }}
-                          />
-                        </button>
-                      </div>
+                    {/* 4번째 영역: ETA, Port */}
+                    <div className="mobile-order-meta" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 12px', fontSize: '0.86rem' }}>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>ETA: <strong style={{ color: 'var(--text-primary)' }}>{promo.order && promo.order.eta ? new Date(promo.order.eta).toLocaleDateString() : '-'}</strong></span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Port: <strong style={{ color: 'var(--text-primary)' }}>{getStandardPort(promo.order?.destination_port)}</strong></span>
                     </div>
 
-                    {sType === 'RESERVED' && (
-                      <div style={{ fontSize: '0.85rem', paddingTop: '10px', borderTop: '1px dashed var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-                        <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>{t('menu3.header_reservation', '예약정보')}</span>
-                        <div style={{ textAlign: 'right' }}>
-                          <div style={{ color: 'var(--accent-cyan)', fontWeight: 700 }}>{reservedDealerName}</div>
-                          {expiryVal && (
-                            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                              {t('menu2.label_expire', '만료')}: {formatExpiryDateMMM(expiryVal)}
+                    {/* 하단: [예약정보] [상태] [제외] */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', alignItems: 'center', gap: '10px', marginTop: '2px' }}>
+                      <div style={{ minWidth: 0, textAlign: 'left' }}>
+                        {sType === 'RESERVED' ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', lineHeight: 1.25 }}>
+                            <div style={{ color: 'var(--accent-cyan)', fontWeight: 700, fontSize: '0.86rem', overflowWrap: 'anywhere' }}>
+                              {reservedDealerName}
                             </div>
-                          )}
-                        </div>
+                            {expiryVal && (
+                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                {t('menu2.label_expire', '만료')}: {formatExpiryDateMMM(expiryVal)}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>-</span>
+                        )}
                       </div>
-                    )}
+
+                      {renderStockTypeBadge(sType, '84px')}
+
+                      <button
+                        type="button"
+                        onClick={() => handleExcludePromotion(promo)}
+                        title={t('menu3.tooltip_remove', '리스트 제거')}
+                        className="btn-exclude-promo"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '28px',
+                          height: '28px',
+                          borderRadius: '6px',
+                          border: '1px solid var(--border-color)',
+                          background: 'transparent',
+                          color: 'var(--text-secondary)',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                          padding: 0
+                        }}
+                      >
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            width: '16px',
+                            height: '16px',
+                            backgroundColor: 'currentColor',
+                            maskImage: 'url(/assets/icons/unlink.png)',
+                            maskSize: 'contain',
+                            maskRepeat: 'no-repeat',
+                            maskPosition: 'center',
+                            WebkitMaskImage: 'url(/assets/icons/unlink.png)',
+                            WebkitMaskSize: 'contain',
+                            WebkitMaskRepeat: 'no-repeat',
+                            WebkitMaskPosition: 'center'
+                          }}
+                        />
+                      </button>
+                    </div>
                   </div>
                 );
               })
