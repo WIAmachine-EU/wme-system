@@ -1,5 +1,21 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-28] `[판매목록]` '장비 정보 수정' 팝업 `판매취소` 기능 추가 및 `[WIA 재고리스트]`('판매가능') 복귀 연동
+
+### 1. `[판매목록]` F번호 P/O `판매취소` 백엔드 API 및 딜러 포털·재고리스트 연동 (`backend/main.py`)
+* **신규 엔드포인트 구현 (`PATCH /api/orders/{order_id}/cancel-sale`)**:
+  * **실행 권한 및 대상 제한**: `_require_non_dealer`(`SCM_ADMIN`·`RSM` 허용, `DEALER` HTTP 403 차단) 기반, **`F`번호 법인재고 전환 P/O만 판매취소 허용**(`A`번호 직발주 및 이미 가용재고 상태인 건은 HTTP 400 차단).
+  * **딜러 격리·재고 복귀 및 매출 필드 초기화**: `dealer_company_id`를 `WME` 법인 ID로 원복하고 `is_corporate_stock = True`, `stock_type = 'AVAILABLE'`, `is_timeline_completed = False`, 예약·프로모션 잔여 링크(`clear_corporate_stock_links`) 정리 및 딜러 주문·매출 필드(`dealer_order_date`, `dealer_order_no`, `order_month`, `sales_price`, `sales_month`, `pickup_date`) 초기화. → 관리자·RSM `[판매목록]` 및 기존 딜러 포털 `[내 구매내역]`·`[주문/배송현황]`에서 즉시 제외되고, 관리자·RSM·딜러 포털 `[WIA 재고리스트]`에 **`판매가능`** 상태로 재노출(법인 매입가 `price`·`S/N`·`S/O`·`ETD/ETA`·`Port`·`Vessel`·`Warehouse`·수입통관 정보 보존).
+  * **첨부 서류 유출 방지 및 물류 단계 복원**: 타 딜러 유출 방지를 위해 기존 정산서(`INVOICE` PDF) DB 레코드 및 미참조 스토리지 객체(`delete_r2_object`)를 자동 삭제하고 출고증(`PICKUP_SLIP`) 연결을 해제(`REJECTED`)하며, `SOLD`/`DISPATCHED` 상태였던 건은 입고증·이전 이력·일정 기준으로 실제 물류 단계(`IN_STOCK`~`CONFIRMED`)를 복원하고 `OrderStatusHistory`에 `[판매취소]` 이력 및 이전 스냅샷 기록.
+
+### 2. `[판매목록]` `'장비 정보 수정'` 팝업 하단 `판매취소` 버튼·확인 모달 및 한/영 i18n 반영 (`frontend/src/pages/admin/AdminSalesArchive.jsx`, `frontend/src/locales/ko|en/translation.json`)
+* **`취소` / `저장` 좌측 `판매취소` 버튼 및 2차 확인 모달 추가**:
+  * `'장비 정보 수정'` 모달 하단 푸터의 `취소`·`저장` 왼쪽에 `F`번호 P/O 전용 **`판매취소`**(`.btn-cancel-sale`) 버튼을 배치(`A`번호 미노출).
+  * 클릭 시 P/O·Model·S/N·현재 Dealer 및 초기화·연동 내역을 안내하는 **판매취소 확인 모달**을 표시하고, 이미 출고/픽업 일자(`pickup_date`)가 입력되었거나 첨부 정산서(`Invoice PDF`)가 있는 경우 별도 경고 배너를 노출 후 확정 처리.
+  * 한/영 다국어 JSON(`menu4.btn_cancel_sale` 등 12개 키) 추가 및 인메모리 DB 5종 백엔드 시나리오 테스트·JSON 검증·`vite build` 프로덕션 빌드 검증 완료.
+
+---
+
 ## [2026-12-25] `[WIA 재고리스트]` 모바일 카드 `ETA/Port` 분리·예약 버튼 크기 확대 및 `[WIA 프로모션]` 모바일 카드 레이아웃 개편
 
 ### 1. `[WIA 재고리스트]` 모바일 카드 `ETA/Port` 별도 영역 분리 및 모바일 전용 예약 버튼 크기 확대 (`frontend/src/pages/admin/AdminInventory.jsx`)

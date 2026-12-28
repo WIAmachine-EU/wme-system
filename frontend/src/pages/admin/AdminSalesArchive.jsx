@@ -23,6 +23,8 @@ export default function AdminSalesArchive({ isMobileView }) {
   const [pickupFilter, setPickupFilter] = useState('ALL'); // 'ALL' | 'PICKED_UP' | 'PENDING_PICKUP'
 
   const [editingOrder, setEditingOrder] = useState(null);
+  const [cancelSaleConfirmOpen, setCancelSaleConfirmOpen] = useState(false);
+  const [cancelingSale, setCancelingSale] = useState(false);
   const [invoiceDocs, setInvoiceDocs] = useState([]);
   const [invoiceDocsLoading, setInvoiceDocsLoading] = useState(false);
   const [uploadingInvoice, setUploadingInvoice] = useState(false);
@@ -117,6 +119,7 @@ export default function AdminSalesArchive({ isMobileView }) {
   };
 
   useEffect(() => {
+    setCancelSaleConfirmOpen(false);
     if (editingOrder?.id) {
       fetchOrderInvoiceDocs(editingOrder.id);
     } else {
@@ -506,6 +509,35 @@ export default function AdminSalesArchive({ isMobileView }) {
     } catch (err) {
       console.error(err);
       alert(t('menu1.update_error', '오류 발생'));
+    }
+  };
+
+  const isCancelSaleEligible = Boolean(
+    editingOrder && String(editingOrder.reference_no || '').trim().toUpperCase().startsWith('F')
+  );
+
+  const handleConfirmCancelSale = async () => {
+    if (!editingOrder?.id || cancelingSale) return;
+    setCancelingSale(true);
+    try {
+      const res = await fetch(`/api/orders/${editingOrder.id}/cancel-sale`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      if (res.ok) {
+        setCancelSaleConfirmOpen(false);
+        setEditingOrder(null);
+        await fetchSoldOrdersOnly();
+        alert(t('menu4.cancel_sale_success', '판매가 취소되어 WIA 재고리스트(판매가능)로 복귀되었습니다.'));
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        alert(errData.detail || t('menu4.cancel_sale_fail', '판매취소 처리에 실패했습니다.'));
+      }
+    } catch (err) {
+      console.error('Failed to cancel sale:', err);
+      alert(t('menu4.cancel_sale_fail', '판매취소 처리에 실패했습니다.'));
+    } finally {
+      setCancelingSale(false);
     }
   };
 
@@ -1960,16 +1992,46 @@ export default function AdminSalesArchive({ isMobileView }) {
                 style={{ 
                   display: 'flex', 
                   gap: '10px', 
-                  justifyContent: 'flex-end', 
+                  justifyContent: 'flex-end',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
                   borderTop: '1px solid var(--border-color)', 
                   padding: '16px 24px',
                   backgroundColor: 'var(--bg-secondary, #f8fafc)',
                   fontFamily: "'SUITE', sans-serif"
                 }}
               >
+                {isCancelSaleEligible && (
+                  <button
+                    type="button"
+                    onClick={() => setCancelSaleConfirmOpen(true)}
+                    disabled={cancelingSale}
+                    className="btn-cancel-sale"
+                    style={{
+                      padding: '8px 16px',
+                      fontSize: '0.85rem',
+                      borderRadius: '8px',
+                      fontWeight: 700,
+                      fontFamily: "'SUITE', sans-serif",
+                      border: '1px solid rgba(239, 68, 68, 0.45)',
+                      background: 'rgba(239, 68, 68, 0.08)',
+                      color: '#dc2626',
+                      cursor: cancelingSale ? 'wait' : 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      marginRight: '4px',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <RotateCcw size={14} />
+                    {t('menu4.btn_cancel_sale', '판매취소')}
+                  </button>
+                )}
                 <button 
                   type="button" 
                   onClick={() => setEditingOrder(null)} 
+                  disabled={cancelingSale}
                   className="btn btn-outline" 
                   style={{ padding: '8px 18px', fontSize: '0.85rem', borderRadius: '8px', fontWeight: 600, fontFamily: "'SUITE', sans-serif" }}
                 >
@@ -1977,6 +2039,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                 </button>
                 <button 
                   type="submit" 
+                  disabled={cancelingSale}
                   className="btn btn-primary" 
                   style={{ padding: '8px 22px', fontSize: '0.85rem', borderRadius: '8px', fontWeight: 700, fontFamily: "'SUITE', sans-serif" }}
                 >
@@ -1984,6 +2047,188 @@ export default function AdminSalesArchive({ isMobileView }) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Sale Confirmation Modal */}
+      {cancelSaleConfirmOpen && editingOrder && (
+        <div
+          className="modal-overlay"
+          onClick={() => { if (!cancelingSale) setCancelSaleConfirmOpen(false); }}
+          style={{ zIndex: 1150, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
+          <div
+            className="modal-content"
+            onClick={e => e.stopPropagation()}
+            style={{
+              maxWidth: '480px',
+              width: '92%',
+              borderRadius: '16px',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.4)',
+              padding: 0,
+              overflow: 'hidden',
+              backgroundColor: 'var(--bg-primary, #ffffff)',
+              fontFamily: "'SUITE', sans-serif"
+            }}
+          >
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '18px 22px',
+              borderBottom: '1px solid var(--border-color)',
+              background: 'linear-gradient(to right, rgba(239, 68, 68, 0.1), transparent)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '10px',
+                  backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                  color: '#dc2626',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  <RotateCcw size={18} />
+                </div>
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {t('menu4.cancel_sale_title', '판매취소 확인')}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => { if (!cancelingSale) setCancelSaleConfirmOpen(false); }}
+                disabled={cancelingSale}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-secondary)',
+                  cursor: cancelingSale ? 'not-allowed' : 'pointer',
+                  padding: '4px',
+                  display: 'flex'
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.5 }}>
+                {t('menu4.cancel_sale_desc', '이 장비의 판매를 취소하고 WIA 가용재고(판매가능)로 되돌리시겠습니까?')}
+              </p>
+
+              <div style={{
+                padding: '12px 14px',
+                borderRadius: '10px',
+                background: 'var(--bg-secondary, #f8fafc)',
+                border: '1px solid var(--border-color)',
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '8px 12px',
+                fontSize: '0.84rem'
+              }}>
+                <div>
+                  <span style={{ color: 'var(--text-muted)' }}>P/O: </span>
+                  <strong style={{ color: 'var(--wia-blue)' }}>{editingOrder.reference_no || '-'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)' }}>Model: </span>
+                  <strong style={{ color: 'var(--text-primary)' }}>{editingOrder.product_model?.model_name || '-'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)' }}>S/N: </span>
+                  <strong style={{ color: 'var(--text-primary)' }}>{editingOrder.serial_number || '-'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)' }}>Dealer: </span>
+                  <strong style={{ color: 'var(--text-primary)' }}>{editingOrder.dealer_company?.name || '-'}</strong>
+                </div>
+              </div>
+
+              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <li>{t('menu4.cancel_sale_effect_1', '[판매목록] 및 해당 딜러 포털 [내 구매내역]에서 즉시 제외됩니다.')}</li>
+                <li>{t('menu4.cancel_sale_effect_2', "관리자·RSM·딜러 포털 [WIA 재고리스트]에 '판매가능' 상태로 재노출됩니다.")}</li>
+                <li>{t('menu4.cancel_sale_effect_3', '딜러 주문·매출 정보(딜러, 주문일/번호, 주문월, 인보이스월, 판매가, 픽업일)가 초기화되며 기존 장비·물류 정보(구매가, S/N, ETD/ETA, 항구 등)는 유지됩니다.')}</li>
+              </ul>
+
+              {editingOrder.pickup_date && (
+                <div style={{
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(245, 158, 11, 0.12)',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  color: '#b45309',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  lineHeight: 1.45
+                }}>
+                  {t('menu4.cancel_sale_pickup_warning', {
+                    date: toDateInputValue(editingOrder.pickup_date),
+                    defaultValue: `출고/픽업 일자(${toDateInputValue(editingOrder.pickup_date)})가 이미 등록된 장비입니다. 판매취소 시 픽업 일자 및 연결된 출고증이 초기화됩니다.`
+                  })}
+                </div>
+              )}
+
+              {invoiceDocs.length > 0 && (
+                <div style={{
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(239, 68, 68, 0.1)',
+                  border: '1px solid rgba(239, 68, 68, 0.32)',
+                  color: '#dc2626',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  lineHeight: 1.45
+                }}>
+                  {t('menu4.cancel_sale_invoice_warning', {
+                    count: invoiceDocs.length,
+                    defaultValue: `첨부된 정산서(Invoice PDF) ${invoiceDocs.length}건이 타 딜러 유출 방지를 위해 자동 삭제됩니다.`
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: '10px',
+              padding: '14px 22px',
+              borderTop: '1px solid var(--border-color)',
+              backgroundColor: 'var(--bg-secondary, #f8fafc)'
+            }}>
+              <button
+                type="button"
+                onClick={() => setCancelSaleConfirmOpen(false)}
+                disabled={cancelingSale}
+                className="btn btn-outline"
+                style={{ padding: '8px 16px', fontSize: '0.85rem', borderRadius: '8px', fontWeight: 600, fontFamily: "'SUITE', sans-serif" }}
+              >
+                {t('menu4.btn_close', '닫기')}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCancelSale}
+                disabled={cancelingSale}
+                style={{
+                  padding: '8px 18px',
+                  fontSize: '0.85rem',
+                  borderRadius: '8px',
+                  fontWeight: 700,
+                  fontFamily: "'SUITE', sans-serif",
+                  border: '1px solid #dc2626',
+                  background: '#dc2626',
+                  color: '#ffffff',
+                  cursor: cancelingSale ? 'wait' : 'pointer',
+                  opacity: cancelingSale ? 0.7 : 1
+                }}
+              >
+                {cancelingSale
+                  ? t('menu4.cancel_sale_processing', '처리 중...')
+                  : t('menu4.cancel_sale_confirm_btn', '판매취소 확정')}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1996,6 +2241,10 @@ export default function AdminSalesArchive({ isMobileView }) {
         }
         .sales-table-row:hover {
           background-color: var(--bg-secondary) !important;
+        }
+        .btn-cancel-sale:hover:not(:disabled) {
+          background: rgba(239, 68, 68, 0.16) !important;
+          border-color: rgba(220, 38, 38, 0.7) !important;
         }
       `}</style>
     </div>

@@ -2667,6 +2667,245 @@ def confirm_inventory_reservation_sale(
     db.refresh(order)
     return order
 
+@app.patch("/api/orders/{order_id}/cancel-sale", response_model=schemas.OrderOut)
+def cancel_order_sale(
+    order_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.CustomUser = Depends(_require_non_dealer)
+):
+    """
+    [판매목록] 매출확정/딜러주문 전환된 F번호 P/O를 판매취소하여
+    기존 딜러 소유권·매출정보·정산서(INVOICE PDF)를 정리하고
+    [WIA 재고리스트] '판매가능(AVAILABLE)' 상태로 복귀시킵니다.
+    """
+    order = (
+        db.query(models.Order)
+        .options(
+            joinedload(models.Order.dealer_company),
+            joinedload(models.Order.shipment),
+        )
+        .filter(models.Order.id == order_id)
+        .first()
+    )
+    if not order:
+        raise HTTPException(status_code=404, detail="해당 발주 건을 찾을 수 없습니다.")
+
+    ref_upper = (order.reference_no or "").strip().upper()
+    if not ref_upper.startswith("F"):
+        raise HTTPException(
+            status_code=400,
+            detail="F번호 법인재고 전환 P/O만 판매취소하여 WIA 재고리스트로 복귀할 수 있습니다.",
+        )
+
+    prev_dealer_name = order.dealer_company.name if order.dealer_company else None
+    if is_order_eligible_for_wia_stock_list(order, dealer_name_override=prev_dealer_name):
+        raise HTTPException(
+            status_code=400,
+            detail="이미 WIA 가용재고 상태인 장비입니다.",
+        )
+
+    wme_dealer = (
+        db.query(models.DealerCompany)
+        .filter(func.upper(func.trim(models.DealerCompany.name)) == "WME")
+        .first()
+    )
+    if not wme_dealer:
+        wme_dealer = (
+            db.query(models.DealerCompany)
+            .filter(models.DealerCompany.name.ilike("WME"))
+            .first()
+        )
+    if not wme_dealer:
+        raise HTTPException(
+            status_code=500,
+            detail="WME 유럽법인 기본 딜러사 정보를 찾을 수 없어 판매취소를 처리할 수 없습니다.",
+        )
+
+    prev_status = order.current_status
+    audit_snapshot = {
+        "action": "CANCEL_SALE",
+        "previous_dealer_company_id": order.dealer_company_id,
+        "previous_dealer_name": prev_dealer_name,
+        "previous_stock_type": order.stock_type,
+        "previous_sales_price": order.sales_price,
+        "previous_order_month": order.order_month,
+        "previous_sales_month": order.sales_month,
+        "previous_dealer_order_no": order.dealer_order_no,
+        "previous_dealer_order_date": order.dealer_order_date.isoformat() if order.dealer_order_date else None,
+        "previous_pickup_date": order.pickup_date.isoformat() if order.pickup_date else None,
+    }
+
+    # 1) 딜러 귀속 및 판매/출고 정보 초기화 -> WME 법인 가용재고(AVAILABLE) 복귀
+    order.dealer_company_id = wme_dealer.id
+    order.is_corporate_stock = True
+    order.stock_type = "AVAILABLE"
+    order.is_timeline_completed = False
+    order.dealer_order_date = None
+    order.dealer_order_no = None
+    order.order_month = None
+    order.sales_price = None
+    order.sales_month = None
+    order.pickup_date = None
+    clear_corporate_stock_links(order, db)
+
+    # 2) 재판매 시 타 딜러 유출 방지: 기존 정산서(INVOICE PDF) 삭제 및 출고증(PICKUP_SLIP) 연결 해제
+    invoice_docs = (
+        db.query(models.OrderDocument)
+        .filter(
+            models.OrderDocument.order_id == order.id,
+            models.OrderDocument.doc_type == models.DocumentType.INVOICE,
+        )
+        .all()
+    )
+    invoice_storage_keys = [d.storage_key for d in invoice_docs if d.storage_key]
+    for inv_doc in invoice_docs:
+        db.delete(inv_doc)
+    audit_snapshot["deleted_invoice_doc_count"] = len(invoice_docs)
+
+    pickup_docs = (
+        db.query(models.OrderDocument)
+        .filter(
+            models.OrderDocument.order_id == order.id,
+            models.OrderDocument.doc_type == models.DocumentType.PICKUP_SLIP,
+        )
+        .all()
+    )
+    for pk_doc in pickup_docs:
+        pk_doc.order_id = None
+        pk_doc.pickup_applied_to_order = False
+        pk_doc.match_status = models.DocumentMatchStatus.REJECTED
+    audit_snapshot["detached_pickup_doc_count"] = len(pickup_docs)
+
+    # 3) 현재 상태가 SOLD/DISPATCHED인 경우 실제 물류 진행단계(CONFIRMED~IN_STOCK)로 복원
+    pre_sale_statuses = (
+        models.OrderStatus.CONFIRMED,
+        models.OrderStatus.IN_PRODUCTION,
+        models.OrderStatus.SHIPPING,
+        models.OrderStatus.ARRIVED,
+        models.OrderStatus.IN_STOCK,
+    )
+    now_utc = datetime.utcnow()
+    restored_status = prev_status
+
+    if prev_status in (models.OrderStatus.SOLD, models.OrderStatus.DISPATCHED):
+        has_receipt = False
+        if order.serial_number and str(order.serial_number).strip():
+            has_receipt = (
+                db.query(models.CargoDetail.id)
+                .filter(
+                    func.upper(func.trim(models.CargoDetail.serial_number))
+                    == str(order.serial_number).strip().upper(),
+                    warehouse_receipt_cargo_filter(),
+                )
+                .first()
+                is not None
+            )
+
+        history_pre_status = None
+        recent_hist = (
+            db.query(models.OrderStatusHistory)
+            .filter(models.OrderStatusHistory.order_id == order.id)
+            .order_by(
+                models.OrderStatusHistory.changed_at.desc(),
+                models.OrderStatusHistory.id.desc(),
+            )
+            .all()
+        )
+        for hist in recent_hist:
+            if hist.to_status in pre_sale_statuses:
+                history_pre_status = hist.to_status
+                break
+            if hist.from_status in pre_sale_statuses:
+                history_pre_status = hist.from_status
+                break
+
+        normalized_wh = normalize_warehouse_value(order.warehouse)
+        has_valid_wh = normalized_wh not in (None, EXPLICIT_EMPTY_WAREHOUSE)
+
+        if has_receipt or history_pre_status == models.OrderStatus.IN_STOCK:
+            restored_status = models.OrderStatus.IN_STOCK
+        elif history_pre_status is not None:
+            derived_status, _ = derive_auto_order_status(
+                existing_status=history_pre_status,
+                packing_date=order.packing_date,
+                etd=order.etd,
+                eta=order.eta,
+                shipment=order.shipment,
+                has_warehouse_receipt=False,
+                now_utc=now_utc,
+                preserve_existing=True,
+            )
+            restored_status = derived_status if derived_status in pre_sale_statuses else history_pre_status
+        else:
+            derived_status, _ = derive_auto_order_status(
+                existing_status=None,
+                packing_date=order.packing_date,
+                etd=order.etd,
+                eta=order.eta,
+                shipment=order.shipment,
+                has_warehouse_receipt=False,
+                now_utc=now_utc,
+                preserve_existing=False,
+            )
+            if has_valid_wh and derived_status in (models.OrderStatus.ARRIVED, models.OrderStatus.CONFIRMED):
+                restored_status = models.OrderStatus.IN_STOCK
+            else:
+                restored_status = derived_status if derived_status in pre_sale_statuses else models.OrderStatus.CONFIRMED
+
+        if restored_status == models.OrderStatus.IN_STOCK:
+            fallback_pod = order.shipment.pod if order.shipment is not None else None
+            order.warehouse = resolve_order_warehouse(
+                order.warehouse,
+                order.destination_port,
+                fallback_port=fallback_pod,
+            )
+
+        order.current_status = restored_status
+        order.current_status_changed_at = now_utc
+
+    history_direction = (
+        models.OrderDirection.BACKWARD
+        if prev_status in (models.OrderStatus.SOLD, models.OrderStatus.DISPATCHED)
+        else models.OrderDirection.FORWARD
+    )
+    db.add(
+        models.OrderStatusHistory(
+            order_id=order.id,
+            from_status=prev_status,
+            to_status=restored_status,
+            direction=history_direction,
+            changed_by_id=current_user.id,
+            changed_at=now_utc,
+            reason=f"[판매취소] 기존 딜러({prev_dealer_name or '-'}) 주문 취소 후 WIA 가용재고(AVAILABLE) 복귀",
+            snapshot=audit_snapshot,
+        )
+    )
+
+    db.commit()
+
+    # 커밋 완료 후 더 이상 참조되지 않는 정산서(INVOICE) 스토리지 객체 정리
+    if invoice_storage_keys:
+        try:
+            from warehouse_inbound_router import delete_r2_object
+            for s_key in dict.fromkeys(invoice_storage_keys):
+                still_ref = (
+                    db.query(models.OrderDocument.id)
+                    .filter(models.OrderDocument.storage_key == s_key)
+                    .first()
+                )
+                if still_ref is None:
+                    try:
+                        delete_r2_object(s_key)
+                    except Exception as r2_err:
+                        logger.warning(
+                            f"[CancelSale] 스토리지 정산서 객체 삭제 실패 (order_id={order.id}, key={s_key}): {r2_err}"
+                        )
+        except Exception as import_err:
+            logger.warning(f"[CancelSale] 스토리지 정리 유틸 로드 실패: {import_err}")
+
+    db.refresh(order)
+    return order
+
 @app.delete("/api/orders/{order_id}")
 def delete_order(
     order_id: int,
