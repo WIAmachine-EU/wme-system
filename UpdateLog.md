@@ -1,5 +1,18 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-29] 도착지 표준 항구 마스터 코드 `Trieste (Italy, ITTRS)` 추가 및 지도·트래킹 항로 연동
+
+### 1. 도착지 항구 코드 `Trieste (Italy)` 마스터 등록 및 좌표·항로 통합 (`backend/import_ports.py`, `backend/route_service.py`, `frontend/src/utils/masterCodeMatcher.js`, `frontend/src/utils/geoUtils.js`)
+* **표준 항구 마스터 데이터 확장 (`port_codes`)**:
+  * `import_ports.py`의 `ports_data`에 `{"port_code": "Trieste", "country": "Italy"}`를 추가해 10개 표준 도착항 목록(`Hamburg`, `Istanbul`, `Le Havre`, `Rijeka`, `Rotterdam`, `Oslo`, `Stavanger`, `Barcelona`, `Napoli`, `Trieste`)을 구비하고 `import_ports()` 중복 검사를 대소문자 무시(`func.lower`) 비교로 보강(`main.py` `on_startup()` 통해 서버 기동 시 자동 Upsert 연동).
+* **백엔드 선적 도착 좌표 스냅 (`route_service.py`)**:
+  * `PORT_COORDINATES`에 `"ITTRS"` 및 `"TRIESTE"` (`lat: 45.6495, lng: 13.7768`, `"Trieste, Italy"`) 좌표를 등록해 TrackCargo 도착 완료 화물의 목적지 좌표 스냅을 지원.
+* **프론트엔드 항구 정규화·지도 좌표 및 아드리아해 항로 연동 (`masterCodeMatcher.js`, `geoUtils.js`)**:
+  * `PORT_ALIAS_MAP`에 `ittrs`, `trs`, `trieste` → `'Trieste'` 매핑을 추가해 엑셀·API·UI 드롭다운 간 표기를 통일.
+  * `geoUtils.js`의 `PORT_COORDINATES`(`'ITTRS'`, `'Trieste'`, `'TRIESTE'`, `'트리에스테'`), `getFriendlyPortName` (`'TRIESTE, ITALY'`), `getStandardMaritimeRoute`(아드리아해 표준 항로 분기)를 일괄 연동하고 백엔드·프론트엔드 유틸 테스트 및 `vite build` 프로덕션 빌드 검증 완료.
+
+---
+
 ## [2026-12-28] `[판매목록]` '장비 정보 수정' 팝업 `판매취소` 기능 추가 및 `[WIA 재고리스트]`('판매가능') 복귀 연동
 
 ### 1. `[판매목록]` F번호 P/O `판매취소` 백엔드 API 및 딜러 포털·재고리스트 연동 (`backend/main.py`)

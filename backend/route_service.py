@@ -170,6 +170,8 @@ PORT_COORDINATES = {
     "RIJEKA": {"lat": 45.3271, "lng": 14.4422, "name": "Rijeka, Croatia"},
     "SIKOP": {"lat": 45.5481, "lng": 13.7294, "name": "Koper, Slovenia"},
     "KOPER": {"lat": 45.5481, "lng": 13.7294, "name": "Koper, Slovenia"},
+    "ITTRS": {"lat": 45.6495, "lng": 13.7768, "name": "Trieste, Italy"},
+    "TRIESTE": {"lat": 45.6495, "lng": 13.7768, "name": "Trieste, Italy"},
 }
 
 ARRIVED_KEYWORDS = [

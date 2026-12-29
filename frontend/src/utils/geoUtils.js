@@ -61,6 +61,10 @@ export const PORT_COORDINATES = {
   'ITNAP': [14.2681, 40.8518],
   'Napoli': [14.2681, 40.8518],
   '나폴리': [14.2681, 40.8518],
+  'ITTRS': [13.7768, 45.6495],
+  'Trieste': [13.7768, 45.6495],
+  'TRIESTE': [13.7768, 45.6495],
+  '트리에스테': [13.7768, 45.6495],
   'ESVLC': [0.3763, 39.4699],
   'Valencia': [0.3763, 39.4699],
   '발렌시아': [0.3763, 39.4699],
@@ -91,6 +95,7 @@ export function getFriendlyPortName(portIdentifier, defaultName = 'PORT') {
   if (p.includes('BRV') || p.includes('BREMERHAVEN')) return 'BREMERHAVEN, GERMANY';
   if (p.includes('RJK') || p.includes('RIJEKA')) return 'RIJEKA, CROATIA';
   if (p.includes('KOP') || p.includes('KOPER')) return 'KOPER, SLOVENIA';
+  if (p === 'TRS' || p.includes('ITTRS') || p.includes('TRIESTE') || p.includes('트리에스테')) return 'TRIESTE, ITALY';
   return String(portIdentifier);
 }
 
@@ -242,10 +247,11 @@ export function getStandardMaritimeRoute(polCoord, podCoord, podIdentifier = '')
     ];
   }
 
-  // 2. 지중해 / 아드리아해 기타 권역 (리예카, 코페르, 바르셀로나 등) -> 희망봉 우회 후 지브롤터 해협 경유
+  // 2. 지중해 / 아드리아해 기타 권역 (리예카, 코페르, 트리에스테, 바르셀로나 등) -> 희망봉 우회 후 지브롤터 해협 경유
   const isMediterranean = 
     podStr.includes('KOPER') || podStr.includes('SIKOP') ||
     podStr.includes('RIJEKA') || podStr.includes('HRRJK') ||
+    podStr.includes('TRIESTE') || podStr.includes('ITTRS') ||
     podStr.includes('BARCELONA') || podStr.includes('ESBCN') ||
     podStr.includes('VALENCIA') || podStr.includes('ESVLC') ||
     podStr.includes('GENOA') || podStr.includes('ITGOA') ||
@@ -253,8 +259,8 @@ export function getStandardMaritimeRoute(polCoord, podCoord, podIdentifier = '')
     (dest[0] > -5.0 && dest[0] < 36.0 && dest[1] >= 34.0 && dest[1] <= 46.0);
 
   if (isMediterranean) {
-    // 아드리아해 루트 (Koper, Rijeka)
-    if (podStr.includes('KOPER') || podStr.includes('RIJEKA') || dest[1] > 44.0) {
+    // 아드리아해 루트 (Koper, Rijeka, Trieste)
+    if (podStr.includes('KOPER') || podStr.includes('RIJEKA') || podStr.includes('TRIESTE') || podStr.includes('ITTRS') || dest[1] > 44.0) {
       return [
         start,
         ...COMMON_CAPE_CORRIDOR.slice(1),

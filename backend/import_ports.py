@@ -1,4 +1,5 @@
 from database import engine, SessionLocal, Base
+from sqlalchemy import func
 from models import PortCode
 
 ports_data = [
@@ -11,6 +12,7 @@ ports_data = [
     {"port_code": "Stavanger", "country": "Norway"},
     {"port_code": "Barcelona", "country": "Spain"},
     {"port_code": "Napoli", "country": "Italy"},
+    {"port_code": "Trieste", "country": "Italy"},
 ]
 
 def import_ports():
@@ -18,7 +20,11 @@ def import_ports():
     db = SessionLocal()
     try:
         for item in ports_data:
-            existing = db.query(PortCode).filter(PortCode.port_code == item["port_code"]).first()
+            existing = (
+                db.query(PortCode)
+                .filter(func.lower(PortCode.port_code) == item["port_code"].lower())
+                .first()
+            )
             if not existing:
                 port = PortCode(port_code=item["port_code"], country=item["country"])
                 db.add(port)
