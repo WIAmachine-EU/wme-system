@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-29] 도착지 표준 항구 마스터 코드 `Trieste (Italy, ITTRS)` 추가·항로 연동 및 `[WIA 창고]` 서류검수함 장비 선택 리스트 P/O 오름차순 정렬
+## [2026-12-29] 도착지 항구 코드(`Trieste`, `Ambarli`) 추가·항로 연동, `[WIA 창고]` 서류검수함 정렬 개선 및 `[WIA 재고리스트]` `'딜러주문'` 선행 선택 검증 적용
 
 ### 1. 도착지 항구 코드 `Trieste (Italy)` 마스터 등록 및 좌표·항로 통합 (`backend/import_ports.py`, `backend/route_service.py`, `frontend/src/utils/masterCodeMatcher.js`, `frontend/src/utils/geoUtils.js`)
 * **표준 항구 마스터 데이터 확장 (`port_codes`)**:
@@ -14,6 +14,18 @@
 ### 2. `[WIA 창고]` 서류검수함 `'연결 대상 장비 선택'` 드롭다운 P/O 오름차순 정렬 (`frontend/src/pages/admin/AdminDispatch.jsx`)
 * **`창고 서류 자동 수집 검수 함` 대상 장비 리스트 자연 오름차순 정렬**:
   * `PickupReviewQueueModal`에 `React.useMemo` 기반 `sortedOrders`를 추가하여 `localeCompare(..., 'en', { numeric: true, sensitivity: 'base' })` 기준으로 P/O 번호(`A23-01-16 → A24-04-04 → A25-05-35 → F23-11-24 → F24-07-13 → F25-10-02 → F26-03-05`)가 알파벳·숫자 오름차순 정렬되도록 개선(공란 P/O 후순위 배치, `o.reference_no || '-'` Null 폴백 보강 및 `vite build` 프로덕션 빌드 검증 완료).
+
+### 3. 도착지 항구 코드 `Ambarli (Turkey, TRAMB)` 마스터 등록 및 좌표·수에즈 항로·매칭 보강 (`backend/import_ports.py`, `backend/route_service.py`, `frontend/src/utils/masterCodeMatcher.js`, `frontend/src/utils/geoUtils.js`)
+* **표준 항구 마스터 확장 및 약어/터키어 정규화 보강**:
+  * `import_ports.py`에 `{"port_code": "Ambarli", "country": "Turkey"}` 추가(총 11개 표준 도착항) 및 `PORT_ALIAS_MAP`에 `tramb`, `amb`, `ambarli`, `ambarlı` 매핑·터키어 `'İ'`/`'ı'` 정규화 적용.
+  * `route_service.py`·`geoUtils.js`에 `TRAMB`/`AMB`/`AMBARLI`(`40.9675, 28.6867`) 및 `'HAM'` 등록, 정확 일치 선행 → 최장 키 우선 부분 일치·공백 조기 폴백으로 `'AMB'`/`'HAM'` 오매칭 방지, `getStandardMaritimeRoute` 수에즈 운하 직통 회랑 연동 및 백엔드/프론트엔드 유틸 테스트·`vite build`·금붕어 감사(`eacdb93`) 완료.
+
+### 4. `[WIA 재고리스트]` 오주문 방지를 위한 `'딜러주문'` 상태 선행 검증 적용 (`backend/schemas.py`, `backend/main.py`, `frontend/src/pages/admin/AdminInventory.jsx`, `frontend/src/locales/ko|en/translation.json`)
+* **백엔드 API 검증 강화 (`PATCH /api/orders/{order_id}/assign-dealer`, `PATCH /api/orders/{order_id}`)**:
+  * `OrderAssignDealerUpdate`에 `stock_type`을 추가해 `'판매가능'`/`'전시'`/`'프로모션'` 등 법인재고 상태에서 구매 딜러로 즉시 딜러발주를 실행하려는 요청을 **HTTP 400**으로 차단하고, 반드시 **`stock_type = 'DEALER_ORDER'`**와 **비-WME 구매 딜러**가 함께 전달될 때만 딜러주문 전환(`is_corporate_stock = False`)이 실행되도록 제한(`RENTAL` → `AVAILABLE`/`SHOWROOM`/`PROMOTION` 복귀 시 `WME` 자동 원복 보강).
+* **프론트엔드 UI 잠금 및 2단계 확정 플로우 (`AdminInventory.jsx`, `ko|en/translation.json`)**:
+  * 데스크톱·모바일 공통으로 `'상태'`가 `'판매가능'`·`'전시'`·`'프로모션'`일 때 `'주문선택'` 드롭다운을 비활성화(`disabled`, 툴팁 안내)해 실수 클릭으로 인한 발주 전환을 차단하고, `'상태'`를 먼저 **`'딜러주문'`**(또는 `'예약'`/`'임대'`)으로 변경해야 활성화되도록 개선.
+  * `'딜러주문'` 선택 시 구매 딜러 목록에서 `WME`를 제외하고 `'딜러선택'` 기본 상태로 전환하며, 구매 딜러 선택·`'확정'`·확인 팝업 통과 시에만 딜러발주 실행(한/영 6개 i18n 키 추가, 백엔드 6종 시나리오·JSON·`vite build` 검증 완료).
 
 ---
 

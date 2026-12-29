@@ -1932,6 +1932,18 @@ def update_order_info(
         order.stock_type = payload.stock_type
         if req_stock_type_upper in CORPORATE_STOCK_TYPES:
             order.is_corporate_stock = True
+            if (
+                prev_stock_type == "RENTAL"
+                and req_stock_type_upper in ("AVAILABLE", "SHOWROOM", "PROMOTION")
+                and payload.dealer_company_id is None
+            ):
+                wme_dealer = (
+                    db.query(models.DealerCompany)
+                    .filter(func.upper(func.trim(models.DealerCompany.name)) == "WME")
+                    .first()
+                )
+                if wme_dealer:
+                    order.dealer_company_id = wme_dealer.id
         elif req_stock_type_upper == "DEALER_ORDER":
             order.is_corporate_stock = False
 
@@ -2547,22 +2559,38 @@ def assign_order_to_dealer(
     if not dealer:
         raise HTTPException(status_code=404, detail="유효하지 않은 딜러입니다.")
 
-    order.dealer_company_id = dealer.id
-    
+    target_stock_type = (payload.stock_type or order.stock_type or "AVAILABLE").strip().upper()
+
+    if is_corporate_dealer_name(dealer.name):
+        if target_stock_type == "DEALER_ORDER":
+            raise HTTPException(
+                status_code=400,
+                detail="딜러주문을 실행하려면 WME가 아닌 구매 딜러를 선택해 주세요.",
+            )
+        order.dealer_company_id = dealer.id
+        order.is_corporate_stock = True
+        order.stock_type = target_stock_type if target_stock_type in CORPORATE_STOCK_TYPES else "AVAILABLE"
+    elif target_stock_type == "RENTAL":
+        order.dealer_company_id = dealer.id
+        order.is_corporate_stock = True
+        order.stock_type = "RENTAL"
+    elif target_stock_type == "DEALER_ORDER":
+        order.dealer_company_id = dealer.id
+        order.is_corporate_stock = False
+        order.stock_type = "DEALER_ORDER"
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="판매가능 등 법인재고 상태에서는 딜러발주를 실행할 수 없습니다. 먼저 상태를 '딜러주문'으로 설정한 후 구매 딜러를 선택해 주세요.",
+        )
+
     order.reserved_dealer_id = None
     order.reservation_start_date = None
     order.reservation_expiry_date = None
     order.reservation_expiry_alert_sent = False
-    if order.stock_type == 'RENTAL':
-        order.is_corporate_stock = True
-    elif is_corporate_dealer_name(dealer.name):
-        order.is_corporate_stock = True
-        order.stock_type = 'AVAILABLE'
-    else:
-        order.is_corporate_stock = False
-        order.stock_type = 'DEALER_ORDER'
 
-    clear_corporate_stock_links(order, db)
+    if order.stock_type == "DEALER_ORDER":
+        clear_corporate_stock_links(order, db)
 
     db.commit()
     db.refresh(order)

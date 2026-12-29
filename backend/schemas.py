@@ -381,6 +381,7 @@ class BulkInStockApplyRequest(BaseModel):
 
 class OrderAssignDealerUpdate(BaseModel):
     dealer_company_id: int
+    stock_type: Optional[str] = None
 
 class OrderReserveUpdate(BaseModel):
     reserved_dealer_id: int

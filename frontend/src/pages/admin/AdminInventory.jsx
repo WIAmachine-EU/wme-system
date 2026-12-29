@@ -183,6 +183,31 @@ export default function AdminInventory({ isMobileView }) {
     return rawPort;
   };
 
+  const isCorporateDealerName = (name) => {
+    const normalized = String(name || '').trim().toUpperCase();
+    return normalized === 'WME' || normalized === 'HWME';
+  };
+
+  const isDealerSelectionEnabledForStatus = (stockType) => {
+    return ['DEALER_ORDER', 'RESERVED', 'RENTAL'].includes(stockType);
+  };
+
+  const getDealerSelectConfig = (order, sType) => {
+    const canSelectDealer = isDealerSelectionEnabledForStatus(sType);
+    const selectableDealers = sType === 'DEALER_ORDER'
+      ? dealers.filter(d => !isCorporateDealerName(d.name))
+      : dealers;
+    const rawDealerValue = pendingChanges[order.id]?.dealerId !== undefined
+      ? String(pendingChanges[order.id].dealerId)
+      : String(order.dealer_company_id || '');
+    const selectedDealerObj = dealers.find(d => String(d.id) === rawDealerValue);
+    const selectValue =
+      sType === 'DEALER_ORDER' && (!selectedDealerObj || isCorporateDealerName(selectedDealerObj.name))
+        ? ''
+        : rawDealerValue;
+    return { canSelectDealer, selectableDealers, selectValue };
+  };
+
   const handlePendingChange = (orderId, field, value) => {
     const order = orders.find(o => o.id === orderId);
     setPendingChanges(prev => {
@@ -190,10 +215,26 @@ export default function AdminInventory({ isMobileView }) {
       if (order) {
         const origStockType = order.stock_type || 'AVAILABLE';
         const origDealerId = String(order.dealer_company_id || '');
-        if (field === 'stockType' && value === origStockType) {
-          delete currentOrderChanges.stockType;
-        } else if (field === 'dealerId' && String(value) === origDealerId) {
-          delete currentOrderChanges.dealerId;
+        if (field === 'stockType') {
+          if (value === origStockType) {
+            delete currentOrderChanges.stockType;
+          } else {
+            currentOrderChanges.stockType = value;
+          }
+          // 법인재고 유지 상태(판매가능/전시/프로모션)로 변경 시 대기 중인 딜러 선택을 초기화하여 실수 발주 방지
+          if (!isDealerSelectionEnabledForStatus(value)) {
+            delete currentOrderChanges.dealerId;
+          }
+        } else if (field === 'dealerId') {
+          const effectiveStockType = currentOrderChanges.stockType !== undefined ? currentOrderChanges.stockType : origStockType;
+          if (!isDealerSelectionEnabledForStatus(effectiveStockType)) {
+            return prev;
+          }
+          if (String(value) === origDealerId) {
+            delete currentOrderChanges.dealerId;
+          } else {
+            currentOrderChanges.dealerId = value;
+          }
         } else {
           currentOrderChanges[field] = value;
         }
@@ -245,19 +286,26 @@ export default function AdminInventory({ isMobileView }) {
     }
   };
 
-  const handleAssignDealer = async (orderId, dealerId) => {
-    if (!dealerId) return;
+  const handleAssignDealer = async (orderId, dealerId, stockType = 'DEALER_ORDER') => {
+    if (!dealerId) return false;
     try {
       const res = await fetch(`/api/orders/${orderId}/assign-dealer`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dealer_company_id: parseInt(dealerId) })
+        body: JSON.stringify({
+          dealer_company_id: parseInt(dealerId, 10),
+          stock_type: stockType
+        })
       });
       if (res.ok) {
-        alert("딜러 발주로 변경되었습니다.");
+        alert(
+          stockType === 'DEALER_ORDER'
+            ? t('menu2.msg_dealer_order_success', '딜러 발주로 변경되어 WIA 재고리스트에서 제외되었습니다.')
+            : t('menu2.msg_dealer_updated', '딜러 정보가 변경되었습니다.')
+        );
         return true;
       } else {
-        const errorData = await res.json();
+        const errorData = await res.json().catch(() => ({}));
         alert(`변경 실패: ${errorData.detail || "알 수 없는 오류"}`);
         return false;
       }
@@ -336,13 +384,52 @@ export default function AdminInventory({ isMobileView }) {
       return;
     }
 
+    // 3. 상태가 '딜러주문'(DEALER_ORDER)인 경우 -> 반드시 구매 딜러 선택 필수 후 단일 API로 딜러발주 확정
+    if (effectiveStockType === 'DEALER_ORDER') {
+      const selectedDealer = dealers.find(d => String(d.id) === String(effectiveDealerId));
+      if (!effectiveDealerId || !selectedDealer || isCorporateDealerName(selectedDealer.name)) {
+        alert(t('menu2.msg_select_order_dealer', '딜러주문을 실행하려면 구매 딜러를 선택해 주세요.'));
+        return;
+      }
+      const confirmMsg = t('menu2.confirm_dealer_order', {
+        dealer: selectedDealer.name,
+        defaultValue: `선택한 딜러(${selectedDealer.name})로 딜러발주를 확정하시겠습니까?\n확정 시 WIA 재고리스트에서 제외되고 판매목록으로 이동합니다.`
+      });
+      if (!window.confirm(confirmMsg)) return;
+
+      const success = await handleAssignDealer(orderId, effectiveDealerId, 'DEALER_ORDER');
+      if (success) {
+        setPendingChanges(prev => {
+          const next = { ...prev };
+          delete next[orderId];
+          return next;
+        });
+        fetchInventory();
+      }
+      return;
+    }
+
+    // 4. '판매가능'/'전시'/'프로모션' 등 법인재고 유지 상태에서는 딜러발주 차단
+    if (changes.dealerId) {
+      const targetDealer = dealers.find(d => String(d.id) === String(changes.dealerId));
+      if (!targetDealer || !isCorporateDealerName(targetDealer.name)) {
+        alert(
+          t(
+            'menu2.msg_require_dealer_order_status',
+            "판매가능 상태에서는 딜러발주를 진행할 수 없습니다.\n먼저 '상태'를 '딜러주문'으로 설정한 후 구매 딜러를 선택해 주세요."
+          )
+        );
+        return;
+      }
+    }
+
     if (changes.dealerId || changes.stockType) {
       if (!window.confirm("선택한 내용으로 변경을 확정하시겠습니까?")) return;
     }
 
     let success = true;
     if (changes.dealerId) {
-      success = await handleAssignDealer(orderId, changes.dealerId);
+      success = await handleAssignDealer(orderId, changes.dealerId, effectiveStockType);
     }
     if (success && changes.stockType) {
       success = await handleUpdateStockType(orderId, changes.stockType);
@@ -955,6 +1042,7 @@ export default function AdminInventory({ isMobileView }) {
                 const packingInfo = getPackingHighlight(order.packing_date, order.delivery_request_date, isKo);
                 const { bg: typeBgColor, color: typeColor } = getStockTypeColors(sType);
                 const isConfirmedReserved = order.stock_type === 'RESERVED' && (!pendingChanges[order.id]?.stockType || pendingChanges[order.id]?.stockType === 'RESERVED');
+                const { canSelectDealer, selectableDealers, selectValue: mobileDealerSelectValue } = getDealerSelectConfig(order, sType);
 
                 return (
                   <div key={order.id} className="mobile-order-card" onClick={() => toggleRow(order.id)} style={{ cursor: 'pointer' }}>
@@ -1008,16 +1096,22 @@ export default function AdminInventory({ isMobileView }) {
                       ) : (
                         <select
                           aria-label="Order"
-                          value={pendingChanges[order.id]?.dealerId !== undefined ? pendingChanges[order.id].dealerId : (order.dealer_company_id || "")}
+                          disabled={!canSelectDealer}
+                          title={!canSelectDealer ? t('menu2.tooltip_select_status_first', "먼저 '상태'를 '딜러주문'(또는 예약/임대)으로 변경한 후 딜러를 선택해 주세요.") : undefined}
+                          value={mobileDealerSelectValue}
                           onChange={(e) => handlePendingChange(order.id, 'dealerId', e.target.value)}
                           style={{
-                            background: 'var(--bg-secondary)', border: '1px solid var(--accent-cyan)', color: 'var(--text-primary)',
-                            padding: '6px 10px', borderRadius: '8px', fontSize: '0.85rem', cursor: 'pointer', width: '100%',
-                            textAlign: 'center', minWidth: 0
+                            background: 'var(--bg-secondary)',
+                            border: canSelectDealer ? '1px solid var(--accent-cyan)' : '1px solid var(--border-color)',
+                            color: canSelectDealer ? 'var(--text-primary)' : 'var(--text-muted)',
+                            padding: '6px 10px', borderRadius: '8px', fontSize: '0.85rem',
+                            cursor: canSelectDealer ? 'pointer' : 'not-allowed',
+                            opacity: canSelectDealer ? 1 : 0.65,
+                            width: '100%', textAlign: 'center', minWidth: 0
                           }}
                         >
                           <option value="" disabled>{t('menu2.convert_to_order', '딜러사 선택')}</option>
-                          {dealers.map(d => (
+                          {selectableDealers.map(d => (
                             <option key={d.id} value={d.id}>{d.name}</option>
                           ))}
                         </select>
@@ -1242,41 +1336,54 @@ export default function AdminInventory({ isMobileView }) {
                                 </div>
                               </div>
                             ) : (
-                              <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-start' }}>
-                                <select
-                                  value={pendingChanges[order.id]?.dealerId !== undefined ? pendingChanges[order.id].dealerId : (order.dealer_company_id || "")}
-                                  onChange={(e) => handlePendingChange(order.id, 'dealerId', e.target.value)}
-                                  style={{
-                                    background: 'var(--bg-secondary)', border: '1px solid var(--accent-cyan)', color: 'var(--text-primary)',
-                                    padding: '4px 6px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer', flex: '1 1 76px', minWidth: 0, maxWidth: '100%', textAlign: 'left'
-                                  }}
-                                >
-                                  <option value="" disabled>{t('menu2.convert_to_order', '딜러선택')}</option>
-                                  {dealers.map(d => (
-                                    <option key={d.id} value={d.id}>{d.name}</option>
-                                  ))}
-                                </select>
-                                {pendingChanges[order.id] && (Object.keys(pendingChanges[order.id]).length > 0) && (
-                                  <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexShrink: 0 }}>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleConfirmChanges(order.id)}
-                                      className="btn btn-primary"
-                                      style={{ padding: '4px 8px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                              (() => {
+                                const { canSelectDealer, selectableDealers, selectValue: desktopDealerSelectValue } = getDealerSelectConfig(order, sType);
+
+                                return (
+                                  <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-start' }}>
+                                    <select
+                                      disabled={!canSelectDealer}
+                                      title={!canSelectDealer ? t('menu2.tooltip_select_status_first', "먼저 '상태'를 '딜러주문'(또는 예약/임대)으로 변경한 후 딜러를 선택해 주세요.") : undefined}
+                                      value={desktopDealerSelectValue}
+                                      onChange={(e) => handlePendingChange(order.id, 'dealerId', e.target.value)}
+                                      style={{
+                                        background: 'var(--bg-secondary)',
+                                        border: canSelectDealer ? '1px solid var(--accent-cyan)' : '1px solid var(--border-color)',
+                                        color: canSelectDealer ? 'var(--text-primary)' : 'var(--text-muted)',
+                                        padding: '4px 6px', borderRadius: '6px', fontSize: '11px',
+                                        cursor: canSelectDealer ? 'pointer' : 'not-allowed',
+                                        opacity: canSelectDealer ? 1 : 0.65,
+                                        flex: '1 1 76px', minWidth: 0, maxWidth: '100%', textAlign: 'left'
+                                      }}
                                     >
-                                      {t('menu2.btn_confirm', '확정')}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleCancelPendingChanges(order.id)}
-                                      className="btn btn-outline"
-                                      style={{ padding: '4px 8px', fontSize: '11px', whiteSpace: 'nowrap' }}
-                                    >
-                                      {t('menu2.btn_cancel', '취소')}
-                                    </button>
+                                      <option value="" disabled>{t('menu2.convert_to_order', '딜러선택')}</option>
+                                      {selectableDealers.map(d => (
+                                        <option key={d.id} value={d.id}>{d.name}</option>
+                                      ))}
+                                    </select>
+                                    {pendingChanges[order.id] && (Object.keys(pendingChanges[order.id]).length > 0) && (
+                                      <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexShrink: 0 }}>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleConfirmChanges(order.id)}
+                                          className="btn btn-primary"
+                                          style={{ padding: '4px 8px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                                        >
+                                          {t('menu2.btn_confirm', '확정')}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleCancelPendingChanges(order.id)}
+                                          className="btn btn-outline"
+                                          style={{ padding: '4px 8px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                                        >
+                                          {t('menu2.btn_cancel', '취소')}
+                                        </button>
+                                      </div>
+                                    )}
                                   </div>
-                                )}
-                              </div>
+                                );
+                              })()
                             )}
                           </td>
                         </tr>
