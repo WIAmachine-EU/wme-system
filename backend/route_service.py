@@ -162,6 +162,9 @@ PORT_COORDINATES = {
     "BREMERHAVEN": {"lat": 53.5396, "lng": 8.5724, "name": "Bremerhaven, Germany"},
     "TRIST": {"lat": 41.0082, "lng": 28.9784, "name": "Istanbul, Turkey"},
     "ISTANBUL": {"lat": 41.0082, "lng": 28.9784, "name": "Istanbul, Turkey"},
+    "TRAMB": {"lat": 40.9675, "lng": 28.6867, "name": "Ambarli, Turkey"},
+    "AMB": {"lat": 40.9675, "lng": 28.6867, "name": "Ambarli, Turkey"},
+    "AMBARLI": {"lat": 40.9675, "lng": 28.6867, "name": "Ambarli, Turkey"},
     "NOOSL": {"lat": 59.9139, "lng": 10.7522, "name": "Oslo, Norway"},
     "OSLO": {"lat": 59.9139, "lng": 10.7522, "name": "Oslo, Norway"},
     "NOSVG": {"lat": 58.9690, "lng": 5.7331, "name": "Stavanger, Norway"},
@@ -343,13 +346,27 @@ def parse_trackcargo_detail_payload(payload: dict, pod_code: str = "DEHAM", mbl_
                 active_vessel["imo"] = "9933133"
 
     # 4. 최후 위치(Last known position) 파싱 및 도착 완료 시 목적지 항구(POD) 좌표 강제 스냅
-    pod_key = pod_code.upper().strip() if pod_code else "DEHAM"
+    pod_key = (
+        str(pod_code).replace("İ", "I").replace("ı", "I").upper().strip()
+        if pod_code is not None
+        else "DEHAM"
+    )
+    if not pod_key:
+        pod_key = "DEHAM"
     pod_coord = PORT_COORDINATES.get(pod_key)
     if not pod_coord:
-        for k, v in PORT_COORDINATES.items():
-            if k.upper() in pod_key or pod_key in k.upper():
+        sorted_ports = sorted(PORT_COORDINATES.items(), key=lambda kv: len(kv[0]), reverse=True)
+        for k, v in sorted_ports:
+            ku = k.upper()
+            if ku in pod_key:
                 pod_coord = v
                 break
+        if not pod_coord and len(pod_key) >= 3:
+            for k, v in sorted_ports:
+                ku = k.upper()
+                if pod_key in ku:
+                    pod_coord = v
+                    break
     if not pod_coord:
         pod_coord = PORT_COORDINATES["DEHAM"]
 

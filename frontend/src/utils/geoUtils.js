@@ -26,6 +26,7 @@ export const PORT_COORDINATES = {
 
   // 유럽 및 글로벌 목적항 (POD)
   'DEHAM': [9.9841, 53.5413],
+  'HAM': [9.9841, 53.5413],
   'Hamburg': [9.9841, 53.5413],
   '함부르크': [9.9841, 53.5413],
   'NLRTM': [4.4777, 51.9244],
@@ -43,6 +44,12 @@ export const PORT_COORDINATES = {
   'TRIST': [28.9784, 41.0082],
   'Istanbul': [28.9784, 41.0082],
   '이스탄불': [28.9784, 41.0082],
+  'TRAMB': [28.6867, 40.9675],
+  'AMB': [28.6867, 40.9675],
+  'Ambarli': [28.6867, 40.9675],
+  'Ambarlı': [28.6867, 40.9675],
+  'AMBARLI': [28.6867, 40.9675],
+  '암바를리': [28.6867, 40.9675],
   'HRRJK': [14.4422, 45.3271],
   'Rijeka': [14.4422, 45.3271],
   '리예카': [14.4422, 45.3271],
@@ -84,10 +91,11 @@ export const PORT_COORDINATES = {
  */
 export function getFriendlyPortName(portIdentifier, defaultName = 'PORT') {
   if (!portIdentifier) return defaultName;
-  const p = String(portIdentifier).toUpperCase().trim();
+  const p = String(portIdentifier).replace(/İ|ı/g, 'I').toUpperCase().trim();
   if (p.includes('PUS') || p.includes('BUS') || p.includes('부산')) return 'BUSAN, KOREA';
   if (p.includes('OSL') || p.includes('오슬로')) return 'OSLO, NORWAY';
   if (p.includes('SVG') || p.includes('STAVANGER') || p.includes('스타방에르')) return 'STAVANGER, NORWAY';
+  if (p === 'AMB' || p.includes('TRAMB') || p.includes('AMBARLI') || p.includes('암바를리')) return 'AMBARLI, TURKIYE';
   if (p.includes('IST') || p.includes('ISTANBUL') || p.includes('이스탄불')) return 'ISTANBUL, TURKIYE';
   if (p.includes('HAM') || p.includes('HAMBURG') || p.includes('함부르크')) return 'HAMBURG, GERMANY';
   if (p.includes('RTM') || p.includes('ROTTERDAM') || p.includes('로테르담')) return 'ROTTERDAM, NETHERLANDS';
@@ -134,12 +142,37 @@ export function getPortCoordinate(portIdentifier, defaultCoord = null) {
   
   if (PORT_COORDINATES[cleaned]) return PORT_COORDINATES[cleaned];
   
-  // 대소문자 무시 및 공백/특수문자 제거 정규화 검색
-  const cleanStr = cleaned.replace(/[\s\(\)\/_\-\.]/g, '').toLowerCase();
-  for (const key of Object.keys(PORT_COORDINATES)) {
-    const cleanKey = key.replace(/[\s\(\)\/_\-\.]/g, '').toLowerCase();
-    if (cleanKey === cleanStr || cleanStr.includes(cleanKey) || cleanKey.includes(cleanStr)) {
+  // 대소문자 무시 및 공백/특수문자 제거 정규화 검색 (정확 일치 선행 후 최장 키 우선 부분 일치)
+  const normCoordToken = (val) =>
+    String(val)
+      .replace(/İ|ı/g, 'i')
+      .replace(/[\s\(\)\/_\-\.,]/g, '')
+      .toLowerCase();
+  const cleanStr = normCoordToken(cleaned);
+  if (!cleanStr) {
+    return defaultCoord || [9.9841, 53.5413];
+  }
+
+  const coordKeysByLength = Object.keys(PORT_COORDINATES).sort(
+    (a, b) => normCoordToken(b).length - normCoordToken(a).length
+  );
+  for (const key of coordKeysByLength) {
+    if (normCoordToken(key) === cleanStr) {
       return PORT_COORDINATES[key];
+    }
+  }
+  for (const key of coordKeysByLength) {
+    const cleanKey = normCoordToken(key);
+    if (cleanKey.length >= 3 && cleanStr.includes(cleanKey)) {
+      return PORT_COORDINATES[key];
+    }
+  }
+  if (cleanStr.length >= 3) {
+    for (const key of coordKeysByLength) {
+      const cleanKey = normCoordToken(key);
+      if (cleanKey.includes(cleanStr)) {
+        return PORT_COORDINATES[key];
+      }
     }
   }
   
@@ -236,10 +269,15 @@ export const ASIA_EUROPE_MARITIME_CORRIDOR = CAPE_OF_GOOD_HOPE_WAYPOINTS;
 export function getStandardMaritimeRoute(polCoord, podCoord, podIdentifier = '') {
   const start = (polCoord && Array.isArray(polCoord) && polCoord.length >= 2) ? polCoord : [129.0403, 35.1028];
   const dest = (podCoord && Array.isArray(podCoord) && podCoord.length >= 2) ? podCoord : [9.9841, 53.5413];
-  const podStr = String(podIdentifier || '').toUpperCase();
+  const podStr = String(podIdentifier || '').replace(/İ|ı/g, 'I').toUpperCase().trim();
 
-  // 1. [HMM 공식 루트 1] 터키 이스탄불 (ISTANBUL / TRIST) -> 싱가포르 - 홍해 - 수에즈 운하 통과 직통 회랑
-  if (podStr.includes('ISTANBUL') || podStr.includes('TRIST') || dest[0] > 27.5 && dest[1] > 40.0 && dest[1] < 42.0) {
+  // 1. [HMM 공식 루트 1] 터키 이스탄불 / 암바를리 (ISTANBUL / TRIST, AMBARLI / TRAMB) -> 싱가포르 - 홍해 - 수에즈 운하 통과 직통 회랑
+  if (
+    podStr.includes('ISTANBUL') || podStr.includes('TRIST') ||
+    podStr.includes('AMBARLI') || podStr.includes('TRAMB') ||
+    podStr === 'AMB' || podStr.includes('암바를리') ||
+    (dest[0] > 27.5 && dest[1] > 40.0 && dest[1] < 42.0)
+  ) {
     return [
       start,
       ...HMM_SUEZ_TO_ISTANBUL_ROUTE.slice(1, -1),

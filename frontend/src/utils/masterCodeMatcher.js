@@ -14,6 +14,10 @@ const PORT_ALIAS_MAP = {
   trist: 'Istanbul',
   ist: 'Istanbul',
   istanbul: 'Istanbul',
+  tramb: 'Ambarli',
+  amb: 'Ambarli',
+  ambarli: 'Ambarli',
+  'ambarlı': 'Ambarli',
   frleh: 'Le Havre',
   leh: 'Le Havre',
   lehavre: 'Le Havre',
@@ -71,7 +75,7 @@ export function matchStandardPort(rawPort, portCodes) {
   const trimmed = String(rawPort ?? '').trim();
   if (!trimmed) return '';
 
-  const lower = trimmed.toLowerCase();
+  const lower = trimmed.replace(/İ/g, 'I').replace(/ı/g, 'i').toLowerCase();
   const compact = lower.replace(/\s+/g, '');
   const list = Array.isArray(portCodes) ? portCodes : [];
 

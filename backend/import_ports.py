@@ -5,6 +5,7 @@ from models import PortCode
 ports_data = [
     {"port_code": "Hamburg", "country": "Germany"},
     {"port_code": "Istanbul", "country": "Turkey"},
+    {"port_code": "Ambarli", "country": "Turkey"},
     {"port_code": "Le Havre", "country": "France"},
     {"port_code": "Rijeka", "country": "Croatia"},
     {"port_code": "Rotterdam", "country": "Netherlands"},
