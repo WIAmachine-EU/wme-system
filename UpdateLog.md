@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-29] 도착지 표준 항구 마스터 코드 `Trieste (Italy, ITTRS)` 추가 및 지도·트래킹 항로 연동
+## [2026-12-29] 도착지 표준 항구 마스터 코드 `Trieste (Italy, ITTRS)` 추가·항로 연동 및 `[WIA 창고]` 서류검수함 장비 선택 리스트 P/O 오름차순 정렬
 
 ### 1. 도착지 항구 코드 `Trieste (Italy)` 마스터 등록 및 좌표·항로 통합 (`backend/import_ports.py`, `backend/route_service.py`, `frontend/src/utils/masterCodeMatcher.js`, `frontend/src/utils/geoUtils.js`)
 * **표준 항구 마스터 데이터 확장 (`port_codes`)**:
@@ -10,6 +10,10 @@
 * **프론트엔드 항구 정규화·지도 좌표 및 아드리아해 항로 연동 (`masterCodeMatcher.js`, `geoUtils.js`)**:
   * `PORT_ALIAS_MAP`에 `ittrs`, `trs`, `trieste` → `'Trieste'` 매핑을 추가해 엑셀·API·UI 드롭다운 간 표기를 통일.
   * `geoUtils.js`의 `PORT_COORDINATES`(`'ITTRS'`, `'Trieste'`, `'TRIESTE'`, `'트리에스테'`), `getFriendlyPortName` (`'TRIESTE, ITALY'`), `getStandardMaritimeRoute`(아드리아해 표준 항로 분기)를 일괄 연동하고 백엔드·프론트엔드 유틸 테스트 및 `vite build` 프로덕션 빌드 검증 완료.
+
+### 2. `[WIA 창고]` 서류검수함 `'연결 대상 장비 선택'` 드롭다운 P/O 오름차순 정렬 (`frontend/src/pages/admin/AdminDispatch.jsx`)
+* **`창고 서류 자동 수집 검수 함` 대상 장비 리스트 자연 오름차순 정렬**:
+  * `PickupReviewQueueModal`에 `React.useMemo` 기반 `sortedOrders`를 추가하여 `localeCompare(..., 'en', { numeric: true, sensitivity: 'base' })` 기준으로 P/O 번호(`A23-01-16 → A24-04-04 → A25-05-35 → F23-11-24 → F24-07-13 → F25-10-02 → F26-03-05`)가 알파벳·숫자 오름차순 정렬되도록 개선(공란 P/O 후순위 배치, `o.reference_no || '-'` Null 폴백 보강 및 `vite build` 프로덕션 빌드 검증 완료).
 
 ---
 

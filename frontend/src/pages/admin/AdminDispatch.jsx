@@ -215,6 +215,17 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
   const customsItems = (queueItems || []).filter(item => item.doc_type === 'CUSTOMS');
   const visibleItems = activeDocTab === 'CUSTOMS' ? customsItems : pickupItems;
 
+  const sortedOrders = React.useMemo(() => {
+    return [...(orders || [])].sort((a, b) => {
+      const refA = String(a?.reference_no || '').trim();
+      const refB = String(b?.reference_no || '').trim();
+      if (!refA && !refB) return 0;
+      if (!refA) return 1;
+      if (!refB) return -1;
+      return refA.localeCompare(refB, 'en', { numeric: true, sensitivity: 'base' });
+    });
+  }, [orders]);
+
   useEffect(() => {
     if (!isOpen) return;
     const initOrder = {};
@@ -634,14 +645,14 @@ function PickupReviewQueueModal({ isOpen, onClose, queueItems, orders, isAdmin, 
                           }}
                         >
                           <option value="">{t('dispatch.review_queue_select_order', '-- 장비(P/O / S/N / 모델) 선택 --')}</option>
-                          {item.order_id && !orders.some(o => o.id === item.order_id) && (
+                          {item.order_id && !sortedOrders.some(o => o.id === item.order_id) && (
                             <option value={item.order_id}>
                               {item.order_reference_no || `#${item.order_id}`} | {item.order_model_name || '-'} | {item.order_serial_number || '-'}
                             </option>
                           )}
-                          {orders.map(o => (
+                          {sortedOrders.map(o => (
                             <option key={o.id} value={o.id}>
-                              {o.reference_no} | {o.product_model?.model_name || '-'} | {o.serial_number || '-'} | {o.dealer_company?.name || '-'}
+                              {o.reference_no || '-'} | {o.product_model?.model_name || '-'} | {o.serial_number || '-'} | {o.dealer_company?.name || '-'}
                             </option>
                           ))}
                         </select>
