@@ -61,8 +61,8 @@ export default function DealerVesselTrackingModal({
     const polCode = shipment.pol || 'KRPUS';
     const podName = activeOrder.destination_port || shipment.pod || 'Hamburg';
 
-    // 해상운항 소요 텍스트: 선박정보가 없거나 출항 전이면 '생산완료 후 출항'
-    let transitDaysText = isKo ? '생산완료 후 출항' : 'Departing after production';
+    // 해상운항 소요 텍스트: 선박정보가 없거나 출항 전이면 미표시
+    let transitDaysText = '';
     if (!isWaitingDeparture && isEtdValid && hasVessel) {
       const endRef = isArrived && isEtaValid ? etaDate : now;
       const diffDays = Math.max(0, Math.round((endRef - etdDate) / (1000 * 60 * 60 * 24)));
@@ -340,16 +340,18 @@ export default function DealerVesselTrackingModal({
                 <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', marginBottom: '2px' }}>
                   ({trackingMetrics.polCode} → {trackingMetrics.podName})
                 </div>
-                <div style={{ 
-                  fontSize: '13px', 
-                  fontWeight: 700, 
-                  color: trackingMetrics.hasVessel ? '#0f172a' : '#2563eb', 
-                  whiteSpace: 'nowrap', 
-                  overflow: 'hidden', 
-                  textOverflow: 'ellipsis' 
-                }}>
-                  {trackingMetrics.transitDaysText}
-                </div>
+                {trackingMetrics.transitDaysText && (
+                  <div style={{ 
+                    fontSize: '13px', 
+                    fontWeight: 700, 
+                    color: trackingMetrics.hasVessel ? '#0f172a' : '#2563eb', 
+                    whiteSpace: 'nowrap', 
+                    overflow: 'hidden', 
+                    textOverflow: 'ellipsis' 
+                  }}>
+                    {trackingMetrics.transitDaysText}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -377,8 +379,8 @@ export default function DealerVesselTrackingModal({
                     </div>
                     <div style={{ fontSize: '11px', color: '#475569' }}>
                       {isKo
-                        ? '현재 장비가 생산 중 단계로 부산항(KRPUS) 위치에 표시됩니다.'
-                        : 'Currently in production stage; marked at Port of Busan (KRPUS).'}
+                        ? '현재 장비가 생산 중 단계'
+                        : 'Currently in production stage'}
                     </div>
                   </div>
                 </div>

@@ -76,8 +76,10 @@ export default function DealerInventory({ isMobileView }) {
     const sn = order.serial_number || 'N/A';
     const email = "jypark@hyundai-wia.de";
 
-    const subject = `[Stock ${requestType} Request] Model: ${modelName}`;
-    const body = `Hello,\n\nI would like to request a ${requestType} for the following inventory machine:\n\n- Model: ${modelName}\n- NC: ${nc}\n- P/O: ${po}\n- S/N: ${sn}\n\nPlease let me know the next steps.\n\nThank you.`;
+    const isOrder = requestType === 'Order';
+    const requestLabel = isOrder ? 'an 𝗢𝗿𝗱𝗲𝗿' : 'a 𝗥𝗲𝘀𝗲𝗿𝘃𝗲';
+    const subject = `[Stock ${requestType} Request] Model: ${modelName} / ${po}`;
+    const body = `Hello,\n\nI would like to request ${requestLabel} for the following inventory machine:\n\n[Stock]\n- Model: ${modelName}\n- NC: ${nc}\n- P/O: ${po}\n- S/N: ${sn}\n\nPlease let me know the next steps.\n\nThank you.`;
 
     window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };

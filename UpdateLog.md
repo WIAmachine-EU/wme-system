@@ -1,5 +1,30 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2026-12-31] 트래킹맵 생산지 `창원` 표기 정돈, 모바일 `화물추적` 버튼 비노출, 딜러포털 `위/아래 바로가기` 확대 및 `Reserve`/`Order` 메일 양식 개편
+
+### 1. `[주문/배송현황]` `'주문 화물(선박) 추적'` 트래킹맵 생산지 `창원` 표기 및 출항 전 UI 정돈 (`frontend/src/components/TrackingMapboxWidget.jsx`, `frontend/src/components/DealerVesselTrackingModal.jsx`)
+* **주문/생산(출항 전) 단계 라벨·뱃지 일관성 적용 (RSM·딜러 포털 공통)**:
+  * `isWaitingDeparture === true`인 주문/생산 단계에서 지도 마커 라벨을 한국어 `'⚙️ 생산 중 (창원, KR)'`, 영어 `'⚙️ In Production (Changwon, KR)'`로 변경하고, 뒤쪽에 겹쳐 보이던 파란색 출발항(`BUSAN, KOREA`) 뱃지를 숨김 처리(`!currentShipment.isWaitingDeparture`).
+  * 실제 선적되어 배송 단계(`isWaitingDeparture === false`)가 시작되면 출발항 마커 및 출발지는 기존대로 **부산 (`BUSAN, KOREA` / `KRPUS`)** 으로 유지.
+* **모달 상단·오버레이 안내 문구 정돈**:
+  * 좌측 상단 오버레이 카드 하단 문구를 `'현재 장비가 생산 중 단계'` / `'Currently in production stage'`로 간결화(상단 `'생산완료 후 출항 (출항지: Busan, KR)'` 유지).
+  * 우측 상단 `'해상운항 소요'` 컬럼에서 출항 전 기본 문구(`'생산완료 후 출항'` / `'Departing after production'`)를 제거해 실제 운항 일수/도착 소요 일수가 있을 때만 노출되도록 개선.
+
+### 2. `[주문/배송현황]` 모바일 화면 `'화물추적'` 버튼 비노출 처리 (`frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/pages/dealer/DealerOrders.jsx`)
+* **RSM·딜러 포털 모바일 카드 UI 간소화**:
+  * 모바일 뷰포트(`isMobileView`)에서 가독성을 높이기 위해 RSM 포털(`AdminDashboard.jsx`) 및 딜러 포털(`DealerOrders.jsx`) 각 P/O 카드 하단의 `'화물추적'`(`cargo-tracking-btn-mobile`) 버튼을 제거하고, RSM 카드의 `.mobile-order-meta` 하단 여백을 `0`으로 정리(데스크톱 테이블 `'화물추적'` 컬럼 및 관리자 모바일 제어 버튼 유지).
+
+### 3. 딜러포털 `[주문/배송현황]`·`[내 구매 내역]`·`[WIA 프로모션]` 우측 하단 `'위/아래 바로가기'` 버튼 확대 적용 (`frontend/src/App.jsx`)
+* **공통 `ScrollButtons` 렌더링 탭 확장**:
+  * 기존 `[WIA 재고리스트]`(`dealer-inventory`)에 적용된 우측 하단 위/아래 스크롤 바로가기(`<ScrollButtons />`)를 `'dealer-orders'`, `'dealer-sales-archive'`, `'dealer-promotion'` 탭에도 동일하게 활성화.
+
+### 4. 딜러포털 `[WIA 재고리스트]`·`[WIA 프로모션]` `Reserve`/`Order` 이메일 자동 작성 양식 개편 (`frontend/src/pages/dealer/DealerInventory.jsx`, `frontend/src/pages/dealer/DealerPromotion.jsx`)
+* **제목 P/O 병기 및 본문 유니코드 볼드·구분 라벨 적용**:
+  * **제목 양식**: 모델명 옆에 P/O 번호를 병기(`'[Stock Reserve/Order Request] Model: {model} / {po}'`, `'[Promotion Reserve/Order Request] Model: {model} / {po}'`).
+  * **본문 양식**: `mailto:` 순수 텍스트 환경에서도 강조가 유지되도록 유니코드 볼드(`a 𝗥𝗲𝘀𝗲𝗿𝘃𝗲` / `an 𝗢𝗿𝗱𝗲𝗿`) 및 관사 분기를 적용하고, 장비 정보 상단에 재고/프로모션 구분 라벨(`[Stock]` / `[Promotion]`)과 프로모션 `- P/O:` 항목을 추가(`vite build` 프로덕션 빌드 검증 완료).
+
+---
+
 ## [2026-12-29] 도착지 항구 코드(`Trieste`, `Ambarli`) 추가·항로 연동, `[WIA 창고]` 서류검수함 정렬 개선 및 `[WIA 재고리스트]` `'딜러주문'` 선행 선택 검증 적용
 
 ### 1. 도착지 항구 코드 `Trieste (Italy)` 마스터 등록 및 좌표·항로 통합 (`backend/import_ports.py`, `backend/route_service.py`, `frontend/src/utils/masterCodeMatcher.js`, `frontend/src/utils/geoUtils.js`)

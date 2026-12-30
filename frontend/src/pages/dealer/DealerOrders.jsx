@@ -391,22 +391,6 @@ export default function DealerOrders({ isMobileView, dealerCompanyId, dealerComp
                     </div>
                   </div>
 
-                  {/* 모바일 화물추적 버튼 */}
-                  <div style={{ marginTop: '12px' }} onClick={e => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      className="cargo-tracking-btn-mobile"
-                      onClick={() => handleOpenTrackingModal(order)}
-                      title={t('dealer_orders.cargo_tracking_btn', '화물추적')}
-                    >
-                      <img
-                        src="/gemini-svg.svg"
-                        alt="Cargo Tracking"
-                        style={{ width: '22px', height: '22px', display: 'block', objectFit: 'contain' }}
-                      />
-                    </button>
-                  </div>
-
                   {expandedRows.has(order.id) && (
                     <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed var(--border-color)', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)' }} onClick={e => e.stopPropagation()}>
                       <div style={{ display: 'flex' }}><strong style={{ color: 'var(--text-primary)', width: '90px' }}>{t('menu1.order_date', 'Order Date')}:</strong> <span>{order.dealer_order_date ? new Date(order.dealer_order_date).toLocaleDateString() : '-'}</span></div>

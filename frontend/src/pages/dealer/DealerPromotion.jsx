@@ -146,8 +146,11 @@ export default function DealerPromotion({ isMobileView }) {
     const nc = promo.order && promo.order.nc ? promo.order.nc : 'F0iP';
     const email = "jypark@hyundai-wia.de";
 
-    const subject = `[Promotion ${requestType} Request] Model: ${modelName}`;
-    const body = `Hello,\n\nI would like to request a ${requestType} for the following promotion machine:\n\n- Model: ${modelName}\n- NC: ${nc}\n\nPlease let me know the next steps.\n\nThank you.`;
+    const po = (promo.order && promo.order.reference_no) || '-';
+    const isOrder = requestType === 'Order';
+    const requestLabel = isOrder ? 'an 𝗢𝗿𝗱𝗲𝗿' : 'a 𝗥𝗲𝘀𝗲𝗿𝘃𝗲';
+    const subject = `[Promotion ${requestType} Request] Model: ${modelName} / ${po}`;
+    const body = `Hello,\n\nI would like to request ${requestLabel} for the following promotion machine:\n\n[Promotion]\n- Model: ${modelName}\n- NC: ${nc}\n- P/O: ${po}\n\nPlease let me know the next steps.\n\nThank you.`;
 
     window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };

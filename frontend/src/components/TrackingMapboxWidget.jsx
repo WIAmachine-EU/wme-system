@@ -512,7 +512,7 @@ const COMPLETE_KRPUS_TO_DEHAM_ROUTE = [
         )}
 
         {/* 2. 출발항 (POL) 마커 - HMM 공식 파란색 뱃지 스타일 */}
-        {currentShipment && (
+        {currentShipment && !currentShipment.isWaitingDeparture && (
           <Marker 
             longitude={currentShipment.polCoords[0]} 
             latitude={currentShipment.polCoords[1]} 
@@ -730,7 +730,7 @@ const COMPLETE_KRPUS_TO_DEHAM_ROUTE = [
                 boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
                 pointerEvents: 'none'
               }}>
-                {currentShipment.isWaitingDeparture ? (isKo ? '⚙️ 생산 중 (부산, KR)' : '⚙️ In Production (Busan, KR)') : `🚢 ${currentShipment.vesselName}`}
+                {currentShipment.isWaitingDeparture ? (isKo ? '⚙️ 생산 중 (창원, KR)' : '⚙️ In Production (Changwon, KR)') : `🚢 ${currentShipment.vesselName}`}
               </div>
             </div>
           </Marker>

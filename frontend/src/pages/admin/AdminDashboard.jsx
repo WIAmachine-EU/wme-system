@@ -664,7 +664,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                     <StepBar currentStatus={order.current_status} isMobile={isMobileView} />
                   </div>
 
-                  <div className="mobile-order-meta" style={{ flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
+                  <div className="mobile-order-meta" style={{ flexDirection: 'column', gap: '8px', marginBottom: currentRole === 'RSM' ? 0 : '16px' }}>
                     {(() => {
                       const packingInfo = getPackingHighlight(order.packing_date, order.delivery_request_date, isKo);
                       return (
@@ -701,22 +701,7 @@ export default function AdminDashboard({ isMobileView, currentRole }) {
                       </div>
                   </div>
 
-                  {currentRole === 'RSM' ? (
-                    <div style={{ marginTop: '12px' }} onClick={e => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        className="cargo-tracking-btn-mobile"
-                        onClick={() => handleOpenTrackingModal(order)}
-                        title={t('dealer_orders.cargo_tracking_btn', '화물추적')}
-                      >
-                        <img
-                          src="/gemini-svg.svg"
-                          alt="Cargo Tracking"
-                          style={{ width: '22px', height: '22px', display: 'block', objectFit: 'contain' }}
-                        />
-                      </button>
-                    </div>
-                  ) : (
+                  {currentRole !== 'RSM' && (
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }} onClick={e => e.stopPropagation()}>
                       {order.current_status === 'IN_STOCK' ? (
                         <>
