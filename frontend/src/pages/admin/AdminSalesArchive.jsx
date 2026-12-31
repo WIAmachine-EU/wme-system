@@ -321,8 +321,9 @@ export default function AdminSalesArchive({ isMobileView }) {
     return sn.includes(s) || mn.includes(s) || dn.includes(s) || po.includes(s) || dno.includes(s) || nc.includes(s) || om.includes(s) || omDash.includes(s) || sm.includes(s);
   });
 
-  // Sorting
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  // Sorting (기본 정렬: Order Month 최신순)
+  const DEFAULT_SORT_CONFIG = { key: 'order_month', direction: 'desc' };
+  const [sortConfig, setSortConfig] = useState(DEFAULT_SORT_CONFIG);
 
   const handleSort = (key) => {
     setSortConfig(prev => {
@@ -660,7 +661,7 @@ export default function AdminSalesArchive({ isMobileView }) {
               value={sortConfig.key ? `${sortConfig.key}_${sortConfig.direction}` : ""}
               onChange={e => {
                 if (!e.target.value) {
-                  setSortConfig({ key: null, direction: 'asc' });
+                  setSortConfig(DEFAULT_SORT_CONFIG);
                 } else {
                   const lastUnderscore = e.target.value.lastIndexOf('_');
                   const key = e.target.value.slice(0, lastUnderscore);
@@ -820,7 +821,7 @@ export default function AdminSalesArchive({ isMobileView }) {
                       * - ORDER MONTH - DEALER - ORDER DATE - MODEL - S/N - P/O - NC - SELLING - BUYING - INVOICE - PICKUP */}
                   <th 
                     style={{ width: '3%', textAlign: 'left', fontWeight: 'bold', cursor: 'pointer', userSelect: 'none' }}
-                    onClick={() => setSortConfig({ key: null, direction: 'asc' })}
+                    onClick={() => setSortConfig(DEFAULT_SORT_CONFIG)}
                     title={t('menu4.reset_sort', '기본 순서로 리셋')}
                   >
                     {t('menu4.header_no', '*')}

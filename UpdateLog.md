@@ -1,6 +1,6 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
-## [2026-12-31] 트래킹맵 생산지 `창원` 표기 정돈, 모바일 `화물추적` 버튼 비노출, 딜러포털 `위/아래 바로가기` 확대 및 `Reserve`/`Order` 메일 양식 개편
+## [2026-12-31] 트래킹맵 생산지 `창원` 표기 정돈, 모바일 `화물추적` 버튼 비노출, 딜러포털 `위/아래 바로가기` 확대, `Reserve`/`Order` 메일 양식 개편 및 `[판매 목록]` 기본 정렬 `Order Month` 최신순 적용
 
 ### 1. `[주문/배송현황]` `'주문 화물(선박) 추적'` 트래킹맵 생산지 `창원` 표기 및 출항 전 UI 정돈 (`frontend/src/components/TrackingMapboxWidget.jsx`, `frontend/src/components/DealerVesselTrackingModal.jsx`)
 * **주문/생산(출항 전) 단계 라벨·뱃지 일관성 적용 (RSM·딜러 포털 공통)**:
@@ -22,6 +22,11 @@
 * **제목 P/O 병기 및 본문 유니코드 볼드·구분 라벨 적용**:
   * **제목 양식**: 모델명 옆에 P/O 번호를 병기(`'[Stock Reserve/Order Request] Model: {model} / {po}'`, `'[Promotion Reserve/Order Request] Model: {model} / {po}'`).
   * **본문 양식**: `mailto:` 순수 텍스트 환경에서도 강조가 유지되도록 유니코드 볼드(`a 𝗥𝗲𝘀𝗲𝗿𝘃𝗲` / `an 𝗢𝗿𝗱𝗲𝗿`) 및 관사 분기를 적용하고, 장비 정보 상단에 재고/프로모션 구분 라벨(`[Stock]` / `[Promotion]`)과 프로모션 `- P/O:` 항목을 추가(`vite build` 프로덕션 빌드 검증 완료).
+
+### 5. 관리자·RSM 포털 `[판매 목록]` 매출 확정 장비 리스트 기본 정렬 `Order Month` 최신순 적용 (`frontend/src/pages/admin/AdminSalesArchive.jsx`)
+* **`DEFAULT_SORT_CONFIG`를 `Order Month ▼`(내림차순)으로 기본 설정**:
+  * 초기 `sortConfig` 상태를 `{ key: 'order_month', direction: 'desc' }`로 변경해 관리자·RSM 포털 `[판매 목록]` 진입 시 최신 `Order Month`(예: `2026.12`)가 리스트 최상단에 노출되도록 적용(미입력 `-` 건은 하단 배치).
+  * 상단 정렬 드롭다운의 `기본 정렬` 선택 및 테이블 첫 열 `*`(기본 순서로 리셋) 클릭 시에도 동일하게 `Order Month ▼` 기본 정렬로 복원되도록 연동(`vite build` 프로덕션 빌드 검증 완료).
 
 ---
 
