@@ -1,6 +1,6 @@
 import enum
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Boolean, Enum, Text, JSON, Float
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Boolean, Enum, Text, JSON, Float, UniqueConstraint
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -40,6 +40,19 @@ class DocumentMatchStatus(str, enum.Enum):
     NEEDS_REVIEW = "NEEDS_REVIEW"     # S/N 미인식, DB 미등록 또는 모델 불일치 (수동 검수 대기)
     CONFIRMED = "CONFIRMED"           # 관리자 검수 및 출고일/연결 확정
     REJECTED = "REJECTED"             # 무관 문서/중복 등으로 제외 처리
+
+class InquiryStatus(str, enum.Enum):
+    RECEIVED = "RECEIVED"
+    QUOTATION_SENT = "QUOTATION_SENT"
+    NEGOTIATING = "NEGOTIATING"
+    WON_CONVERTED = "WON_CONVERTED"
+    ON_HOLD = "ON_HOLD"
+    LOST = "LOST"
+
+class InquiryGrade(str, enum.Enum):
+    A = "A"
+    B = "B"
+    C = "C"
 
 class DealerCompany(Base):
     __tablename__ = "dealer_companies"
@@ -203,6 +216,7 @@ class Order(Base):
     dealer_company_id = Column(Integer, ForeignKey("dealer_companies.id"), nullable=False)
     rsm_user_id = Column(Integer, ForeignKey("custom_users.id"), nullable=True)
     shipment_id = Column(Integer, ForeignKey("shipments.id"), nullable=True)
+    inquiry_id = Column(Integer, ForeignKey("sales_inquiries.id", ondelete="SET NULL"), nullable=True, index=True)
 
     current_status = Column(Enum(OrderStatus), default=OrderStatus.CONFIRMED, nullable=False)
     current_status_changed_at = Column(DateTime, default=datetime.utcnow)
@@ -256,6 +270,7 @@ class Order(Base):
     history = relationship("OrderStatusHistory", back_populates="order", cascade="all, delete-orphan")
     promotion = relationship("PromotionInventory", back_populates="order", uselist=False, cascade="all, delete-orphan")
     documents = relationship("OrderDocument", back_populates="order")
+    inquiry = relationship("SalesInquiry", back_populates="orders")
 
 class OrderStatusHistory(Base):
     __tablename__ = "order_status_history"
@@ -384,3 +399,86 @@ class SystemMetadata(Base):
     value = Column(Text, nullable=True)
     source = Column(String(120), nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ExchangeRateConfig(Base):
+    __tablename__ = "exchange_rate_configs"
+    __table_args__ = (
+        UniqueConstraint("year", "currency", name="uq_exchange_rate_year_currency"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    year = Column(Integer, nullable=False, index=True)
+    currency = Column(String(10), nullable=False)
+    krw_rate = Column(Float, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class SalesInquiry(Base):
+    __tablename__ = "sales_inquiries"
+
+    id = Column(Integer, primary_key=True, index=True)
+    inquiry_no = Column(String(40), unique=True, index=True, nullable=False)
+    inquiry_yymm = Column(String(4), index=True, nullable=False)
+    expected_order_yymm = Column(String(4), index=True, nullable=True)
+    required_delivery_yymm = Column(String(4), nullable=True)
+    expected_sales_yymm = Column(String(4), index=True, nullable=True)
+    status = Column(Enum(InquiryStatus), default=InquiryStatus.RECEIVED, nullable=False, index=True)
+    grade = Column(Enum(InquiryGrade), default=InquiryGrade.B, nullable=False, index=True)
+    win_probability = Column(Integer, nullable=True)
+    lost_reason = Column(String(100), nullable=True)
+
+    office = Column(String(20), default="EU", nullable=False)
+    dealer_company_id = Column(Integer, ForeignKey("dealer_companies.id"), nullable=False, index=True)
+    customer_name = Column(String(200), nullable=True)
+    rsm_user_id = Column(Integer, ForeignKey("custom_users.id"), nullable=True, index=True)
+    rsm_number = Column(String(30), nullable=True)
+
+    product_model_id = Column(Integer, ForeignKey("product_models.id"), nullable=False, index=True)
+    nc_code = Column(String(50), nullable=True)
+    detail_spec = Column(Text, nullable=True)
+
+    qty = Column(Integer, default=1, nullable=False)
+    currency = Column(String(10), default="EUR", nullable=False)
+    unit_price = Column(Float, default=0.0, nullable=False)
+    total_price = Column(Float, default=0.0, nullable=False)
+    fx_rate_to_krw = Column(Float, nullable=True)
+    krw_equivalent = Column(Float, default=0.0, nullable=False)
+
+    hq_order_required = Column(Boolean, default=True, nullable=False)
+    promotion_inventory_id = Column(Integer, ForeignKey("promotion_inventory.id", ondelete="SET NULL"), nullable=True)
+    promo_ref_no = Column(String(50), nullable=True)
+    project_group_code = Column(String(50), nullable=True, index=True)
+    project_potential_qty = Column(Integer, nullable=True)
+    remarks = Column(Text, nullable=True)
+
+    created_by_id = Column(Integer, ForeignKey("custom_users.id"), nullable=False)
+    converted_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    dealer_company = relationship("DealerCompany")
+    product_model = relationship("ProductModel")
+    rsm_user = relationship("CustomUser", foreign_keys=[rsm_user_id])
+    created_by = relationship("CustomUser", foreign_keys=[created_by_id])
+    promotion_inventory = relationship("PromotionInventory")
+    orders = relationship("Order", back_populates="inquiry")
+    history = relationship("InquiryStatusHistory", back_populates="inquiry", cascade="all, delete-orphan")
+
+
+class InquiryStatusHistory(Base):
+    __tablename__ = "inquiry_status_history"
+
+    id = Column(Integer, primary_key=True, index=True)
+    inquiry_id = Column(Integer, ForeignKey("sales_inquiries.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_status = Column(String(30), nullable=True)
+    to_status = Column(String(30), nullable=False)
+    from_grade = Column(String(10), nullable=True)
+    to_grade = Column(String(10), nullable=True)
+    changed_by_id = Column(Integer, ForeignKey("custom_users.id"), nullable=False)
+    changed_at = Column(DateTime, default=datetime.utcnow)
+    reason = Column(Text, nullable=True)
+    snapshot = Column(JSON, nullable=True)
+
+    inquiry = relationship("SalesInquiry", back_populates="history")
+    changed_by = relationship("CustomUser")

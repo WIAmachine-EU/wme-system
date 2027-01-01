@@ -27,6 +27,7 @@
     "data_isolation_desc": "Data is securely isolated based on your current <1>{{role}}</1> access. (V7 Isolation Mode Active)",
     "admin_menu": {
       "dashboard": "Order / Delivery Status",
+      "inquiries": "Sales Inquiries",
       "tracking": "Shipment Tracking",
       "inventory": "WIA Stock List",
       "promotion": "WIA Promotion",
@@ -41,6 +42,7 @@
     },
     "rsm_menu": {
       "admin_dashboard": "Order / Delivery Status",
+      "inquiries": "Sales Inquiries",
       "inventory": "WIA Stock List",
       "promotion": "WIA Promotion",
       "dispatch": "WIA Warehouse",
@@ -51,6 +53,7 @@
     },
     "dealer_menu": {
       "dashboard": "Portal Dashboard",
+      "inquiries": "Quote Inquiries",
       "orders": "Order / Delivery Status",
       "sales_archive": "My Ordered",
       "inventory": "WIA Stock List",

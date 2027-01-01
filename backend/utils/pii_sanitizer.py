@@ -295,3 +295,85 @@ def sanitize_tabular_data(rows: Union[List[Dict[str, Any]], Any]) -> Union[List[
     sanitized, _ = sanitize_tabular_data_with_stats(rows)
     return sanitized
 
+
+# ---------------------------------------------------------------------------
+# 4. Sales Inquiry Remarks Personal Name / Contact Sanitizer (GDPR Art. 5)
+# ---------------------------------------------------------------------------
+_TECH_SAFE_TOKENS = {
+    "SIEMENS", "FANUC", "HEIDENHAIN", "MITSUBISHI", "MAZATROL", "OSP",
+    "PROMO", "PROMOTION", "STOCK", "ORDER", "RESERVE", "RESERE", "REQUEST",
+    "SETS", "SET", "PROJECT", "CHUCK", "SPINDLE", "TURRET", "COOLANT",
+    "CHIP", "CONVEYOR", "BAR", "RPM", "INCH", "AXIS", "TABLE", "HEAD",
+    "WIA", "WME", "HWME", "HQ", "EU", "EUR", "USD", "CNY", "KRW",
+    "FCA", "FOB", "CIF", "DAP", "DDP", "EXW",
+}
+
+_LABELED_PERSON_RE = re.compile(
+    r"\b(?:Attn|PIC|Contact(?:\s+Person)?|담당(?:자)?)\s*[:\-]\s*"
+    r"(?:Mr\.?\s+|Ms\.?\s+|Mrs\.?\s+|Dr\.?\s+)?"
+    r"[A-Z가-힣][A-Za-z가-힣.\-]{1,24}(?:\s+[A-Z][a-z.\-]{1,24})?",
+    re.IGNORECASE,
+)
+
+_PERSON_ACTION_CONTEXT_RE = re.compile(
+    r"(?P<prefix>^|[,;/()\n]\s*)"
+    r"(?:Mr\.?\s+|Ms\.?\s+|Mrs\.?\s+)?"
+    r"(?P<name>[A-Z][a-z]{1,18}(?:\s+[A-Z][a-z]{1,18})?|[가-힣]{2,4})"
+    r"\s+(?=(?:resere|reserve|reserved|request|requested|inquiry|order|요청|문의|예약|발주|확인)\b)",
+)
+
+
+def sanitize_inquiry_remarks_with_stats(text: Any) -> Tuple[str, Dict[str, int]]:
+    """
+    인콰이어리 비고(REMARKS) 및 고객사 필드용 GDPR 개인정보 정제 함수:
+    - 이메일·전화번호 마스킹 (`sanitize_text_for_ai_with_stats`) 수행
+    - 기술 사양 토큰(Siemens, Fanuc, Promo 등)은 100% 보존하면서
+      담당자 라벨(`Attn: ...`, `담당: ...`) 및 요청 문맥 인명(예: `Anna resere 요청 ...`)을 제거합니다.
+    """
+    if text is None:
+        return "", {"emails_redacted": 0, "phones_redacted": 0, "names_redacted": 0, "total_redacted": 0}
+
+    cleaned, base_stats = sanitize_text_for_ai_with_stats(text)
+    if not cleaned:
+        return "", {"emails_redacted": 0, "phones_redacted": 0, "names_redacted": 0, "total_redacted": 0}
+
+    names_redacted = 0
+
+    def _labeled_sub(_m: re.Match) -> str:
+        nonlocal names_redacted
+        names_redacted += 1
+        return ""
+
+    cleaned = _LABELED_PERSON_RE.sub(_labeled_sub, cleaned)
+
+    def _action_person_sub(match: re.Match) -> str:
+        nonlocal names_redacted
+        candidate = match.group("name").strip()
+        words_upper = {w.upper() for w in candidate.split()}
+        if words_upper & _TECH_SAFE_TOKENS:
+            return match.group(0)
+        # 기종 코드 패턴(숫자 포함) 보호
+        if any(ch.isdigit() for ch in candidate):
+            return match.group(0)
+        names_redacted += 1
+        return match.group("prefix")
+
+    cleaned = _PERSON_ACTION_CONTEXT_RE.sub(_action_person_sub, cleaned)
+    # 오탈자 'resere'가 문두에 남은 경우 'reserve'로 자연스럽게 보정
+    cleaned = re.sub(r"\bresere\b", "reserve", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned).strip(" \t,;/-")
+
+    total = base_stats["total_redacted"] + names_redacted
+    return cleaned, {
+        "emails_redacted": base_stats["emails_redacted"],
+        "phones_redacted": base_stats["phones_redacted"],
+        "names_redacted": names_redacted,
+        "total_redacted": total,
+    }
+
+
+def sanitize_inquiry_remarks(text: Any) -> str:
+    sanitized, _ = sanitize_inquiry_remarks_with_stats(text)
+    return sanitized
+
+

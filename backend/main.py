@@ -573,6 +573,7 @@ def on_startup():
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}pickup_date {timestamp_type}",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}dealer_order_no VARCHAR",
             f"ALTER TABLE orders ADD COLUMN {if_not_exists}packing_date VARCHAR",
+            f"ALTER TABLE orders ADD COLUMN {if_not_exists}inquiry_id INTEGER",
             f"ALTER TABLE custom_users ADD COLUMN {if_not_exists}last_login_at {timestamp_type}",
             f"ALTER TABLE custom_users ADD COLUMN {if_not_exists}anonymized_at {timestamp_type}",
             f"ALTER TABLE cargo_details ADD COLUMN {if_not_exists}source VARCHAR",
@@ -618,6 +619,7 @@ def on_startup():
             "CREATE INDEX IF NOT EXISTS ix_order_documents_order_id ON order_documents(order_id)",
             "CREATE INDEX IF NOT EXISTS ix_order_documents_match_status ON order_documents(match_status)",
             "CREATE INDEX IF NOT EXISTS ix_order_documents_detected_sn ON order_documents(detected_serial_number)",
+            "CREATE INDEX IF NOT EXISTS ix_orders_inquiry_id ON orders(inquiry_id)",
         ]
         if is_pg:
             order_doc_indexes.append(
@@ -707,6 +709,21 @@ def on_startup():
                 )
         except Exception as e:
             logger.error(f"Error normalizing legacy unscheduled shipping orders on startup: {e}")
+            db.rollback()
+
+        # [영업 인콰이어리 모듈] 사업계획 기준환율(2026/2027) 및 초기 샘플 25건(빈 테이블일 때만 1회) 시드
+        try:
+            from import_inquiries import seed_initial_inquiries_if_empty
+            inq_seed_res = seed_initial_inquiries_if_empty(db)
+            if inq_seed_res.get("seeded"):
+                logger.info(
+                    "[Startup] Seeded initial 25 sales inquiries: created=%d, EUR=%s, KRW=%s",
+                    inq_seed_res.get("created_count", 0),
+                    inq_seed_res.get("summary", {}).get("total_eur"),
+                    inq_seed_res.get("summary", {}).get("total_krw"),
+                )
+        except Exception as e:
+            logger.error(f"Error seeding initial sales inquiries on startup: {e}")
             db.rollback()
 
         # [타임라인 5단계 자동 진행상황 및 TrackCargo 도착(ARRIVED) 통합 동기화]
@@ -2891,6 +2908,44 @@ def cancel_order_sale(
         order.current_status = restored_status
         order.current_status_changed_at = now_utc
 
+    # [영업 인콰이어리 역방향 연동] F주문 판매취소 시 연결된 인콰이어리 상태를 협상 단계(NEGOTIATING)로 복원
+    linked_inquiry_id = getattr(order, "inquiry_id", None)
+    if linked_inquiry_id:
+        audit_snapshot["previous_inquiry_id"] = linked_inquiry_id
+        order.inquiry_id = None
+        db.flush()
+        remaining_converted = (
+            db.query(models.Order.id)
+            .filter(
+                models.Order.inquiry_id == linked_inquiry_id,
+                models.Order.is_corporate_stock == False,
+            )
+            .first()
+        )
+        if remaining_converted is None:
+            linked_inq = (
+                db.query(models.SalesInquiry)
+                .filter(models.SalesInquiry.id == linked_inquiry_id)
+                .first()
+            )
+            if linked_inq and linked_inq.status == models.InquiryStatus.WON_CONVERTED:
+                linked_inq.status = models.InquiryStatus.NEGOTIATING
+                linked_inq.converted_at = None
+                linked_inq.updated_at = now_utc
+                db.add(
+                    models.InquiryStatusHistory(
+                        inquiry_id=linked_inq.id,
+                        from_status=models.InquiryStatus.WON_CONVERTED.value,
+                        to_status=models.InquiryStatus.NEGOTIATING.value,
+                        from_grade=linked_inq.grade.value if linked_inq.grade else None,
+                        to_grade=linked_inq.grade.value if linked_inq.grade else None,
+                        changed_by_id=current_user.id,
+                        changed_at=now_utc,
+                        reason=f"[판매취소 연동] P/O {order.reference_no} 판매취소로 인콰이어리 협상 중(NEGOTIATING) 복원",
+                        snapshot={"cancelled_order_id": order.id, "reference_no": order.reference_no},
+                    )
+                )
+
     history_direction = (
         models.OrderDirection.BACKWARD
         if prev_status in (models.OrderStatus.SOLD, models.OrderStatus.DISPATCHED)
@@ -4808,6 +4863,20 @@ app.include_router(
     create_warehouse_inbound_router(
         auth_dependency=_require_non_dealer,
         viewer_auth_dependency=get_current_aal2_user,
+    )
+)
+
+
+# ==========================================
+# 영업 인콰이어리(Sales Inquiry) 관리 및 본사 월간 보고 라우터
+# ==========================================
+from routers.inquiries import create_inquiries_router
+
+app.include_router(
+    create_inquiries_router(
+        auth_dependency=get_current_aal2_user,
+        admin_dependency=_require_admin_user,
+        non_dealer_dependency=_require_non_dealer,
     )
 )
 

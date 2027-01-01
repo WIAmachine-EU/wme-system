@@ -312,6 +312,17 @@ export function SidebarColorIcon({ type, size = 20 }) {
         </svg>
       );
 
+    case 'inquiries':
+      return (
+        <svg {...baseProps}>
+          <path d="M5 3.5H15L19.5 8V19.5C19.5 20.6 18.6 21.5 17.5 21.5H5C3.9 21.5 3 20.6 3 19.5V5.5C3 4.4 3.9 3.5 5 3.5Z" fill="#EFF6FF" stroke="#2563EB" strokeWidth="1.5" />
+          <path d="M15 3.5V8H19.5L15 3.5Z" fill="#60A5FA" />
+          <path d="M6.5 11.2H14.5M6.5 14.5H12.5" stroke="#0A1C8F" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="16.5" cy="16.5" r="3.8" fill="#10B981" />
+          <path d="M15.1 16.5L16.1 17.5L18.1 15.5" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
     case 'users':
       return (
         <svg {...baseProps}>

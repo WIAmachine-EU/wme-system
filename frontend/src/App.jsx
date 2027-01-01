@@ -19,10 +19,12 @@ import AdminUsers from './pages/admin/AdminUsers';
 import AdminShipmentUpload from './pages/admin/AdminShipmentUpload';
 import ShipmentTracking from './pages/admin/ShipmentTracking';
 import ProductLibrary from './pages/ProductLibrary';
+import SalesInquiries from './pages/SalesInquiries';
 import ErpSyncPanel from './components/ErpSyncPanel';
 
 // Dealer Pages
 import DealerDashboard from './pages/dealer/DealerDashboard';
+import DealerInquiries from './pages/dealer/DealerInquiries';
 import DealerOrders from './pages/dealer/DealerOrders';
 import DealerSalesArchive from './pages/dealer/DealerSalesArchive';
 import DealerInventory from './pages/dealer/DealerInventory';
@@ -241,7 +243,7 @@ export default function App() {
     if (currentRole === 'DEALER') {
       if (!activeTab.startsWith('dealer-')) setActiveTab('dealer-dashboard');
     } else if (currentRole === 'RSM') {
-      if (!['admin-inventory', 'admin-promotion', 'admin-dispatch', 'admin-sales-archive', 'admin-tracking', 'admin-library', 'admin-dashboard'].includes(activeTab)) {
+      if (!['admin-inquiries', 'admin-inventory', 'admin-promotion', 'admin-dispatch', 'admin-sales-archive', 'admin-tracking', 'admin-library', 'admin-dashboard'].includes(activeTab)) {
         setActiveTab('admin-dashboard');
       }
     } else {
@@ -383,6 +385,9 @@ export default function App() {
 
           {/* Admin Routing */}
           {activeTab === 'admin-dashboard' && (currentRole === 'SCM_ADMIN' || currentRole === 'RSM') && <AdminDashboard isMobileView={isMobileView} currentRole={currentRole} />}
+          {activeTab === 'admin-inquiries' && (currentRole === 'SCM_ADMIN' || currentRole === 'RSM') && (
+            <SalesInquiries isMobileView={isMobileView} currentRole={currentRole} setActiveTab={setActiveTab} />
+          )}
           {activeTab === 'admin-inventory' && (currentRole === 'SCM_ADMIN' || currentRole === 'RSM') && <AdminInventory isMobileView={isMobileView} />}
           {activeTab === 'admin-dispatch' && (currentRole === 'SCM_ADMIN' || currentRole === 'RSM') && <AdminDispatch isMobileView={isMobileView} currentRole={currentRole} />}
           {activeTab === 'admin-sales-archive' && (currentRole === 'SCM_ADMIN' || currentRole === 'RSM') && <AdminSalesArchive isMobileView={isMobileView} />}
@@ -418,6 +423,13 @@ export default function App() {
               dealerCompanyName={dealerCompanyName}
             />
           )}
+          {activeTab === 'dealer-inquiries' && (
+            <DealerInquiries
+              isMobileView={isMobileView}
+              dealerCompanyName={dealerCompanyName}
+              setActiveTab={setActiveTab}
+            />
+          )}
           {activeTab === 'dealer-orders' && (
             <DealerOrders
               isMobileView={isMobileView}
@@ -436,7 +448,7 @@ export default function App() {
           {activeTab === 'dealer-promotion' && <DealerPromotion isMobileView={isMobileView} />}
           {activeTab === 'dealer-library' && <ProductLibrary currentRole={currentRole} isMobileView={isMobileView} />}
           
-          {['admin-dashboard', 'admin-inventory', 'admin-dispatch', 'admin-sales-archive', 'admin-promotion', 'admin-users', 'admin-erp-sync', 'dealer-orders', 'dealer-sales-archive', 'dealer-inventory', 'dealer-promotion', 'admin-library', 'dealer-library'].includes(activeTab) && (
+          {['admin-dashboard', 'admin-inquiries', 'admin-inventory', 'admin-dispatch', 'admin-sales-archive', 'admin-promotion', 'admin-users', 'admin-erp-sync', 'dealer-inquiries', 'dealer-orders', 'dealer-sales-archive', 'dealer-inventory', 'dealer-promotion', 'admin-library', 'dealer-library'].includes(activeTab) && (
             <ScrollButtons />
           )}
         </main>

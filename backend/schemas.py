@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional, Any
 from pydantic import BaseModel, ConfigDict
-from models import UserRole, OrderStatus, PromotionStatus, OrderDirection
+from models import UserRole, OrderStatus, PromotionStatus, OrderDirection, InquiryStatus, InquiryGrade
 
 # DealerCompany Schemas
 class DealerCompanyBase(BaseModel):
@@ -254,6 +254,7 @@ class OrderBase(BaseModel):
     reserved_dealer_id: Optional[int] = None
     reservation_start_date: Optional[datetime] = None
     reservation_expiry_date: Optional[datetime] = None
+    inquiry_id: Optional[int] = None
 
 class OrderCreate(BaseModel):
     reference_no: str
@@ -289,6 +290,7 @@ class OrderCreate(BaseModel):
     reserved_dealer_id: Optional[int] = None
     reservation_start_date: Optional[datetime] = None
     reservation_expiry_date: Optional[datetime] = None
+    inquiry_id: Optional[int] = None
 
 class OrderOut(OrderBase):
     id: int
@@ -354,6 +356,7 @@ class OrderUpdate(BaseModel):
     reserved_dealer_id: Optional[int] = None
     reservation_start_date: Optional[datetime] = None
     reservation_expiry_date: Optional[datetime] = None
+    inquiry_id: Optional[int] = None
     etd: Optional[datetime] = None
     eta: Optional[datetime] = None
 
@@ -487,3 +490,237 @@ class CargoDetailOut(BaseModel):
     packages_count: Optional[int] = None
     source: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
+
+
+# ==========================================
+# Sales Inquiry & Exchange Rate Schemas
+# ==========================================
+class ExchangeRateConfigBase(BaseModel):
+    year: int
+    currency: str
+    krw_rate: float
+
+
+class ExchangeRateConfigOut(ExchangeRateConfigBase):
+    id: int
+    updated_at: Optional[datetime] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ExchangeRateUpdateItem(BaseModel):
+    currency: str
+    krw_rate: float
+
+
+class ExchangeRateBulkUpdate(BaseModel):
+    year: int
+    rates: List[ExchangeRateUpdateItem]
+
+
+class DealerInquiryCreate(BaseModel):
+    """딜러 포털 전용 견적 요청 DTO (가격·등급·본사발주여부·타 딜러 ID 주입 원천 차단)"""
+    product_model_id: int
+    qty: int = 1
+    customer_name: Optional[str] = None
+    expected_order_yymm: Optional[str] = None
+    required_delivery_yymm: Optional[str] = None
+    expected_sales_yymm: Optional[str] = None
+    nc_code: Optional[str] = None
+    detail_spec: Optional[str] = None
+    project_group_code: Optional[str] = None
+    project_potential_qty: Optional[int] = None
+    remarks: Optional[str] = None
+
+
+class AdminInquiryCreate(BaseModel):
+    """관리자 / RSM 인콰이어리 신규 등록 DTO"""
+    inquiry_no: Optional[str] = None
+    inquiry_yymm: Optional[str] = None
+    expected_order_yymm: Optional[str] = None
+    required_delivery_yymm: Optional[str] = None
+    expected_sales_yymm: Optional[str] = None
+    status: InquiryStatus = InquiryStatus.RECEIVED
+    grade: InquiryGrade = InquiryGrade.B
+    win_probability: Optional[int] = None
+    lost_reason: Optional[str] = None
+    office: str = "EU"
+    dealer_company_id: int
+    customer_name: Optional[str] = None
+    rsm_user_id: Optional[int] = None
+    rsm_number: Optional[str] = None
+    product_model_id: int
+    nc_code: Optional[str] = None
+    detail_spec: Optional[str] = None
+    qty: int = 1
+    currency: str = "EUR"
+    unit_price: float = 0.0
+    hq_order_required: bool = True
+    promotion_inventory_id: Optional[int] = None
+    promo_ref_no: Optional[str] = None
+    project_group_code: Optional[str] = None
+    project_potential_qty: Optional[int] = None
+    remarks: Optional[str] = None
+
+
+class InquiryUpdate(BaseModel):
+    inquiry_yymm: Optional[str] = None
+    expected_order_yymm: Optional[str] = None
+    required_delivery_yymm: Optional[str] = None
+    expected_sales_yymm: Optional[str] = None
+    status: Optional[InquiryStatus] = None
+    grade: Optional[InquiryGrade] = None
+    win_probability: Optional[int] = None
+    lost_reason: Optional[str] = None
+    office: Optional[str] = None
+    dealer_company_id: Optional[int] = None
+    customer_name: Optional[str] = None
+    rsm_user_id: Optional[int] = None
+    rsm_number: Optional[str] = None
+    product_model_id: Optional[int] = None
+    nc_code: Optional[str] = None
+    detail_spec: Optional[str] = None
+    qty: Optional[int] = None
+    currency: Optional[str] = None
+    unit_price: Optional[float] = None
+    hq_order_required: Optional[bool] = None
+    promotion_inventory_id: Optional[int] = None
+    promo_ref_no: Optional[str] = None
+    project_group_code: Optional[str] = None
+    project_potential_qty: Optional[int] = None
+    remarks: Optional[str] = None
+    change_reason: Optional[str] = None
+
+
+class InquiryConvertedOrderSummary(BaseModel):
+    id: int
+    reference_no: str
+    serial_number: Optional[str] = None
+    current_status: OrderStatus
+    is_corporate_stock: bool = False
+    stock_type: Optional[str] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class InquiryHistoryOut(BaseModel):
+    id: int
+    inquiry_id: int
+    from_status: Optional[str] = None
+    to_status: str
+    from_grade: Optional[str] = None
+    to_grade: Optional[str] = None
+    changed_by_id: int
+    changed_by_name: Optional[str] = None
+    changed_at: datetime
+    reason: Optional[str] = None
+    snapshot: Optional[Any] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class InquiryOut(BaseModel):
+    """관리자 / RSM 전체 필드 응답 DTO"""
+    id: int
+    inquiry_no: str
+    inquiry_yymm: str
+    expected_order_yymm: Optional[str] = None
+    required_delivery_yymm: Optional[str] = None
+    expected_sales_yymm: Optional[str] = None
+    status: InquiryStatus
+    grade: InquiryGrade
+    win_probability: Optional[int] = None
+    effective_win_probability: int = 50
+    lost_reason: Optional[str] = None
+    office: str = "EU"
+    dealer_company_id: int
+    dealer_company: Optional[DealerCompanyOut] = None
+    customer_name: Optional[str] = None
+    rsm_user_id: Optional[int] = None
+    rsm_name: Optional[str] = None
+    rsm_number: Optional[str] = None
+    product_model_id: int
+    product_model: Optional[ProductModelOut] = None
+    machine_type: Optional[str] = None
+    nc_code: Optional[str] = None
+    detail_spec: Optional[str] = None
+    qty: int
+    currency: str
+    unit_price: float
+    total_price: float
+    fx_rate_to_krw: Optional[float] = None
+    krw_equivalent: float
+    hq_order_required: bool
+    promotion_inventory_id: Optional[int] = None
+    promo_ref_no: Optional[str] = None
+    project_group_code: Optional[str] = None
+    project_potential_qty: Optional[int] = None
+    remarks: Optional[str] = None
+    created_by_id: int
+    converted_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+    converted_orders: List[InquiryConvertedOrderSummary] = []
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DealerInquiryOut(BaseModel):
+    """
+    딜러 전용 마스킹 응답 DTO
+    (제외 필드: grade, win_probability, krw_equivalent, fx_rate_to_krw, hq_order_required, rsm_number, lost_reason)
+    """
+    id: int
+    inquiry_no: str
+    inquiry_yymm: str
+    expected_order_yymm: Optional[str] = None
+    required_delivery_yymm: Optional[str] = None
+    expected_sales_yymm: Optional[str] = None
+    status: InquiryStatus
+    office: str = "EU"
+    dealer_company_id: int
+    dealer_company: Optional[DealerCompanyOut] = None
+    customer_name: Optional[str] = None
+    rsm_name: Optional[str] = None
+    product_model_id: int
+    product_model: Optional[ProductModelOut] = None
+    machine_type: Optional[str] = None
+    nc_code: Optional[str] = None
+    detail_spec: Optional[str] = None
+    qty: int
+    currency: str
+    unit_price: float
+    total_price: float
+    promo_ref_no: Optional[str] = None
+    project_group_code: Optional[str] = None
+    project_potential_qty: Optional[int] = None
+    remarks: Optional[str] = None
+    converted_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+    converted_orders: List[InquiryConvertedOrderSummary] = []
+    model_config = ConfigDict(from_attributes=True)
+
+
+class InquiryConvertNewOrderSpec(BaseModel):
+    reference_no: str
+    serial_number: Optional[str] = None
+    destination_port: Optional[str] = None
+    incoterms: Optional[str] = None
+    dealer_order_no: Optional[str] = None
+    packing_date: Optional[str] = None
+    remark: Optional[str] = None
+
+
+class InquiryConvertToOrderRequest(BaseModel):
+    """
+    원클릭 발주 전환 요청 DTO
+    - conversion_mode == 'NEW_A_ORDER': 본사 신규 A주문 (qty 대수만큼 1:N 분할 생성)
+    - conversion_mode == 'EXISTING_F_STOCK': 기존 가용 법인재고/프로모션 F주문 배정
+    """
+    conversion_mode: Optional[str] = None  # 미지정 시 hq_order_required 기준으로 자동 결정
+    new_orders: Optional[List[InquiryConvertNewOrderSpec]] = None
+    base_reference_no: Optional[str] = None
+    existing_order_ids: Optional[List[int]] = None
+    destination_port: Optional[str] = None
+    incoterms: Optional[str] = None
+    dealer_order_no: Optional[str] = None
+    order_month: Optional[str] = None
+    delivery_request_date: Optional[str] = None
+    remark: Optional[str] = None

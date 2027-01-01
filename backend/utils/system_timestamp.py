@@ -23,6 +23,7 @@ _EXPLICIT_TRACKED_PATHS = frozenset({
     "/api/upload/stock-status",
     "/api/erp-sync/apply",
     "/api/erp-sync/enrich/apply",
+    "/api/v1/inquiries/import-excel",
 })
 
 _MIDDLEWARE_TRACKED_PREFIXES = (
@@ -36,6 +37,8 @@ _MIDDLEWARE_TRACKED_PREFIXES = (
     "/api/webhooks/r2-upload",
     "/api/webhooks/trackcargo",
     "/api/v1/tracking/sync-now",
+    "/api/v1/inquiries",
+    "/api/v1/settings/exchange-rates",
 )
 
 
@@ -139,6 +142,7 @@ def _compute_fallback_last_updated(db: Session) -> Optional[datetime]:
         db.query(func.max(models.PromotionInventory.created_at)),
         db.query(func.max(models.OrderDocument.created_at)),
         db.query(func.max(models.BusinessPlan.updated_at)),
+        db.query(func.max(models.SalesInquiry.updated_at)),
     )
     for q in queries:
         try:

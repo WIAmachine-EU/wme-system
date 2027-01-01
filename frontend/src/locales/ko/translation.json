@@ -27,6 +27,7 @@
     "data_isolation_desc": "현재 접속하신 <1>{{role}}</1> 권한에 맞춰 데이터가 안전하게 격리 조회됩니다. (V7 격리 모드 활성화)",
     "admin_menu": {
       "dashboard": "주문 / 배송현황",
+      "inquiries": "영업 인콰이어리",
       "tracking": "선적 트래킹",
       "inventory": "WIA 재고리스트",
       "promotion": "WIA 프로모션",
@@ -41,6 +42,7 @@
     },
     "rsm_menu": {
       "admin_dashboard": "주문 / 배송현황",
+      "inquiries": "영업 인콰이어리",
       "inventory": "WIA 재고리스트",
       "promotion": "WIA 프로모션",
       "dispatch": "WIA 창고",
@@ -51,6 +53,7 @@
     },
     "dealer_menu": {
       "dashboard": "포털 대시보드",
+      "inquiries": "견적 문의",
       "orders": "주문 / 배송현황",
       "sales_archive": "내 구매 내역",
       "inventory": "WIA 재고리스트",

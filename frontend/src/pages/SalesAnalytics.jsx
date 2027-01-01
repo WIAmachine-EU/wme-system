@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { Tooltip, ResponsiveContainer, PieChart, Pie, Cell, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
 import { Download, AlertTriangle, Anchor, Box, BarChart2 } from 'lucide-react';
 
 const MODEL_BAR_COLORS = [
@@ -52,6 +52,14 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
   const [hoveredModelIdx, setHoveredModelIdx] = useState(null);
   const [hoveredDealerIdx, setHoveredDealerIdx] = useState(null);
   const [planData, setPlanData] = useState(INITIAL_PLAN_DATA);
+  const [planYear, setPlanYear] = useState('2026');
+  const [forecastStats, setForecastStats] = useState({
+    available_years: [2027, 2026],
+    eur_krw_rate: 1594.6,
+    kpi: {},
+    monthly: [],
+    lost_reasons: [],
+  });
   const [isEditingKgi, setIsEditingKgi] = useState(false);
   const [statsData, setStatsData] = useState({
     kpi: { total_orders: 0, in_production: 0, in_shipping: 0, wia_available_stock: 0 },
@@ -121,27 +129,48 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         setSelectedYear2(resolveYear);
       })
       .catch(err => console.error("Failed to fetch stats data:", err));
+  }, []);
 
-    fetch(`/api/business-plans?year=2026`)
+  useEffect(() => {
+    fetch(`/api/business-plans?year=${planYear}`)
       .then(res => res.json())
       .then(data => {
         if (data && data.length > 0) {
           const updatedPlan = INITIAL_PLAN_DATA.map((initial) => {
             const found = data.find(d => d.month === initial.month);
-            return found ? { ...initial, ...found } : initial;
+            return found ? { ...initial, ...found } : { ...initial, act_eur: null, act_krw: null, act_qty: null };
           });
           setPlanData(updatedPlan);
+        } else if (String(planYear) !== '2026') {
+          setPlanData(INITIAL_PLAN_DATA.map(initial => ({
+            ...initial,
+            plan_eur: 2000000,
+            plan_krw: 31.89,
+            plan_qty: 30,
+            act_eur: null,
+            act_krw: null,
+            act_qty: null,
+          })));
         }
       })
       .catch(err => console.error("Failed to fetch KGI data:", err));
-  }, []);
+
+    fetch(`/api/v1/inquiries/analytics/forecast?year=${planYear}`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(fc => {
+        if (fc) setForecastStats(fc);
+      })
+      .catch(err => console.error("Failed to fetch inquiry forecast:", err));
+  }, [planYear]);
 
   const formatNumber = (num) => (num || num === 0) ? num.toLocaleString() : '-';
+
+  const activeEurRate = forecastStats.eur_krw_rate || 1594.6;
 
   const handlePlanEurChange = (index, value) => {
     const numericValue = value.replace(/[^0-9]/g, '');
     const newEur = numericValue ? Number(numericValue) : 0;
-    const newKrw = Number((newEur * 1594 / 100000000).toFixed(2));
+    const newKrw = Number((newEur * activeEurRate / 100000000).toFixed(2));
 
     const newData = [...planData];
     newData[index] = { ...newData[index], plan_eur: newEur, plan_krw: newKrw };
@@ -564,6 +593,108 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         </div>
       </div>
 
+      {/* Card 6.5: Sales Inquiry Weighted Forecast vs Business Plan */}
+      <div className="glass-card" style={{ padding: '24px', marginBottom: '24px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
+          <div>
+            <h3 style={{ fontSize: '1.25rem', marginBottom: '4px' }}>
+              인콰이어리 가중 매출 예측 vs 사업계획 ({planYear}년 Forecast Pipeline)
+            </h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
+              확정 실적(Actual) + 등급별 가중 파이프라인(Grade A 80% · B 50% · C 20%)을 결합하여 월별 사업계획 달성 예상치를 사전 예측합니다.
+            </p>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>예측 기준 연도:</span>
+            <select
+              value={planYear}
+              onChange={e => setPlanYear(e.target.value)}
+              style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 700 }}
+            >
+              {(forecastStats.available_years?.length ? forecastStats.available_years : [2027, 2026]).map(yr => (
+                <option key={yr} value={String(yr)}>{yr}년</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: isMobileView ? '1fr' : '2.2fr 1fr', gap: '20px', alignItems: 'stretch' }}>
+          <div style={{ background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid var(--border-color)', padding: '16px', minHeight: '290px' }}>
+            <ResponsiveContainer width="100%" height={270}>
+              <ComposedChart
+                data={planData.map((p, idx) => {
+                  const fm = (forecastStats.monthly || [])[idx] || {};
+                  return {
+                    month: p.month,
+                    plan_eur: Number(p.plan_eur || 0),
+                    act_eur: Number(p.act_eur || 0),
+                    grade_a: Number(fm.grade_a_weighted_eur || 0),
+                    grade_b: Number(fm.grade_b_weighted_eur || 0),
+                    grade_c: Number(fm.grade_c_weighted_eur || 0),
+                  };
+                })}
+                margin={{ top: 10, right: 16, left: 8, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
+                <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                <YAxis tickFormatter={(v) => `€${(v / 1000000).toFixed(1)}M`} tick={{ fontSize: 11 }} />
+                <Tooltip
+                  formatter={(val, name) => [`€${formatNumber(Math.round(Number(val || 0)))}`, name]}
+                  contentStyle={{ borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-card)' }}
+                />
+                <Legend wrapperStyle={{ fontSize: '12px' }} />
+                <Bar dataKey="act_eur" stackId="a" name="확정 실적 (Actual)" fill="#0A1C8F" />
+                <Bar dataKey="grade_a" stackId="a" name="가중 예측 Grade A (80%)" fill="#10B981" />
+                <Bar dataKey="grade_b" stackId="a" name="가중 예측 Grade B (50%)" fill="#3B82F6" />
+                <Bar dataKey="grade_c" stackId="a" name="가중 예측 Grade C (20%)" fill="#94A3B8" />
+                <Line type="monotone" dataKey="plan_eur" name="사업계획 목표 (Plan)" stroke="#DC2626" strokeWidth={2.3} dot={{ r: 3 }} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div style={{ background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid var(--border-color)', padding: '16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '12px' }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: '10px' }}>인콰이어리 파이프라인 요약</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <div style={{ background: 'var(--bg-card)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>활성 견적 총액</div>
+                  <div style={{ fontWeight: 800, color: '#0A1C8F', fontSize: '0.95rem', marginTop: '2px' }}>
+                    €{formatNumber(Math.round(forecastStats.kpi?.total_pipeline_eur || 0))}
+                  </div>
+                </div>
+                <div style={{ background: 'var(--bg-card)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>가중 예상 매출</div>
+                  <div style={{ fontWeight: 800, color: '#059669', fontSize: '0.95rem', marginTop: '2px' }}>
+                    €{formatNumber(Math.round(forecastStats.kpi?.weighted_forecast_eur || 0))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.86rem', marginBottom: '6px' }}>실주 사유 (Lost Reason) 분포</div>
+              {(!forecastStats.lost_reasons || forecastStats.lost_reasons.length === 0) ? (
+                <div style={{ padding: '18px 10px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', background: 'var(--bg-card)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  현재 등록된 실주(LOST) 건이 없습니다.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  {forecastStats.lost_reasons.map((lr, idx) => (
+                    <div key={lr.reason} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 10px', borderRadius: '6px', background: 'var(--bg-card)', fontSize: '0.8rem' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: DEALER_DONUT_COLORS[idx % DEALER_DONUT_COLORS.length] }} />
+                        <span>{lr.reason}</span>
+                      </span>
+                      <strong>{lr.count}건</strong>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Card 7 */}
       <div className="glass-card" style={{ padding: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
@@ -623,20 +754,20 @@ export default function SalesAnalytics({ isMobileView, isDesktopOptimized }) {
         {/* 2026 Table from PDF (Moved to Bottom, 80% Scale applied) */}
         <div style={{ background: 'var(--bg-secondary)', padding: '24px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <h4 style={{ fontSize: '1.1rem', margin: 0 }}>KGI : 유럽법인 사업계획 - 2026년</h4>
+            <h4 style={{ fontSize: '1.1rem', margin: 0 }}>KGI : 유럽법인 사업계획 - {planYear}년</h4>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 'normal', fontSize: '0.9rem' }}>사업환율 적용: 1594원 / EUR</span>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 'normal', fontSize: '0.9rem' }}>사업환율 적용: {activeEurRate}원 / EUR</span>
               <button
                 className="btn btn-primary"
                 style={{ padding: '4px 12px', fontSize: '0.85rem' }}
                 onClick={async () => {
                   if (isEditingKgi) {
                     try {
-                      await fetch(`/api/business-plans/2026`, {
+                      await fetch(`/api/business-plans/${planYear}`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(planData.map(d => ({
-                          year: 2026,
+                          year: Number(planYear),
                           month: d.month,
                           plan_eur: d.plan_eur,
                           plan_krw: d.plan_krw,

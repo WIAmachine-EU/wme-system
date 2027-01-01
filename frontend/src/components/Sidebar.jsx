@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
-import { LayoutDashboard, BarChart3, FileSpreadsheet, Package, ShieldAlert, X, FolderOpen, RefreshCw, User, LogOut, UploadCloud, Sparkles } from 'lucide-react';
+import { LayoutDashboard, BarChart3, FileSpreadsheet, Package, ShieldAlert, X, FolderOpen, RefreshCw, User, LogOut, UploadCloud, Sparkles, ClipboardList } from 'lucide-react';
 import WiaLogo from './WiaLogo';
 import { SidebarColorIcon, OrderStatusOutlineIcon, PromotionOutlineIcon, WarehouseOutlineIcon, TrackingOutlineIcon } from './SidebarColorIcons';
 
@@ -43,6 +43,12 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
       label: t('sidebar.admin_menu.dashboard'),
       icon: <OrderStatusOutlineIcon size={20} />,
       activeIcon: <SidebarColorIcon type="order-status" size={20} />
+    },
+    {
+      id: 'admin-inquiries',
+      label: t('sidebar.admin_menu.inquiries', '영업 인콰이어리'),
+      icon: <ClipboardList size={20} />,
+      activeIcon: <SidebarColorIcon type="inquiries" size={20} />
     },
     {
       id: 'admin-tracking',
@@ -121,6 +127,12 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
       activeIcon: <SidebarColorIcon type="dashboard" size={20} />
     },
     {
+      id: 'dealer-inquiries',
+      label: t('sidebar.dealer_menu.inquiries', '견적 문의'),
+      icon: <ClipboardList size={20} />,
+      activeIcon: <SidebarColorIcon type="inquiries" size={20} />
+    },
+    {
       id: 'dealer-orders',
       label: t('sidebar.dealer_menu.orders'),
       icon: <OrderStatusOutlineIcon size={20} />,
@@ -159,6 +171,12 @@ export default function Sidebar({ activeTab, setActiveTab, currentRole, currentU
       label: t('sidebar.rsm_menu.admin_dashboard'),
       icon: <OrderStatusOutlineIcon size={20} />,
       activeIcon: <SidebarColorIcon type="order-status" size={20} />
+    },
+    {
+      id: 'admin-inquiries',
+      label: t('sidebar.rsm_menu.inquiries', '영업 인콰이어리'),
+      icon: <ClipboardList size={20} />,
+      activeIcon: <SidebarColorIcon type="inquiries" size={20} />
     },
     {
       id: 'admin-inventory',
