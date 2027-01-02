@@ -518,9 +518,10 @@ class ExchangeRateBulkUpdate(BaseModel):
 
 
 class DealerInquiryCreate(BaseModel):
-    """딜러 포털 전용 견적 요청 DTO (가격·등급·본사발주여부·타 딜러 ID 주입 원천 차단)"""
+    """딜러 포털 전용 견적 요청 DTO (가격·본사발주여부·타 딜러 ID 주입 원천 차단, 중요도 Grade 선택 허용)"""
     product_model_id: int
     qty: int = 1
+    grade: Optional[InquiryGrade] = InquiryGrade.B
     customer_name: Optional[str] = None
     expected_order_yymm: Optional[str] = None
     required_delivery_yymm: Optional[str] = None

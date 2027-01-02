@@ -31,6 +31,7 @@ export default function SubmitInquiryModal({
   const [ncCode, setNcCode] = useState('');
   const [detailSpec, setDetailSpec] = useState('');
   const [customerName, setCustomerName] = useState('');
+  const [grade, setGrade] = useState('B');
   const [expectedOrderMonth, setExpectedOrderMonth] = useState('');
   const [requiredDeliveryMonth, setRequiredDeliveryMonth] = useState('');
   const [expectedSalesMonth, setExpectedSalesMonth] = useState('');
@@ -49,6 +50,7 @@ export default function SubmitInquiryModal({
     setNcCode('');
     setDetailSpec('');
     setCustomerName('');
+    setGrade('B');
     setExpectedOrderMonth('');
     setRequiredDeliveryMonth('');
     setExpectedSalesMonth('');
@@ -111,6 +113,7 @@ export default function SubmitInquiryModal({
     const payload = {
       product_model_id: Number(productModelId),
       qty: Math.max(1, Number(qty) || 1),
+      grade: grade || 'B',
       customer_name: customerName.trim() || null,
       expected_order_yymm: monthInputToYymm(expectedOrderMonth),
       required_delivery_yymm: monthInputToYymm(requiredDeliveryMonth),
@@ -383,17 +386,34 @@ export default function SubmitInquiryModal({
               {isKo ? 'Section 2. 최종 고객사 및 희망 일정' : 'Section 2. End Customer & Target Schedule'}
             </div>
 
-            <div style={{ marginBottom: '12px' }}>
-              <label style={labelStyle}>
-                {isKo ? '최종 고객사 법인명 (권장 · 개인 성명 입력 금지)' : 'End Customer Legal Entity Name (Recommended · Corporate Only)'}
-              </label>
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder={isKo ? '예: Precision Machining GmbH' : 'e.g. Precision Machining GmbH'}
-                style={inputStyle}
-              />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '12px' }}>
+              <div>
+                <label style={labelStyle}>
+                  {isKo ? '최종 고객사 법인명 (권장 · 개인 성명 입력 금지)' : 'End Customer Legal Entity Name (Corporate Only)'}
+                </label>
+                <input
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder={isKo ? '예: Precision Machining GmbH' : 'e.g. Precision Machining GmbH'}
+                  style={inputStyle}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>
+                  {isKo ? '견적 중요도 등급 (Grade) *' : 'Inquiry Priority Grade *'}
+                </label>
+                <select
+                  value={grade}
+                  onChange={(e) => setGrade(e.target.value)}
+                  style={inputStyle}
+                  required
+                >
+                  <option value="A">{isKo ? 'Grade A — 높음 (수주 유력 / 긴급)' : 'Grade A — High Priority'}</option>
+                  <option value="B">{isKo ? 'Grade B — 보통 (일반 검토)' : 'Grade B — Normal Priority'}</option>
+                  <option value="C">{isKo ? 'Grade C — 낮음 (초기 문의)' : 'Grade C — Low / Early Inquiry'}</option>
+                </select>
+              </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '12px', marginBottom: '12px' }}>

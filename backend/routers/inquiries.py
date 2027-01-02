@@ -24,6 +24,7 @@ from fastapi.responses import StreamingResponse
 import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from pydantic import ValidationError
 from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
@@ -990,7 +991,10 @@ def create_inquiries_router(
         if role == "DEALER":
             if not current_user.dealer_company_id:
                 raise HTTPException(status_code=403, detail="소속 딜러사 정보가 없는 계정은 견적을 요청할 수 없습니다.")
-            d_payload = schemas.DealerInquiryCreate.model_validate(raw_payload)
+            try:
+                d_payload = schemas.DealerInquiryCreate.model_validate(raw_payload)
+            except ValidationError as exc:
+                raise HTTPException(status_code=422, detail=exc.errors())
             dealer = db.query(models.DealerCompany).filter(models.DealerCompany.id == current_user.dealer_company_id).first()
             if not dealer:
                 raise HTTPException(status_code=404, detail="유효하지 않은 딜러사입니다.")
@@ -1008,6 +1012,8 @@ def create_inquiries_router(
             req_deliv = normalize_yymm(d_payload.required_delivery_yymm)
             exp_sales = normalize_yymm(d_payload.expected_sales_yymm) or _add_months_to_yymm(req_deliv, 2)
             qty = max(1, int(d_payload.qty or 1))
+            dealer_grade = d_payload.grade or models.InquiryGrade.B
+            dealer_win_prob = DEFAULT_GRADE_PROBABILITY.get(dealer_grade.value, 50)
             fx_rate = get_fx_rate_for_inquiry(db, "EUR", inq_yymm)
             assigned_rsm = resolve_default_rsm_for_dealer(db, dealer)
 
@@ -1025,8 +1031,8 @@ def create_inquiries_router(
                     required_delivery_yymm=req_deliv,
                     expected_sales_yymm=exp_sales,
                     status=models.InquiryStatus.RECEIVED,
-                    grade=models.InquiryGrade.B,
-                    win_probability=DEFAULT_GRADE_PROBABILITY["B"],
+                    grade=dealer_grade,
+                    win_probability=dealer_win_prob,
                     office="EU",
                     dealer_company_id=dealer.id,
                     customer_name=clean_customer,
@@ -1063,10 +1069,10 @@ def create_inquiries_router(
                     from_status=None,
                     to_status=models.InquiryStatus.RECEIVED.value,
                     from_grade=None,
-                    to_grade=models.InquiryGrade.B.value,
+                    to_grade=dealer_grade.value,
                     changed_by_id=current_user.id,
                     reason="딜러 포털 신규 견적 문의 접수",
-                    snapshot={"qty": qty, "model": pm.model_name},
+                    snapshot={"qty": qty, "model": pm.model_name, "grade": dealer_grade.value},
                 )
             )
             db.commit()
@@ -1074,7 +1080,10 @@ def create_inquiries_router(
             return _serialize_inquiry_dealer(loaded)
 
         # ADMIN / RSM 생성
-        a_payload = schemas.AdminInquiryCreate.model_validate(raw_payload)
+        try:
+            a_payload = schemas.AdminInquiryCreate.model_validate(raw_payload)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=exc.errors())
         dealer = db.query(models.DealerCompany).filter(models.DealerCompany.id == a_payload.dealer_company_id).first()
         if not dealer:
             raise HTTPException(status_code=404, detail="유효하지 않은 딜러사입니다.")

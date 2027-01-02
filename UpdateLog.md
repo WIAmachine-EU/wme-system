@@ -1,5 +1,30 @@
 # 공작기계 글로벌 SCM 재고 관리 ERP 시스템 - Update Log
 
+## [2027-01-02] 신규 `[영업 인콰이어리(Sales Inquiry)]` 통합 관리 모듈 구축 및 딜러포털 견적 중요도(`Grade`) 선택 기능 추가
+
+### 1. 신규 `[영업 인콰이어리(Sales Inquiry)]` DB 스키마·25건 초기 적재·본사 엑셀·발주 전환 모듈 구현 (`backend/models.py`, `backend/schemas.py`, `backend/import_inquiries.py`, `backend/routers/inquiries.py`, `backend/utils/pii_sanitizer.py`, `backend/utils/system_timestamp.py`, `backend/main.py`)
+* **DB 모델·무중단 마이그레이션 및 25건 초기 적재 (`models.py`, `import_inquiries.py`, `pii_sanitizer.py`)**:
+  * `InquiryStatus` / `InquiryGrade` Enum, `ExchangeRateConfig`(`(year, currency)` 복합 유니크), `SalesInquiry`, `InquiryStatusHistory` 테이블 추가 및 `Order.inquiry_id` 외래키·인덱스 `on_startup()` 무중단 마이그레이션 등록(제외 정책에 따라 재고 대안 제안 필드·API 전면 배제).
+  * `INQUIRY sample` 25건(`3,499,500 EUR` / `5,580,302,700 KRW`, A주문 20건·프로모션 5건) 무손실 Upsert 적재 모듈 및 하이픈·공백·로마숫자 마스터 정규화(`Arotec` → `ARO-TEC`, `HS4000II`/`HS5000/50II`/`HS6300II` → `HS4000 II` 등), `sanitize_inquiry_remarks()` GDPR 비고 인명(`Anna`) 정제 및 빈 테이블 1회 안전 시드 구현.
+* **RBAC API·원자적 발주 전환·`판매취소` 역연동 및 본사 보고 단일 시트 엑셀 (`routers/inquiries.py`, `main.py`, `system_timestamp.py`)**:
+  * NIST AAL2 인증 기반 CRUD, 감사 이력, 매출 예측(`/analytics/forecast`), 본사 발주 수요(`/analytics/hq-demand`), 연도별 사업환율 관리(`/settings/exchange-rates`), Dry-Run 엑셀 업로드(`/import-excel`) 및 `DEALER` 전용 필드 7종 마스킹(`DealerInquiryOut`)·`/export/hq-report` `403` 차단 적용.
+  * `POST /api/v1/inquiries/{id}/convert-to-order` 단일 트랜잭션 전환(중복 `409 Conflict` 차단, A주문 `qty > 1` 건 `1:N` 분할 생성, F주문 행 잠금 배정 및 법인 매입가 `Order.price` 보존) 및 `[판매목록]` `cancel-sale` 실행 시 연결 인콰이어리 `NEGOTIATING` 자동 복원 역연동.
+  * `GET /api/v1/inquiries/export/hq-report`: `HQ_REPORT_COLUMNS` 모듈화 배열로 `INQUIRY` 단일 시트 1개(`A`~`W`, `C열` 공백, `X1:AA2` 환율표, `R열`/`S열`/`SUM` 수식 및 수식 인젝션 방어) 출력.
+
+### 2. 관리자·RSM·딜러 포털 `[영업 인콰이어리]` / `[견적 문의]` UI 및 `[영업통계 및 분석]` 가중 매출 예측 연동 (`frontend/src/pages/SalesInquiries.jsx`, `frontend/src/components/InquiryFormModal.jsx`, `frontend/src/components/ConvertToOrderModal.jsx`, `frontend/src/pages/dealer/DealerInquiries.jsx`, `frontend/src/components/SubmitInquiryModal.jsx`, `frontend/src/pages/SalesAnalytics.jsx`, `frontend/src/components/Sidebar.jsx`, `frontend/src/components/SidebarColorIcons.jsx`, `frontend/src/App.jsx`, `frontend/src/locales/ko|en/translation.json`)
+* **관리자 / RSM 영업 인콰이어리 관리 화면 및 `SalesAnalytics` 파이프라인 확장**:
+  * 5대 KPI 카드(활성 파이프라인, 가중 예상 매출, Grade A/B 비중, 수주 전환율, 본사 발주 예정 대수 팝업), RSM `[전체 열람 / 내 담당 건]` 토글, 인라인 상태/등급 변경, 감사 이력 팝업, 사업환율 설정, Dry-Run 엑셀 업로드·본사 보고 엑셀 다운로드 및 모바일 카드 뷰 구현.
+  * `SalesAnalytics.jsx`에 예측 기준 연도 선택기(`2026`/`2027` 등)와 월별 **`확정 실적(Actual) + 가중 파이프라인(Grade A/B/C) vs 사업계획 목표(Plan)`** 복합 차트 및 실주 사유 분포 패널 연동.
+* **딜러 포털 `[견적 문의]` 화면 및 사이드바·스크롤 버튼·i18n 연동**:
+  * 딜러 전용 2단 견적 요청 모달(`SubmitInquiryModal.jsx` — 희망 납기월 `+2개월` 예상매출월 자동 제안, GDPR 법인명 입력 안내), 본인 소속 딜러사 견적 현황 조회(`DealerInquiries.jsx`), 사이드바 컬러 아이콘·`App.jsx` RSM/딜러 라우팅 가드·`ScrollButtons` 및 한/영 다국어 키 반영.
+
+### 3. 딜러포털 `[견적 문의]` `'신규 장비 견적 문의'` 팝업 내 `견적 중요도 등급 (Grade)` 선택 입력 추가 (`frontend/src/components/SubmitInquiryModal.jsx`, `backend/schemas.py`, `backend/routers/inquiries.py`)
+* **딜러 중요도 직접 지정 및 RSM·관리자 실시간 연계**:
+  * `SubmitInquiryModal.jsx`의 `Section 2. 최종 고객사 및 희망 일정` 우측에 **`견적 중요도 등급 (Grade) *`** 드롭다운(`Grade A — 높음`, `Grade B — 보통`, `Grade C — 낮음`, 기본값 `B`)을 2열 그리드로 배치.
+  * `DealerInquiryCreate`에 `grade` 입력을 허용하고 접수 시 선택한 등급과 가중 확률(`A: 80%`, `B: 50%`, `C: 20%`) 및 `InquiryStatusHistory`를 DB에 저장해 관리자/RSM `[영업 인콰이어리]` 화면에 즉시 반영(단가·상태·타 딜러 ID 주입 차단 및 응답 마스킹 보안 유지, 백엔드 통합 테스트·`vite build` 검증 완료).
+
+---
+
 ## [2026-12-31] 트래킹맵 생산지 `창원` 표기 정돈, 모바일 `화물추적` 버튼 비노출, 딜러포털 `위/아래 바로가기` 확대, `Reserve`/`Order` 메일 양식 개편 및 `[판매 목록]` 기본 정렬 `Order Month` 최신순 적용
 
 ### 1. `[주문/배송현황]` `'주문 화물(선박) 추적'` 트래킹맵 생산지 `창원` 표기 및 출항 전 UI 정돈 (`frontend/src/components/TrackingMapboxWidget.jsx`, `frontend/src/components/DealerVesselTrackingModal.jsx`)
